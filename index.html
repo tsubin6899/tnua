@@ -244,7 +244,17 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
 #filingIssues li{padding:.55rem .3rem;border-bottom:1px solid #d9e5e1;line-height:1.5}
 #filingIssues button{margin:.3rem .5rem}
 </style>
-</head>
+<style>
+.ops details,.ops dialog{border:1px solid #cddedc;border-radius:14px;padding:15px;background:white;color:#173c40;margin:12px 0}
+.ops summary{cursor:pointer;font-weight:700}.ops label{display:grid;gap:4px;font-size:13px}
+.ops input,.ops select{padding:8px;border:1px solid #acc5c5;border-radius:8px;max-width:100%;min-width:0;background:white;color:inherit}
+.ops .tools,.ops .track{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:10px 0}
+.ops .track{border-top:1px solid #dbe6e6;padding:12px 0;align-items:center}
+.track>div{flex:1 1 240px}.ops small{display:block;line-height:1.7;color:#486565}
+.ops dialog{margin:auto;width:min(860px,94vw);max-height:90vh}.ops dialog::backdrop{background:#07292cb0}
+#previewRows{overflow:auto;max-height:51vh}.ops .diff{display:grid;grid-template-columns:1fr 2fr 2fr;gap:10px;overflow-wrap:anywhere;border-bottom:1px solid #dae6e6;padding:9px;font-size:14px}
+.ops .changed{background:#fff6df}.ops .tools label{flex:1 1 140px}
+</style></head>
 <body>
 <a class="skip" href="#main">跳到主要內容</a>
 <div class="brand-stack" id="brandStack">
@@ -355,7 +365,15 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       </div>
     </article>
     <article class="panel wide dashboard-page" id="downloads" data-page="downloads">
-      <section class="filing-check" aria-labelledby="filingTitle">
+      <div class="ops">
+      <details><summary>年度結轉</summary><p>從上一學年度建立進行中的招生明細，沿用系所、招生管道、國倫對照、特色及網址。人數及名額留白，既有名額資料不變。</p>
+      <div class="tools"><label>來源學年度<input id="rollFrom" type="number" min="90" max="129" value="115"></label><button class="btn" id="rollStart">預覽年度結轉</button></div><p id="rollMsg" role="status"></p></details>
+      <details id="codePanel"><summary>官方代碼對照中心</summary><p>國倫身分與系所代碼依招生別及原系所名稱套用所有年度。教育部與統計處代碼供查核，保留官方範本識別欄。</p>
+      <div class="tools"><label>搜尋招生別、系所或歷史名稱<input id="codeSearch" type="search"></label><label>國倫對照<select id="codePick"></select></label></div>
+      <div class="tools"><label>身分代碼<input id="identity"></label><label>系所代碼<input id="deptCode"></label><label>教育部單位代碼<input id="moeCode"></label><label>統計處代碼<input id="statCode"></label><label>歷史名稱／別名<input id="aliasName"></label><button class="btn" id="saveCode">儲存對照</button></div><small id="codeHint" role="status"></small></details>
+      <dialog id="previewBox" aria-labelledby="previewTitle"><h2 id="previewTitle"></h2><p id="previewNote"></p><label><select id="diffMode"><option value="all">全部回填欄位</option><option value="diff">只看差異</option></select></label><div class="diff"><b>位置</b><b>原值</b><b>回填值</b></div><div id="previewRows"></div><div class="tools"><button class="btn secondary" id="cancelFile">取消</button><button class="btn" id="acceptFile">確認下載</button></div></dialog>
+      </div>
+      <section class="filing-check"  aria-labelledby="filingTitle">
         <div class="panel-head">
           <div><h2 id="filingTitle">填報前檢核</h2><p>先儲存編輯，再依填報年度檢查。名額分配與基本／保留名額會在招生總量表下載時逐表檢核。</p></div>
           <div class="panel-actions">
@@ -364,7 +382,8 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
             <button class="btn small secondary" id="exportFilingCheck" type="button">下載檢核 CSV</button>
           </div>
         </div>
-        <p id="filingSummary" role="status"></p>
+        <div class="ops"><details id="progressPanel"><summary>年度表單進度與上傳驗證</summary><p>依上方學年度記錄。通過上傳後，請手動填寫實際驗證的範本版本。下載時以選取的範本年度為準，國倫包含所有年度。</p><div id="tracks"></div><span id="trackMsg" role="status"></span></details></div>
+        <p id="filingSummary"  role="status"></p>
         <details><summary>查看檢核與待補清單</summary><ul id="filingIssues"></ul></details>
       </section>
 
@@ -1172,10 +1191,12 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
     };
     const headers=rows.length?readRow(rows[0]):[];
     const namespace=sheet.documentElement.namespaceURI;
+    const preview=[];
     function writeCell(row,col,value){
       const ref=columnName(col)+row.getAttribute('r');
       const cells=elements(row,'c');
       let cell=cells.find(item=>item.getAttribute('r')===ref);
+      preview.push([ref,cell?cellValue(cell,shared):null,value]);
       if(!cell){
         cell=sheet.createElementNS(namespace,'c');
         cell.setAttribute('r',ref);
@@ -1194,7 +1215,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       }
       cell.appendChild(content);
     }
-    edit({rows,readRow,headers,writeCell});
+    const info={};edit({rows,readRow,headers,writeCell,info});
     const files=[];
     for(const [name,entry] of archive.entries){
       if(name.endsWith('/'))continue;
@@ -1202,7 +1223,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       const data=name===sheetPath?new XMLSerializer().serializeToString(sheet):await readZipEntry(archive,name);
       files.push({name,data});
     }
-    return zipStore(files);
+    return Object.assign(zipStore(files),{preview,info});
   }
 
 
@@ -1219,11 +1240,11 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       .replace(/^文化資源學院(?=文化資產與藝術創新)/,'')
       .replace(/^藝術行政與管理研究所(?=領導與決策)/,'')
       .replace(new RegExp(level+'$'),'');
-    return editFirstWorksheet(buffer,({rows,readRow,headers,writeCell})=>{
+    return editFirstWorksheet(buffer,({rows,readRow,headers,writeCell,info})=>{
       const match=headers.find(value=>typeof value==='string'&&value.includes('新生招生名額分配表'))
         ?.match(/【表(7-1[ABC]|7-2)】\s*(\d{3})學年度/);
       if(!match)throw new Error('請選取表7-1A、7-1B、7-1C或7-2的 Excel 範本。');
-      const [,form,yearText]=match,year=Number(yearText),spec=forms[form];
+      const [,form,yearText]=match,year=Number(yearText),spec=forms[form];Object.assign(info,{form,year});
       const title=readRow(rows[1]);
       if(title[spec.name]!=='系所(組)名稱')throw new Error('系所欄位與範本不符。');
       const number=(value,label)=>{
@@ -1658,7 +1679,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
     const years=new Set(),recordIds=new Set();
     for(const sheet of forms){
       const year=Number(sheet?.name?.match?.(/^(\d{2,3})學年度$/)?.[1]);
-      if(!Number.isInteger(year)||year<97||year>115||years.has(year))return false;
+      if(!Number.isInteger(year)||year<97||year>130||years.has(year))return false;
       years.add(year);
       const hasCodes=year>=114;
       const headers=['年度',...(hasCodes?['身分代碼','系所代碼']:[]),'招生別','系所',...counts];
@@ -1691,6 +1712,10 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
     if(!value.formPending.every(item=>item&&typeof item.id==='string'&&typeof item.form==='string'&&
       Number.isInteger(item.year)&&typeof item.context==='string'&&typeof item.field==='string'&&
       typeof item.confirmed==='boolean'))return null;
+    for(const key of ['codes','filings']){
+      const map=value[key]??{};
+      if(Array.isArray(map)||typeof map!=='object'||!Object.entries(map).every(([k,v])=>k.startsWith('[')&&v&&typeof v==='object'&&!Array.isArray(v)&&Object.values(v).every(x=>typeof x==='string')))return null;
+    }
     return JSON.parse(JSON.stringify(value));
   }
   function workflowPayload(){
@@ -1717,6 +1742,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
     if(!next.registrarForms.length)next.registrarForms=MODEL.registrarForms;
     if(next.maintenance)next.maintenance={
       ...next.maintenance,
+      codes:{...workflow.codes,...next.maintenance.codes},filings:{...workflow.filings,...next.maintenance.filings},
       featuresByYear:{...featuresByYear,...next.maintenance.featuresByYear},
       provisionalZeros:{...workflow.provisionalZeros,...next.maintenance.provisionalZeros},
       formPending:[...new Map([...workflow.formPending,...next.maintenance.formPending].map(item=>[item.id,item])).values()],
@@ -2183,8 +2209,9 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       const channelGroup=cleanText(raw['招生管道類別']);const channel=cleanText(raw['招生管道']);if(isChannel&&!channel)issues.push('招生管道資料必須填寫招生管道');
       const college=cleanText(raw['學院'])||(isDetail?'':'全校');
       const department=cleanText(raw['系所'])||(isDetail?'':'全校');if(isDetail&&!department)issues.push('明細資料必須填寫系所');
-      const applicants=importNumber(raw['報名人數'],'報名人數',true,issues);
-      const quota=importNumber(importedValue(raw,'核定招生名額','招生名額'),'核定招生名額',true,issues);
+      const draft=/^ROLL-\d+-/.test(cleanText(raw['資料ID']))&&cleanText(raw['資料狀態'])==='進行中';
+      const applicants=importNumber(raw['報名人數'],'報名人數',!draft,issues);
+      const quota=importNumber(importedValue(raw,'核定招生名額','招生名額'),'核定招生名額',!draft,issues);
       const firstStagePassed=importNumber(importedValue(raw,'第一階段通過人數','第一階段通過'),'第一階段通過人數',false,issues);
       const secondStagePassed=level==='學士班'&&channel==='申請入學'?importNumber(importedValue(raw,'第二階段通過人數','第二階段通過'),'第二階段通過人數',false,issues):null;
       const distributed=importNumber(importedValue(raw,'分發人數','分發'),'分發人數',false,issues);
@@ -2292,29 +2319,136 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
     finally{button.disabled=centralState.available&&!centralCanEdit();$('registrarFile').value=''}
   }
 
-  function exportRegistrarForm(){
+
+  function canManage(){return !centralState.available||centralCanEdit()}
+  function codeCatalog(){
+    const catalog=new Map(), identities=new Map(),departments=new Map();
+    function collect(set,v){if(v!=null&&v!=='')set.add(String(v))}
+    for(const sheet of MODEL.registrarForms){
+      const coded=sheet.headers.includes('身分代碼');
+      for(const {values:v} of sheet.rows){
+        const channel=v[coded?3:1],department=v[coded?4:2],key=JSON.stringify([channel,department]);
+        if(!catalog.has(key))catalog.set(key,{channel,department,ids:new Set(),codes:new Set()});
+        if(!identities.has(channel))identities.set(channel,new Set());
+        if(!departments.has(department))departments.set(department,new Set());
+        if(coded){
+          collect(catalog.get(key).ids,v[1]);collect(catalog.get(key).codes,v[2]);
+          collect(identities.get(channel),v[1]);collect(departments.get(department),v[2]);
+        }
+      }
+    }
+    const only=set=>set.size===1?[...set][0]:'';
+    for(const [key,c] of catalog){
+      c.identity=only(c.ids.size?c.ids:identities.get(c.channel));
+      c.deptCode=only(c.codes.size?c.codes:departments.get(c.department));
+      const override=workflow.codes?.[key];
+      for(const f of codeFields)if(override?.[f])c[f]=override[f];
+    }
+    return catalog;
+  }
+  const codeFields=['identity','deptCode','moeCode','statCode','aliasName'];
+  function showCode(){
+    const c=codeCatalog().get($('codePick').value);
+    for(const f of codeFields)$(f).value=c?.[f]||'';
+    $('saveCode').disabled=!c||!canManage();
+    $('codeHint').textContent=c?'原表身分／系所代碼：'+([...c.ids].join('、')||'無')+' ／ '+([...c.codes].join('、')||'無')+'。清空自訂值後儲存可恢復自動對照。':'沒有符合的國倫資料。';
+  }
+  function listCodes(){
+    const query=$('codeSearch').value.trim(),pick=$('codePick'),prev=pick.value;
+    const entries=[...codeCatalog()].filter(([k,c])=>[k,c.aliasName||''].some(s=>s.includes(query)));
+    const missing=c=>!c.identity||!c.deptCode;
+    pick.replaceChildren(...entries.sort((a,b)=>Number(missing(b[1]))-Number(missing(a[1]))).map(([k,c])=>new Option((missing(c)?'待補 · ':'')+c.channel+'｜'+c.department,k)));
+    if(entries.some(([k])=>k===prev))pick.value=prev;
+    showCode();
+  }
+  $('codePanel').ontoggle=()=>{if($('codePanel').open)listCodes()};
+  $('codeSearch').oninput=listCodes;$('codePick').onchange=showCode;
+  $('saveCode').onclick=()=>{
+    const key=$('codePick').value;if(!key||!canManage())return;
+    const values=Object.fromEntries(codeFields.map(f=>[f,$(f).value.trim()]));
+    if(!confirm('將此對照套用到所有學年度的 '+$('codePick').selectedOptions[0].text+'？'))return;
+    try{saveWorkflow({...workflowPayload(),codes:{...workflow.codes,[key]:values}});renderFilingCheck();listCodes();$('codeHint').textContent='已儲存跨年度對照。'}
+    catch(e){$('codeHint').textContent=e.message}
+  };
+  $('rollStart').onclick=()=>{
+    const from=Number($('rollFrom').value),year=from+1,msg=$('rollMsg');
+    try{
+      if(!canManage())throw Error('目前為唯讀。');
+      if(featureBody.dataset.dirty==='true')throw Error('請先儲存招生特色。');
+      if(!from||!$('rollFrom').checkValidity())throw Error('請輸入 90–129 學年度。');
+      const rows=allExchangeRows(),source=rows.filter(r=>Number(r.year)===from&&r.include!=='否');
+      if(!source.length)throw Error('來源年度沒有可結轉的招生資料。');
+      if(rows.some(r=>Number(r.year)===year)||featuresByYear[year]?.length||MODEL.registrarForms.some(s=>s.name===year+'學年度'))throw Error(year+' 學年度已有招生、特色或國倫資料，已停止以免覆寫。');
+      if(new Set(source.map(naturalKey)).size!==source.length||new Set(source.map(r=>r.record_id)).size!==source.length)throw Error('來源資料重複，請先檢核。');
+      const ids=new Map(),fresh=source.map((r,i)=>{
+        const record_id='ROLL-'+year+'-'+(i+1);
+        ids.set(r.record_id,record_id);
+        const {record_type,level,channel_group,channel,college,department}=r;
+        return {record_id,record_type,year,level,channel_group,channel,college,department,status:'進行中',include:'是',source:'年度結轉',applicants:null,quota:null,admitted:null,adopted:null,retained_enrollment:null};
+      });
+      if(rows.some(r=>fresh.some(n=>n.record_id===r.record_id)))throw Error('資料 ID 已存在。');
+      const features=(featuresByYear[from]||[]).map(r=>({...r,survey:'尚未確認'}));
+      const payload=currentVersionPayload(),system=payload.systemData;
+      const prior=system.registrarForms.find(s=>s.name===from+'學年度');
+      const linked=(prior?.rows||[]).filter(e=>ids.has(e.recordId)).map(e=>({recordId:ids.get(e.recordId),values:[year,...e.values.slice(1,-7),...Array(7).fill(null)]}));
+      const headers=prior?[...prior.headers]:[];
+      if(linked.length&&year===114){headers.splice(1,0,'身分代碼','系所代碼');for(const entry of linked)entry.values.splice(1,0,null,null)}
+      const note=from+' → '+year+' 學年度，招生 '+fresh.length+' 筆、特色 '+features.length+' 筆、國倫連結 '+linked.length+' 筆。未連結原表 '+((prior?.rows.length||0)-linked.length)+' 筆不複製。請核對招生管道、名額、特色與網址。';
+      msg.textContent=note;
+      if(!confirm(note+'\n確定建立新年度？'))return;
+      if(linked.length)system.registrarForms=[...system.registrarForms,{name:year+'學年度',headers,rows:linked}];
+      system.maintenance={...workflowPayload(),featuresByYear:{...featuresByYear,[year]:features}};
+      applyCentralPayload({...payload,customRows:[...customRows,...fresh]});
+      $('filingYear').value=year;featureYear.value=displayedFeatureYear=String(year);
+      setupControls();renderAll();msg.textContent='已建立。'+note;
+    }catch(e){msg.textContent=e.message}
+  };
+
+  function renderTracks(year,issues){
+    const forms=[['國倫','招生明細與國倫歷史對照'],['學25','研究所總量內招生明細與範本'],['學24','系所特色及網址'],['學24-1','各學制特色'],['學24-2','全校特色'],...['7-1A','7-1B','7-1C','7-2'].map((f,i)=>[f,['碩士','碩士在職','博士','學士'][i]+'班前後年度名額及範本'])];
+    const container=$('tracks');container.replaceChildren();
+    for(const [form,source] of forms){
+      const key=JSON.stringify([year,form]),v=workflow.filings?.[key]||{};
+      const items=issues.filter(i=>i.category===form||form==='國倫'&&i.category==='國倫代碼');
+      const units=form.startsWith('學24')?(featuresByYear[year]||[]).filter(r=>form==='學24'? !r.unit.includes('（學24-'):r.unit.includes(form)):null;
+      const note=units?(units.length?units.filter(r=>!r.zh?.trim()||form==='學24'&&!r.url?.trim()||r.survey==='尚未確認').length+' 筆待補或待確認':'尚無特色'):form.startsWith('7-')?'選取範本後檢核':items.length+' 項已記錄待補';
+      const row=document.createElement('div');row.className='track';
+      row.innerHTML='<div><b>'+year+' · '+form+'</b><small>'+source+' · '+note+'</small><small>最近驗證備註：'+esc(v.version||'未登記')+'</small></div><select aria-label="'+form+'進度"><option>尚未填報</option><option>招生組完成</option><option>待註冊組補填</option><option>已核定</option></select><input aria-label="'+form+'驗證版本與結果" placeholder="版本、日期與上傳結果"><button class="btn small secondary">儲存</button>';
+      const sel=row.querySelector('select'),input=row.querySelector('input'),btn=row.querySelector('button');
+      sel.value=v.status||'尚未填報';input.value=v.version||'';btn.disabled=sel.disabled=input.disabled=!canManage();
+      btn.onclick=()=>{
+        if(!canManage())return;
+        try{
+          saveWorkflow({...workflowPayload(),filings:{...workflow.filings,[key]:{status:sel.value,version:input.value.trim()}}});
+          row.querySelectorAll('small')[1].textContent='最近驗證備註：'+(input.value.trim()||'未登記');
+          $('trackMsg').textContent=year+' '+form+' 已儲存。';
+        }catch(e){$('trackMsg').textContent=e.message}
+      };
+      container.append(row);
+    }
+  }
+  function reviewFile(title,rows,note){
+    const box=$('previewBox');
+    if(box.open)throw Error('請先完成目前預覽。');
+    const changed=([,a,b])=>String(a??'')!==String(b??'');
+    $('previewTitle').textContent=title+' · 下載前預覽';
+    $('previewNote').textContent=note+'　共 '+rows.length+' 欄，差異 '+rows.filter(changed).length+' 欄。';
+    const mode=$('diffMode');mode.value=rows.length>3000?'diff':'all';
+    function draw(){
+      const view=mode.value==='all'?rows:rows.filter(changed);
+      $('previewRows').innerHTML=view.map(r=>'<div class="diff '+(changed(r)?'changed':'')+'">'+r.map(v=>'<span>'+esc(v==null||v===''?'（空白）':v)+'</span>').join('')+'</div>').join('')||'沒有差異';
+      $('previewRows').scrollTop=0;
+    }
+    mode.onchange=draw;draw();
+    box.returnValue='';$('cancelFile').onclick=()=>box.close();$('acceptFile').onclick=()=>box.close('ok');
+    return new Promise(resolve=>{box.onclose=()=>resolve(box.returnValue==='ok');box.showModal()});
+  }
+  async function exportRegistrarForm(){
     const source=MODEL.registrarForms;
     const status=$('registrarStatus');
     if(!source.length){status.textContent='請先匯入含國倫歷史資料的完整資料庫。';return}
     const liveRows=new Map(allExchangeRows().map(row=>[row.record_id,row]));
-    const identityCodes=new Map(), departmentCodes=new Map(), channelDepartmentCodes=new Map();
-    function recordCode(index,key,value){
-      if(value==null||value==='')return;
-      if(!index.has(key))index.set(key,new Set());
-      index.get(key).add(value);
-    }
-    function uniqueCode(index,key){
-      const codes=index.get(key);
-      return codes?.size===1?[...codes][0]:null;
-    }
-    const departmentKey=(channel,department)=>JSON.stringify([channel,department]);
-    for(const sheet of source.filter(sheet=>sheet.headers.includes('身分代碼'))){
-      for(const {values:[,identity,code,channel,department]} of sheet.rows){
-        recordCode(identityCodes,channel,identity);
-        recordCode(departmentCodes,department,code);
-        recordCode(channelDepartmentCodes,departmentKey(channel,department),code);
-      }
-    }
+    const catalog=codeCatalog(),preview=[];
     let current=0, historical=0, omitted=0, unresolved=0;
     const pendingCells=[],checkedYears=new Set();
     const sheets=source.map(sheet=>{
@@ -2336,29 +2470,29 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
         }else historical++;
         const year=Number(values[0]);
         checkedYears.add(year);
-        for(const [col,field] of [[waitlistedColumn,'waitlisted'],[values.length-1,'retained_enrollment']]){
+        for(const [col,field] of ['applicants','quota','admitted','waitlisted','adopted','shortfall','retained_enrollment'].map((field,i)=>[waitlistedColumn-3+i,field])){
           const blank=values[col]==null||values[col]==='';
           if(blank||row&&isProvisionalZero(row,field)){
             pendingCells.push({id:JSON.stringify(['國倫',sheet.name,entry.values[0],entry.values[sheet.headers.indexOf('招生別')],entry.values[sheet.headers.indexOf('系所')],field]),
               year,context:[year,entry.values[sheet.headers.indexOf('招生別')],entry.values[sheet.headers.indexOf('系所')]].join('｜'),
-              field:field==='waitlisted'?'備取人數':'保留學籍'});
+              field:sheet.headers[col]});
           }
           if(blank)values[col]=0;
         }
-        if(!hasCodes){
-          const [,channel,department]=values;
-          const identity=uniqueCode(identityCodes,channel);
-          const key=departmentKey(channel,department);
-          const code=channelDepartmentCodes.has(key)
-            ? uniqueCode(channelDepartmentCodes,key) : uniqueCode(departmentCodes,department);
-          values.splice(1,0,identity,code);
-        }
+        if(!hasCodes)values.splice(1,0,null,null);
+        const resolved=catalog.get(JSON.stringify([values[3],values[4]]));
+        const custom=workflow.codes?.[JSON.stringify([values[3],values[4]])];
+        values[1]=custom?.identity||values[1]||resolved?.identity||null;
+        values[2]=custom?.deptCode||values[2]||resolved?.deptCode||null;
+        const original=[...entry.values];if(!hasCodes)original.splice(1,0,null,null);
+        values.forEach((v,i)=>{if(i!==0&&i!==3&&i!==4)preview.push([sheet.name+' '+values[3]+' '+values[4]+' '+headers[i],original[i],v])});
         if(values[1]==null||values[1]===''||values[2]==null||values[2]==='')unresolved++;
         rows.push(values);
       }
       return {name:sheet.name,headers,rows};
     });
     try{
+      if(!await reviewFile('國倫',preview,unresolved+' 筆代碼未齊，'+pendingCells.length+' 欄暫填或標記為零。')){status.textContent='已取消下載。';return}
       if(!centralState.available||centralCanEdit())recordFormPending('國倫',pendingCells,[...checkedYears]);
       renderFilingCheck();
       downloadBytes('北藝大招生名額_國倫系統用.xlsx',XLSX.createRegistrarWorkbook(sheets));
@@ -2424,6 +2558,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
         pendingCells.push({id:JSON.stringify(['學25',year,values[4],values[6],values[9],col]),
           year,context,field:label});
       });
+      if(!await reviewFile('學25 · '+[...checkedYears].join('、'),data.preview,pending+' 筆無法完整對應，'+pendingCells.length+' 欄零值需核對。')){status.textContent='已取消下載。';return}
       if(!centralState.available||centralCanEdit())recordFormPending('學25',pendingCells,[...checkedYears]);
       renderFilingCheck();
       downloadBytes(file.name.replace(/.xlsx$/i,'')+'_招生資料帶入.xlsx',data);
@@ -3115,7 +3250,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       if(n(row.applicants)>0&&n(row.admitted)>n(row.applicants))add(logic,'邏輯異常','warn','錄取人數高於報名人數',context,'報名 '+fmt(n(row.applicants))+'、錄取 '+fmt(n(row.admitted))+'。');
     });
     const flowGroups=new Map();rows.filter(row=>editableFlowRow(row)&&['inbound','special','outbound','star'].includes(detailProfileKey(row.channel||'',row.level))).forEach(row=>{const key=[row.year,row.level,canonicalDepartment(row.department)].join('|'),current=flowGroups.get(key)||{sample:row,rows:[]};current.rows.push(row);flowGroups.set(key,current)});flowGroups.forEach(group=>{[['放榜前','pre_return_in','pre_return_out'],['放榜後','post_return_in','post_return_out']].forEach(([stage,inField,outField])=>{const inboundRows=group.rows.filter(row=>hasNumber(row[inField])),outboundRows=group.rows.filter(row=>hasNumber(row[outField]));if(!inboundRows.length||!outboundRows.length)return;const inbound=sum(inboundRows,inField),outbound=sum(outboundRows,outField);if(inbound!==outbound)add(reconciliation,'加總差異','info',stage+'名額流動未平衡',rowContext(group.sample),stage+'流用入合計 '+fmt(inbound)+'、流用出合計 '+fmt(outbound)+'（差 '+(inbound-outbound>=0?'+':'')+fmt(inbound-outbound)+'）；請確認來源與承接管道都有登錄。')})});
-    const internalLevelGroups=new Map();allChannelDetails().filter(row=>row.channel_group==='總量內').forEach(row=>{const key=row.year+'|'+row.level,current=internalLevelGroups.get(key)||{year:row.year,level:row.level,rows:[]};current.rows.push(row);internalLevelGroups.set(key,current)});internalLevelGroups.forEach(group=>{const allowed=group.level==='學士班'?UNDERGRAD_ALL_CHANNELS:group.level==='碩士班'||group.level==='博士班'?GRADUATE_ALL_CHANNELS:null,rows=allowed?group.rows.filter(row=>allowed.has(row.channel)):group.rows;if(!rows.length)return;const undocumentedUndergraduateQuota=group.level==='學士班'&&rows.some(row=>n(row.quota)===0&&(n(row.admitted)>0||n(row.adopted)>0)&&!['pre_return_in','pre_return_out','post_return_in','post_return_out'].some(field=>hasNumber(row[field])));if(undocumentedUndergraduateQuota)return;const total={year:group.year,level:group.level,channel:'',department:'全校',quota:sum(rows,'quota'),admitted:completeMetricSum(rows,'admitted'),adopted:completeMetricSum(rows,'adopted')},context=rowContext(total);if(hasNumber(total.admitted)&&n(total.admitted)>n(total.quota))addException('正取高於原核定名額（可能含名額流用）',context,'學制總計核定招生名額 '+fmt(n(total.quota))+'、正取公告 '+fmt(n(total.admitted))+'，高出 '+fmt(n(total.admitted)-n(total.quota))+' 名；總量內招生管道間可能有名額流用，因此以例外標記呈現，不直接判定為計算錯誤。');if(hasNumber(total.adopted)&&n(total.adopted)>n(total.quota))add(calculation,'計算錯誤','bad','註冊報到超過核定名額',context,'學制總計核定招生名額 '+fmt(n(total.quota))+'、註冊報到 '+fmt(n(total.adopted))+'，超出 '+fmt(n(total.adopted)-n(total.quota))+' 名；名額以總量內招生管道加總。');if(!hasNumber(total.admitted)||!hasNumber(total.adopted))add(missing,'資料待補','warn','總量內彙總包含空值',context,'至少一筆正取公告或註冊報到尚未填入；系統已保留空值且不納入彙總比率。')});
+    const internalLevelGroups=new Map();allChannelDetails().filter(row=>row.channel_group==='總量內').forEach(row=>{const key=row.year+'|'+row.level,current=internalLevelGroups.get(key)||{year:row.year,level:row.level,rows:[]};current.rows.push(row);internalLevelGroups.set(key,current)});internalLevelGroups.forEach(group=>{const allowed=group.level==='學士班'?UNDERGRAD_ALL_CHANNELS:group.level==='碩士班'||group.level==='博士班'?GRADUATE_ALL_CHANNELS:null,rows=allowed?group.rows.filter(row=>allowed.has(row.channel)):group.rows;if(!rows.length)return;const undocumentedUndergraduateQuota=group.level==='學士班'&&rows.some(row=>n(row.quota)===0&&(n(row.admitted)>0||n(row.adopted)>0)&&!['pre_return_in','pre_return_out','post_return_in','post_return_out'].some(field=>hasNumber(row[field])));if(undocumentedUndergraduateQuota)return;const total={year:group.year,level:group.level,channel:'',department:'全校',quota:sum(rows,'quota'),admitted:completeMetricSum(rows,'admitted'),adopted:completeMetricSum(rows,'adopted')},context=rowContext(total);if(hasNumber(total.admitted)&&n(total.admitted)>n(total.quota))addException('正取高於原核定名額（可能含名額流用）',context,'學制總計核定招生名額 '+fmt(n(total.quota))+'、正取公告 '+fmt(n(total.admitted))+'，高出 '+fmt(n(total.admitted)-n(total.quota))+' 名；總量內招生管道間可能有名額流用，因此以例外標記呈現，不直接判定為計算錯誤。');if(hasNumber(total.adopted)&&n(total.adopted)>n(total.quota))add(calculation,'計算錯誤','bad','註冊報到超過核定名額',context,'學制總計核定招生名額 '+fmt(n(total.quota))+'、註冊報到 '+fmt(n(total.adopted))+'，超出 '+fmt(n(total.adopted)-n(total.quota))+' 名；名額以總量內招生管道加總。');if(!hasNumber(total.admitted)||!hasNumber(total.adopted))add(logic,'資料待補','warn','總量內彙總包含空值',context,'至少一筆正取公告或註冊報到尚未填入；系統已保留空值且不納入彙總比率。')});
     const metrics=['applicants','quota','admitted','adopted'];
     const aggregate=(source,keyFor)=>{const grouped=new Map();source.forEach(row=>{const key=keyFor(row),current=grouped.get(key)||{sample:row,values:Object.fromEntries(metrics.map(field=>[field,0]))};metrics.forEach(field=>{current.values[field]+=n(row[field])});grouped.set(key,current)});return grouped};
     const addReconciliation=(title,totalLabel,detailLabel,totalRows,detailRows,keyFor)=>{const detailGroups=aggregate(detailRows,keyFor);totalRows.forEach(total=>{const group=detailGroups.get(keyFor(total));if(!group)return;const mismatches=metrics.map(field=>({field,total:n(total[field]),detail:group.values[field]})).filter(item=>item.total!==item.detail);if(!mismatches.length)return;add(reconciliation,'加總差異','info',title,rowContext(total),mismatches.map(item=>(metricLabels[item.field]||item.field)+'：'+totalLabel+' '+fmt(item.total)+'、'+detailLabel+' '+fmt(item.detail)+'（差 '+(item.total-item.detail>=0?'+':'')+fmt(item.total-item.detail)+'）').join('；'))})};
@@ -3389,7 +3524,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
   function normalizeFeatureRows(rows){
     const schoolRows=rows.filter(row=>row.level==='全校');
     const official=schoolRows.find(row=>row.unit==='全校（學24-2）'&&row.zh?.trim());
-    const school=official||schoolRows.find(row=>row.zh?.trim());
+    const school=official||schoolRows.find(row=>row.zh?.trim())||schoolRows[0];
     return [...rows.filter(row=>row.level!=='全校'),{...school,unit:'全校（學24-2）',level:'全校'}];
   }
   for(const [year,rows] of Object.entries(featuresByYear)){
@@ -3406,6 +3541,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
     for(const row of rows){
       if(ids.has(row.record_id)||keys.has(naturalKey(row)))add('錯誤','重複資料',context(row),'年度、學制、管道、系所或資料識別碼重複。');
       ids.add(row.record_id);keys.add(naturalKey(row));
+      if(row.record_id?.startsWith('ROLL-')&&(!hasNumber(row.applicants)||!hasNumber(row.quota)))add('待補','年度結轉',context(row),'請確認招生管道並填入報名人數與名額。');
       for(const field of ['applicants','quota','admitted','waitlisted','adopted','retained_enrollment']){
         const value=row[field];
         if(value!==null&&value!==undefined&&value!==''&&(!Number.isSafeInteger(Number(value))||Number(value)<0)){
@@ -3477,32 +3613,15 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       }
     }
     if(!featuresByYear[String(year)]?.length)add('提醒','招生特色',''+year+' 學年度','尚未載入招生特色。');
+    for(const r of featuresByYear[year]||[])if(r.survey==='尚未確認')add('待補','特色調查',r.unit+' '+r.level,'請確認是否沿用上年度特色及網址。');
+    const catalog=codeCatalog();
     for(const sheet of MODEL.registrarForms||[]){
-      const lookup=new Map(),departments=new Map();
-      for(const source of MODEL.registrarForms.filter(source=>source.headers.includes('身分代碼'))){
-        for(const {values} of source.rows){
-          const identity=values[1],code=values[2],channel=values[3],department=values[4];
-          const key=JSON.stringify([channel,department]);
-          if(!lookup.has(key))lookup.set(key,new Set());
-          lookup.get(key).add(JSON.stringify([identity,code]));
-          if(!departments.has(department))departments.set(department,new Set());
-          departments.get(department).add(code);
-        }
-      }
       const coded=sheet.headers.includes('身分代碼');
-      const identities=new Map();
-      for(const source of MODEL.registrarForms.filter(source=>source.headers.includes('身分代碼'))){
-        for(const {values} of source.rows){
-          if(!identities.has(values[3]))identities.set(values[3],new Set());
-          identities.get(values[3]).add(values[1]);
-        }
-      }
       for(const {values} of sheet.rows){
         if(Number(values[0])!==year)continue;
         const channel=values[coded?3:1],department=values[coded?4:2];
-        const exact=lookup.get(JSON.stringify([channel,department]));
-        const valid=coded?values[1]!=null&&values[2]!=null
-          : exact?exact.size===1:identities.get(channel)?.size===1&&departments.get(department)?.size===1;
+        const c=catalog.get(JSON.stringify([channel,department]));
+        const valid=(c.identity||coded&&values[1])&&(c.deptCode||coded&&values[2]);
         if(!valid)add('待補','國倫代碼',[year,channel,department].join('｜'),'缺少唯一可確認的身分或系所代碼。');
       }
     }
@@ -3515,6 +3634,8 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
     const year=Number($('filingYear').value);
     if(!$('filingYear').checkValidity())return;
     const issues=filingIssues(year);
+    renderTracks(year,issues);
+    if($('codePanel').open)listCodes();
     const counts=label=>issues.filter(item=>item.severity===label).length;
     $('filingSummary').textContent=year+' 學年度｜錯誤 '+counts('錯誤')+' 項｜待補 '+counts('待補')+' 項｜提醒 '+counts('提醒')+
       ' 項。表單下載時另依所選範本執行欄位與名額檢核。';
@@ -3564,8 +3685,11 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       const editors=fields.map(field=>'<label'+(field==='url'?' class="feature-url"':'')+'>'+labels[field]+
         '<textarea data-feature-field="'+field+'" rows="'+(field==='url'?1:5)+'" aria-label="'+
         esc(row.unit+' '+row.level+' '+labels[field])+'">'+esc(row[field]||'')+'</textarea></label>').join('');
+      const prior=(featuresByYear[Number(displayedFeatureYear)-1]||[]).find(p=>p.unit===row.unit&&p.level===row.level);
+      const survey='<label>年度調查 <select data-survey '+(!canManage()?'disabled':'')+'>'+['尚未確認','沿用去年','今年修訂'].map(v=>'<option '+(v===row.survey?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+        (prior?'<details><summary>上年度內容 · '+(featureFields.filter(f=>(prior[f]||'')!==(row[f]||'')).map(f=>labels[f]).join('、')||'已儲存內容相同')+'</summary>'+featureFields.map(f=>'<p>'+labels[f]+'　'+esc(prior[f])+'</p>').join('')+'</details>':'');
       return '<article class="feature-entry"><header><h3>'+esc(row.unit)+'</h3><span>'+esc(row.level)+
-        '</span></header><div class="feature-fields">'+editors+'</div></article>';
+        '</span></header>'+survey+'<div class="feature-fields">'+editors+'</div></article>';
     }).join('');
     featureBody.querySelectorAll('textarea').forEach(input=>{input.readOnly=centralState.available&&!centralCanEdit()});
     filterAdmissionFeatures();
@@ -3587,7 +3711,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
   $('saveFeatures').addEventListener('click',()=>{
     if(centralState.available&&!centralCanEdit())return;
     const rows=featureRows().map((row,index)=>{
-      const edited={...row};
+      const edited={...row,survey:featureBody.children[index].querySelector('[data-survey]').value};
       featureFields.forEach(field=>{
         const input=featureBody.children[index].querySelector('[data-feature-field="'+field+'"]');
         if(input)edited[field]=input.value.trim();
@@ -3596,7 +3720,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
     });
     try{
       persistAdmissionFeatures(rows);
-      featureBody.dataset.dirty='false';
+      featureBody.dataset.dirty='false';renderAdmissionFeatures();renderFilingCheck();
       featureStatus.textContent='已儲存 '+displayedFeatureYear+' 學年度招生特色。';
     }catch(error){featureStatus.textContent='儲存失敗：'+error.message}
   });
@@ -3646,6 +3770,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       if(!field.checkValidity())throw new Error('基本名額合計須為非負整數。');
       const basic=field.value===''?null:Number(field.value);
       const data=await XLSX.fillQuotaAllocation(await file.arrayBuffer(),MODEL.quota_detail?.records||[],basic);
+      if(!await reviewFile(data.info.form+' · '+data.info.year,data.preview,'已核對學制與系所名額。')){status.textContent='已取消下載。';return}
       downloadBytes(file.name.replace(/\.xlsx$/i,'')+'_招生名額回填.xlsx',data);
       status.textContent='已下載。各系所與學制的基本、保留及管道名額已核對。';
     }catch(error){status.textContent='無法回填：'+error.message}
@@ -3663,7 +3788,10 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       if(file.size>10*1024*1024)throw new Error('範本超過 10 MB。');
       const normalize=name=>String(name??'').normalize('NFKC').replace(/\s/g,'')
         .replace(/^藝術行政與管理研究所(?=領導與決策高階經理人藝術碩士在職專班$)/,'');
+      if(featureBody.dataset.dirty==='true')throw Error('請先儲存招生特色。');
+      const forms=new Set();
       const output=await XLSX.fillMoe24Workbook(await file.arrayBuffer(),(type,year,unit,level)=>{
+        forms.add(({系所:'學24',各學制:'學24-1',全校:'學24-2'})[type]+' · '+year);
         const rows=featuresByYear[String(year)]||[];
         const candidates=rows.filter(row=>{
           if(type==='全校')return row.unit==='全校（學24-2）'&&row.level==='全校';
@@ -3675,6 +3803,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
         if(!feature?.zh?.trim()||(type==='系所'&&!feature?.url?.trim()))pending++;
         return feature;
       });
+      if(!await reviewFile([...forms].join('、'),output.preview,pending+' 筆未齊，缺漏欄位沿用原範本。')){status.textContent='已取消下載。';return}
       downloadBytes(file.name.replace(/\.xlsx$/i,'')+'_招生特色回填.xlsx',output);
       status.textContent='已下載，回填 '+matched+' 筆。'+(pending?'另有 '+pending+' 筆的部分或全部特色資料未填，相關欄位沿用範本原值。':'');
     }catch(error){status.textContent='無法回填：'+error.message}
