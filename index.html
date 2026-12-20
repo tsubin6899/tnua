@@ -765,7 +765,49 @@ body #main table tbody tr :is(td,th):not(.heat-cell,.quota-cell,.quota-pivot-col
 #admissionPrintReport .print-report-page .insight-main h2{margin:0}
 }
 </style>
-</head>
+<style id="strategy-theme">
+#strategy{--paper-st:white;--st-line:#d6d9d9;--st-muted:#455b70;--st-ink:#17344f;color:var(--st-ink)}
+.night #strategy{--paper-st:#192c40;--st-line:#455b70;--st-muted:#ccdae8;--st-ink:#f1f4f7}
+.st-tools,.st-tabs,.st-head,.st-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.st-tools{align-items:flex-end;padding-bottom:17px}
+.st-tools label{display:grid;gap:6px;color:var(--st-muted);font-size:13px;flex:1 1 130px}
+.st-tools :is(input,select),#strategy button{background:var(--paper-st);color:var(--st-ink);border:1px solid var(--st-line);border-radius:6px;height:39px;padding:6px 10px;min-width:0;max-width:100%;font:inherit}
+.st-tools :is(input,select){width:100%;font-size:15px}
+#strategy button{cursor:pointer;font-size:14px;font-weight:600}
+#strategy button:is(:hover,[aria-pressed=true]){background:#1c3853;color:#fff;border-color:#1c3853}
+.st-tabs{border-bottom:1px solid var(--st-line);padding-bottom:12px}
+#stSummary,#stStatus{font-size:14px;color:var(--st-muted);line-height:1.8;margin:14px 0}
+#stBody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.st-card{background:var(--paper-st);border:1px solid var(--st-line);border-top:2px solid #b79a63;padding:20px;border-radius:8px;min-width:0}
+.st-card:first-child,.st-card:nth-child(4){grid-column:1/-1}
+.st-head{justify-content:space-between}
+.st-head h2{font:600 21px/1.5 var(--serif);color:var(--st-ink);margin:0}
+.st-head h2 b{font:16px Georgia;color:#85652e;margin-right:12px}
+.night .st-head h2 b{color:#ebcb91}
+#strategy .st-actions button{font:600 12px "Segoe UI",sans-serif;height:30px}
+.st-card p{font-size:14px;line-height:1.7;color:var(--st-muted);margin:10px 0 15px}
+.st-plot{overflow:auto;max-height:550px;border-radius:5px;background:#fbfaf7}
+.st-plot svg{display:block;width:100%;min-width:525px;max-width:940px;margin:auto}
+.st-card summary{padding:14px 0 2px;cursor:pointer;font-size:14px}
+.st-card .table-wrap{margin-top:12px;max-height:380px;overflow:auto}
+.st-card table{width:100%;min-width:0;border-collapse:separate;border-spacing:0}
+.st-card :is(td,th){white-space:nowrap;text-align:right;padding:10px}
+.st-card :is(td,th):first-child{text-align:left;position:sticky;left:0}
+.st-card th{position:sticky;top:0;z-index:2}
+.st-card th:first-child{z-index:3}
+.st-empty{padding:24px;color:var(--st-muted);background:var(--stripe)}
+.presenting .st-actions{display:none}
+@media(max-width:1180px){#stBody{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:660px){.st-card{padding:12px}.st-head h2{font-size:18px}.st-tools label{flex-basis:42%}.st-plot svg{min-width:490px}}
+.st-tools label[hidden]{display:none!important}
+.st-card:nth-child(5){grid-column:1/-1}
+.night #main #strategy button[aria-pressed=false]{background:#192c40!important;color:#d9e8f2!important}
+#strategy .st-card table td:first-child{max-width:260px;white-space:normal;min-width:115px}
+#strategy .st-card .table-wrap{max-width:100%}
+#strategy .st-card .table-wrap th:first-child{background:#1c354c!important}
+#stBody .st-card .st-plot svg{background:#fbfaf7}
+@media(max-width:650px){.st-card :is(td,th){font-size:12px;padding:8px}.st-card:first-child .st-plot svg{min-width:360px}}
+</style></head>
 <body>
 <a class="skip" href="#main">跳到主要內容</a>
 <div class="brand-stack" id="brandStack">
@@ -778,15 +820,28 @@ body #main table tbody tr :is(td,th):not(.heat-cell,.quota-cell,.quota-pivot-col
 </header>
 <div class="page-tabs">
   <div class="page-tabs-inner">
-    <nav class="brand-nav" aria-label="主要分頁"><a class="active" data-page-link="overview" href="#overview" aria-current="page"><span class="nav-icon" aria-hidden="true">●</span>總覽</a><a data-page-link="report" href="#report"><span class="nav-icon" aria-hidden="true">▤</span>決策報告</a><a data-page-link="trends" href="#trends"><span class="nav-icon" aria-hidden="true">↗</span>趨勢</a><a data-page-link="toolkit" href="#toolkit"><span class="nav-icon" aria-hidden="true">◆</span>分析工具</a><a data-page-link="quota-adjustments" href="#quota-adjustments"><span class="nav-icon" aria-hidden="true">±</span>名額調整</a><a data-page-link="quota-archive" href="#quota-archive"><span class="nav-icon" aria-hidden="true">▣</span>名額資料</a><a data-page-link="data-detail" href="#data-detail"><span class="nav-icon" aria-hidden="true">▦</span>資料明細</a><a data-page-link="downloads" href="#downloads"><span class="nav-icon" aria-hidden="true">↓</span>表單下載</a><a data-page-link="features" href="#features"><span class="nav-icon" aria-hidden="true">✦</span>招生特色</a></nav>
+    <nav class="brand-nav" aria-label="主要分頁"><a class="active" data-page-link="overview" href="#overview" aria-current="page"><span class="nav-icon" aria-hidden="true">●</span>總覽</a><a data-page-link="report" href="#report"><span class="nav-icon" aria-hidden="true">▤</span>決策報告</a><a data-page-link="trends" href="#trends"><span class="nav-icon" aria-hidden="true">↗</span>趨勢</a><a data-page-link="strategy" href="#strategy"><span class="nav-icon" aria-hidden="true"></span>策略分析</a><a data-page-link="toolkit" href="#toolkit"><span class="nav-icon" aria-hidden="true">◆</span>分析工具</a><a data-page-link="quota-adjustments" href="#quota-adjustments"><span class="nav-icon" aria-hidden="true">±</span>名額調整</a><a data-page-link="quota-archive" href="#quota-archive"><span class="nav-icon" aria-hidden="true">▣</span>名額資料</a><a data-page-link="data-detail" href="#data-detail"><span class="nav-icon" aria-hidden="true">▦</span>資料明細</a><a data-page-link="downloads" href="#downloads"><span class="nav-icon" aria-hidden="true">↓</span>表單下載</a><a data-page-link="features" href="#features"><span class="nav-icon" aria-hidden="true">✦</span>招生特色</a></nav>
   </div>
 </div>
 </div>
 <main class="shell" id="main">
   <div class="edition"><button type="button" id="railToggle" aria-label="切換側欄" aria-controls="brandStack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16"/></svg></button><h1 id="editionTitle">招生總覽</h1><small id="editionSub"></small><span class="school">國立臺北藝術大學</span><div class="displayTools">
-  <select id="slidePage" aria-label="簡報頁面" class="showOnly"><option value="overview">招生總覽</option><option value="report">決策報告</option><option value="trends">趨勢分析</option><option value="quota-adjustments">名額調整</option><option value="quota-archive">名額資料</option></select>
+  <select id="slidePage" aria-label="簡報頁面" class="showOnly"><option value="overview">招生總覽</option><option value="strategy">策略分析</option><option value="report">決策報告</option><option value="trends">趨勢分析</option><option value="quota-adjustments">名額調整</option><option value="quota-archive">名額資料</option></select>
   <button id="nightMode" aria-pressed="false">深色典藏</button><button class="showOnly" id="bigScreen">全螢幕</button><button id="showMode" aria-pressed="false" title="簡報中可用方向鍵換頁，Esc 結束">主管簡報</button></div></div>
-  <section class="filterbar" id="dashboardFilters" aria-label="儀表板篩選">
+  <!--strategy-top-->
+<section id="strategy" class="dashboard-page" data-page="strategy" hidden>
+ <div class="st-tools">
+ <label>學年度<select id="stYear"></select></label><label>學制<select id="stLevel"></select></label>
+ <label>核心分析依據<select id="stBasis"><option>系所明細</option><option>總量內管道</option><option>年度總計</option></select></label>
+ <label>競爭倍率分界<input id="stX" type="number" min="0.1" max="100" step="0.1" value="2"></label>
+ <label>報到率分界（%）<input id="stY" type="number" min="1" max="100" value="90"></label>
+ <button class="btn secondary" id="stPlay">播放近五年</button>
+ </div>
+ <div class="st-tabs"><button id="stCore" aria-pressed="true">核心決策</button><button id="stPlan" aria-pressed="false">管道與名額</button></div>
+ <p id="stSummary" role="status"></p>
+ <div id="stBody"></div><p id="stStatus" role="status"></p>
+</section>
+<!--strategy-end--><section class="filterbar" id="dashboardFilters" aria-label="儀表板篩選">
     <div class="filters">
       <div class="field"><label for="year">學年度</label><select id="year"></select></div>
       <div class="field"><label for="level">學制</label><select id="level"></select></div>
@@ -2063,10 +2118,10 @@ body #main table tbody tr :is(td,th):not(.heat-cell,.quota-cell,.quota-pivot-col
   const XLSX = window.TNUAXlsx;
   if(document.querySelector){document.querySelector('[data-page-link="data-detail"]').insertAdjacentHTML('beforebegin','<a data-page-link="rewards" href="#rewards"><span class="nav-icon" aria-hidden="true">★</span>招生獎勵</a>');document.querySelector('#analysisPages').insertAdjacentHTML('afterbegin','<article class="panel wide dashboard-page" id="rewards" data-page="rewards"><div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">★</span><span>招生獎勵統計</span></h2><p>本頁可獨立切換資料狀態；學士班僅納入單獨招生與申請入學，碩博士班合併甄試入學與一般考試，且僅採總量內名額。</p></div><div class="viz-control"><label for="rewardYear">學年度</label><select id="rewardYear"></select></div></div><div class="report-snapshot" id="rewardSnapshot"></div><div class="table-wrap"><table class="report-table"><thead><tr><th>學制</th><th>系所名稱</th><th>資料狀態</th><th class="num">前一學年度報名</th><th class="num">本學年度報名</th><th class="num">報名成長率</th><th class="num">招生名額</th><th class="num">錄取人數</th><th class="num">註冊人數</th><th class="num">註冊報到率</th></tr></thead><tbody id="rewardBody"></tbody></table></div><p class="report-note" id="rewardNote"></p></article>')}
   if(document.querySelector)document.querySelector('#rewards .panel-head').insertAdjacentHTML('beforeend','<div class="viz-control"><label for="rewardLevel">學制</label><select id="rewardLevel"><option value="全部">全部學制</option><option value="七年一貫制">七年一貫制</option><option value="學士班">學士班</option><option value="碩士班">碩士班</option><option value="碩士在職專班">碩士在職專班</option><option value="博士班">博士班</option></select></div><div class="viz-control"><label for="rewardStatus">資料狀態</label><select id="rewardStatus"><option value="all">全部狀態</option><option value="completed">已完成（完成註冊報到）</option><option value="ongoing">進行中（尚未完成註冊）</option></select></div><button class="btn small secondary" type="button" id="exportRewards">下載 Excel</button>');
-  const PAGE_IDS = ['overview','report','trends','toolkit','quota-adjustments','quota-archive','rewards','data-detail','downloads','features'];
-  const PAGE_TITLES = {overview:'總覽',report:'決策報告',trends:'趨勢',toolkit:'分析工具','quota-adjustments':'名額調整','quota-archive':'名額資料',rewards:'招生獎勵','data-detail':'資料明細',downloads:'表單下載',features:'招生特色'};
+  const PAGE_IDS = ['strategy','overview','report','trends','toolkit','quota-adjustments','quota-archive','rewards','data-detail','downloads','features'];
+  const PAGE_TITLES = {strategy:'策略分析',overview:'總覽',report:'決策報告',trends:'趨勢',toolkit:'分析工具','quota-adjustments':'名額調整','quota-archive':'名額資料',rewards:'招生獎勵','data-detail':'資料明細',downloads:'表單下載',features:'招生特色'};
   const sections={overview:'招生分析','quota-adjustments':'名額管理','data-detail':'資料與填報'};
-  const glyphs={
+  const glyphs={strategy:'M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5',
     overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     report:'M5 2h10l4 4v16H5z M9 10h6M9 14h6M9 18h4',
     trends:'M3 18l7-8 4 4 7-9M15 5h6v6',toolkit:'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M7 16v4',
@@ -2196,7 +2251,7 @@ body #main table tbody tr :is(td,th):not(.heat-cell,.quota-cell,.quota-pivot-col
   const hasExplicitEntryFilter=preserveEntryFilter&&entryFilterKeys.some(key=>params.has(key));
   const entrySaved=hasExplicitEntryFilter?saved:{};
   const entryParam=key=>hasExplicitEntryFilter?params.get(key):null;
-  if(!preserveEntryFilter&&!['downloads','features'].includes(activePage))activePage='overview';
+  if(!preserveEntryFilter&&!['downloads','features','strategy'].includes(activePage))activePage='overview';
   const state = {
     year: Number(entryParam('year') || entrySaved.year || NaN),
     level: normalizeLevel(entryParam('level') || entrySaved.level || '學士班'),
@@ -2359,7 +2414,7 @@ body #main table tbody tr :is(td,th):not(.heat-cell,.quota-cell,.quota-pivot-col
     const statuses=names.map(f=>workflow.filings?.[JSON.stringify([year,f])]?.status||'尚未填報');
     $('filingCounts').innerHTML=['全部表單','尚未填報','招生組完成','待註冊組補填','已核定'].map((s,i)=>'<div>'+s+'<b>'+(i?statuses.filter(v=>v===s).length:names.length)+'</b></div>').join('');
   }
-  const showPages=['overview','report','trends','quota-adjustments','quota-archive'];
+  const showPages=['overview','strategy','report','trends','quota-adjustments','quota-archive'];
   let originPage='',presenting=false,ownsScreen=false;
   function setNight(on){
     document.body.classList.toggle('night',on);
@@ -2404,6 +2459,245 @@ body #main table tbody tr :is(td,th):not(.heat-cell,.quota-cell,.quota-pivot-col
   document.querySelectorAll('#downloads>.panel-head h2').forEach((h,i)=>h.dataset.number='0'+(i+1));
 
 
+  // strategy-start
+// Strategy uses its own year and level so cross-channel comparisons never inherit a single-channel filter.
+  let strategyTimer=null;
+  function stopStrategy(){
+    clearInterval(strategyTimer);strategyTimer=null;$('stPlay').textContent='播放近五年';
+  }
+  function strategyRows(){
+    const admission=allExchangeRows().filter(r=>r.include!=='否'&&r.level!=='研究所總計'&&r.level!==GRADUATE_TOTAL_LEVEL);
+    const quota=MODEL.quota_detail?.records||[];
+    const both=admission.concat(quota);
+    const select=(id,options,preferred)=>{
+      const el=$(id),v=el.value||String(preferred);
+      el.replaceChildren(...options.map(x=>new Option(x,x)));
+      if(options.includes(v))el.value=v;
+      return el.value;
+    };
+    const level=select('stLevel',[...new Set(both.map(r=>r.level).filter(Boolean))],state.level);
+    const subset=admission.filter(r=>r.level===level),plan=quota.filter(r=>r.level===level);
+    const years=[...new Set(subset.concat(plan).map(r=>String(r.year)))].sort((a,b)=>b-a);
+    const preferred=years.find(y=>subset.some(r=>String(r.year)===y&&r.record_type==='系所明細'&&hasNumber(r.adopted)));
+    const year=Number(select('stYear',years,preferred||state.year));
+    return {level,year,subset,plan,years};
+  }
+  function renderStrategy(){
+    if(activePage!=='strategy')return;
+    const {level,year,subset,plan,years}=strategyRows(),host=$('stBody');
+    host.replaceChildren();$('stStatus').textContent='';
+    if(!year){stopStrategy();$('stSummary').textContent='請先在資料明細匯入完整資料庫。';return}
+    const core=$('stCore').getAttribute('aria-pressed')==='true',basis=$('stBasis').selectedIndex;
+    for(const id of ['stX','stY','stBasis'])$(id).parentElement.hidden=!core;
+    if(core&&['stX','stY'].some(id=>!$(id).value||!$(id).checkValidity())){$('stSummary').textContent='請輸入 0.1 至 100 倍及 1 至 100 的整數百分比。';return}
+    const x0=Number($('stX').value),y0=Number($('stY').value);
+    const scope=year+' 學年度 · '+level,valid=Number.isFinite;
+    const unit=r=>canonicalDepartment(r.department)||r.department;
+    const by=(rows,key)=>{const m=new Map();for(const r of rows){const k=key(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)}return m};
+    const add=(rows,f)=>rows?.length&&rows.every(r=>valid(f(r)))?rows.reduce((a,r)=>a+f(r),0):null;
+    const val=(r,k)=>hasNumber(r[k])&&!isProvisionalZero(r,k)?Number(r[k]):null;
+    const total=(rows,k)=>add(rows,r=>val(r,k)),num=x=>valid(x)?x.toLocaleString('zh-TW',{maximumFractionDigits:2}):'—';
+    const pctN=(a,b)=>valid(a)&&b>0?100*a/b:null,percent=x=>valid(x)?x.toFixed(1)+'%':'—';
+    const diff=(a,b)=>valid(a)&&valid(b)?a-b:null,sign=x=>valid(x)?(x>0?'+':'')+num(x):'—';
+    const metrics=rs=>{const [a,q,d,t]=['applicants','quota','admitted','adopted'].map(k=>total(rs,k));return {a,q,d,t,g:diff(q,t)}};
+    const columns=m=>[m.a,m.q,m.d,m.t,m.g].map(num);
+    const grouped=rs=>[...by(rs,unit)].map(([name,list])=>({name,college:list[0].college,...metrics(list)}));
+    const raw=(y,type)=>subset.filter(r=>Number(r.year)===y&&r.record_type===type);
+    const sources=y=>[raw(y,'系所明細'),raw(y,'招生管道明細').filter(r=>r.channel_group==='總量內'),raw(y,'年度總計')];
+    const src=sources(year),names=['系所明細','總量內管道','年度總計'],m=src.map(metrics),chosen=m[basis];
+    const departments=grouped(src[basis===2?0:basis]),channel=src[1];
+    const qrs=(y,kind='總量內名額')=>plan.filter(r=>Number(r.year)===y&&r.scope===kind);
+    const active=source=>source.some(r=>r.status==='進行中');
+    const context=scope+' · '+(core?names[basis]:'招生管道與名額明細')+(active(subset.filter(r=>Number(r.year)===year))?' · 含進行中':'');
+    $('stSummary').textContent=context+'。'+(core?'報名 '+num(chosen.a)+' 人次，名額 '+num(chosen.q)+'，註冊報到 '+num(chosen.t)+'，淨缺額 '+num(chosen.g)+'。'+(basis===2?'系所圖採系所明細。':''):'以總量內管道為主，外加另列。')+' 僅計納入資料，暫填、缺值或無法計算以 — 表示。';
+    const navy='#203e58',green='#17675e',wine='#933c50',gold='#856327',muted='#475c70';
+    const text=(x,y,s,size=14,fill=navy,anchor='start')=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+fill+'" text-anchor="'+anchor+'">'+esc(s)+'</text>';
+    const rect=(x,y,w,h,fill)=>'<rect x="'+x+'" y="'+y+'" width="'+Math.max(0,w)+'" height="'+h+'" fill="'+fill+'" rx="2"/>';
+    const line=(x,y,x2,y2,color='#ccd4d8',width=1)=>'<line x1="'+x+'" x2="'+x2+'" y1="'+y+'" y2="'+y2+'" stroke="'+color+'" stroke-width="'+width+'"/>';
+    const dot=(x,y,r,c,label)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="white" stroke-width="1.5"><title>'+esc(label)+'</title></circle>';
+    const short=s=>String(s).length>12?String(s).slice(0,11)+'…':s;
+    const plot=(h,svg,w=680)=>({h,svg,w});
+    function bars(items,legend){
+      const rows=items.filter(i=>valid(i[1]));if(!rows.length)return null;
+      const max=Math.max(1,...rows.map(r=>Math.abs(r[1]))),signed=rows.some(r=>r[1]<0),base=signed?361:192,scale=(signed?166:330)/max;
+      let svg=text(16,26,legend,14,muted);
+      rows.forEach(([name,v,label,color],i)=>{
+        const y=44+i*34;
+        svg+=text(16,y+15,short(name),13)+rect(192,y,338,18,'#e9edf0')+rect(base+Math.min(0,v*scale),y,Math.abs(v)*scale,18,color||(v<0?wine:navy))+text(662,y+15,label??num(v),14,navy,'end');
+      });
+      if(signed)svg+=line(base,36,base,rows.length*34+40,muted);
+      return plot(50+rows.length*34,svg);
+    }
+    function card(no,title,note,chart,headers,rows,open=false){
+      const el=document.createElement('article');el.className='st-card';el.dataset.st=no;
+      const cardContext=core&&basis===2&&[2,3,5].includes(no)?context.replace('年度總計','系所明細'):context;
+      const image=chart?'<div class="st-plot" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(title)+'" viewBox="0 0 '+chart.w+' '+chart.h+'" font-family="Microsoft JhengHei, sans-serif">'+chart.svg+'</svg></div>':'<div class="st-empty">此範圍沒有足夠的可比較資料。</div>';
+      el.innerHTML='<div class="st-head"><h2><b>'+String(no).padStart(2,'0')+'</b>'+esc(title)+'</h2><div class="st-actions"></div></div><p>'+esc(note)+'</p>'+image+(rows.length?'<details '+(open?'open':'')+'><summary>查看明細 · '+rows.length+' 筆</summary><div class="table-wrap"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>':'');
+      host.append(el);
+      if(!chart)return;
+      for(const type of ['PNG','JPG']){
+        const b=document.createElement('button');b.textContent=type;b.title='下載'+title+' '+type;
+        b.onclick=async()=>{
+          try{
+            const {w,h}=chart,canvas=document.createElement('canvas'),scale=Math.min(2.5,8000/(h+95));
+            canvas.width=w*scale;canvas.height=(h+95)*scale;
+            const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle='#fbfaf7';ctx.fillRect(0,0,w,h+95);
+            ctx.fillStyle=navy;ctx.font='bold 22px Microsoft JhengHei';ctx.fillText(title,16,33);
+            ctx.font='14px Microsoft JhengHei';ctx.fillText('國立臺北藝術大學  /  '+cardContext,16,59,w-32);
+            const svg=el.querySelector('svg').cloneNode(true);svg.setAttribute('width',canvas.width);svg.setAttribute('height',Math.round(h*scale));
+            const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
+            try{const img=new Image();img.src=url;await img.decode();ctx.drawImage(img,0,70,w,h)}finally{URL.revokeObjectURL(url)}
+            ctx.fillText(note,16,h+85,w-32);
+            const a=document.createElement('a');a.href=canvas.toDataURL(type==='PNG'?'image/png':'image/jpeg',.95);a.download=safeChartFilename(scope+'_'+title)+'.'+type.toLowerCase();a.click();
+          }catch(e){$('stStatus').textContent='圖片下載失敗，請重試。'+e.message}
+        };el.querySelector('.st-actions').append(b);
+      }
+    }
+    if(core){
+      const ds=grouped(src[0]),cs=grouped(channel),index=new Map(cs.map(r=>[r.name,r])),keys=['a','q','d','t','g'];
+      const comparison=m.map((r,i)=>[names[i],...columns(r)]);
+      const delta=(a,b)=>keys.map(k=>diff(a?.[k],b?.[k]));
+      comparison.push(['年度 − 系所',...delta(m[2],m[0]).map(sign)],['年度 − 管道',...delta(m[2],m[1]).map(sign)]);
+      for(const name of new Set([...ds,...cs].map(r=>r.name))){
+        const d=delta(ds.find(r=>r.name===name),index.get(name));if(d.some(v=>v!==0))comparison.push([name+' · 系所 − 管道',...d.map(sign)]);
+      }
+      card(1,'統計口徑與差異追蹤','淨缺額＝核定名額 − 註冊報到。系所差異按同名及既有系所對照彙整，未配對留空。',bars(m.map((r,i)=>[names[i],r.t,num(r.t)+' 人',[navy,gold,green][i]]),'註冊報到人數　／　三種資料來源'),['統計來源','報名','名額','錄取','註冊報到','淨缺額'],comparison,true);
+      const pts=departments.filter(r=>r.q>0&&valid(r.a)&&valid(r.t)).map(r=>({...r,x:r.a/r.q,y:r.t/r.q*100}));
+      const maxX=Math.max(x0*1.2,...pts.map(r=>r.x))*1.08,maxY=Math.max(100,y0,...pts.map(r=>r.y))*1.1;
+      const X=x=>58+580*Math.log1p(x)/Math.log1p(maxX),Y=y=>345-y/maxY*301;
+      const u=X(x0),v=Y(y0),palette=['#1f5573','#835e25','#22675f','#853b54','#574786','#42633a','#9e4834'],colleges=[...new Set(pts.map(r=>r.college))];
+      let scatter=rect(58,44,u-58,v-44,'#eaf1fa')+rect(u,44,638-u,v-44,'#dcefe7')+rect(58,v,u-58,345-v,'#f9e7e4')+rect(u,v,638-u,345-v,'#f5ebd7')+line(u,44,u,345,gold)+line(58,v,638,v,gold)+text(16,24,'報到率 ↑')+text(640,24,'競爭倍率 →  （對數刻度）',13,muted,'end')+text(50,v+4,y0+'%',13,navy,'end')+text(u,365,x0+'倍',13,navy,'middle')+text(58,365,'0')+text(638,365,num(maxX)+'倍',13,navy,'end');
+      const topQ=Math.max(1,...pts.map(p=>p.q));
+      pts.forEach((p,i)=>{p.zone=p.y>=y0?(p.x>=x0?'高競爭／高報到':'低競爭／高報到'):(p.x>=x0?'高競爭／低報到':'低競爭／低報到');p.no=i+1});
+      const placed=[];
+      let bubbles='',tags='';
+      for(const p of [...pts].sort((a,b)=>b.q-a.q)){
+        const x=X(p.x),y=Y(p.y),r=Math.max(10,18*Math.sqrt(p.q/topQ)),c=palette[colleges.indexOf(p.college)%palette.length];
+        let bx=x,by=y;
+        for(let attempt=0;attempt<500;attempt++){
+          const dist=attempt?20+Math.floor((attempt%180)/12)*9:0,ang=attempt*Math.PI/6;
+          bx=x+dist*Math.cos(ang);by=y+dist*Math.sin(ang);
+          if((attempt>=180||((p.y>=y0?by<=v:by>v)&&(p.x>=x0?bx>=u:bx<u)))&&bx>r+30&&bx<665-r&&by>=34+r&&by<353-r&&placed.every(v=>Math.hypot(bx-v.x,by-v.y)>r+v.r+2))break;
+        }
+        placed.push({x:bx,y:by,r});
+        if(bx!==x||by!==y)tags+=line(x,y,bx,by,muted,1.4)+dot(x,y,3,navy,p.name);
+        bubbles+=dot(bx,by,r,c,p.name+' '+num(p.x)+'倍 / '+percent(p.y));
+        tags+=text(bx,by+4,p.no,12,'white','middle');
+      }
+      scatter+=bubbles+tags;
+      colleges.forEach((c,i)=>{const x=22+i%3*218,y=395+Math.floor(i/3)*25;scatter+=dot(x,y-4,6,palette[i%palette.length],c)+text(x+12,y,c,12)});
+      card(2,'競爭力四象限','以名額為氣泡面積依據。分界 '+x0+' 倍、'+y0+'%。重疊氣泡以引線指向原位置，編號見明細，缺值與零名額不定位。',pts.length?plot(405+Math.ceil(colleges.length/3)*25,scatter):null,['編號','系所','名額','倍率','報到率','位置'],pts.map(p=>[p.no,p.name,p.q,num(p.x),percent(p.y),p.zone]));
+      const gaps=departments.filter(r=>r.g>0).sort((a,b)=>b.g-a.g),sumG=gaps.reduce((a,r)=>a+r.g,0);
+      let accum=0,path='',pareto=text(15,25,'缺額人數　／　金線為累積占比'),parts=[];
+      gaps.forEach((r,i)=>{accum+=r.g;const y=45+i*34,x=197+326*accum/sumG;path+=(i?' L':'M')+x+' '+(y+9);pareto+=text(12,y+14,short(r.name),13)+rect(197,y,326*r.g/gaps[0].g,18,navy)+text(660,y+14,r.g+' 人 · '+percent(accum/sumG*100),13,navy,'end');parts.push([r.name,r.g,percent(r.g/sumG*100),percent(accum/sumG*100)])});
+      pareto+='<path d="'+path+'" fill="none" stroke="#c59b38" stroke-width="3"/>';
+      parts.forEach((r,i)=>pareto+=dot(197+326*parseFloat(r[3])/100,54+i*34,5,gold,r[3]));
+      card(3,'缺額集中度','僅計正缺額，合計 '+(departments.some(r=>valid(r.g))?sumG:'—')+' 人。超額不抵銷，未知 '+departments.filter(r=>r.g===null).length+' 系所。',gaps.length?plot(52+34*gaps.length,pareto):departments.some(r=>valid(r.g))?plot(78,text(24,44,'已知系所均無正缺額')):null,['系所','缺額','占比','累積'],parts);
+      const {q,d,t}=chosen,steps=[['核定名額',0,q],['錄取差額',q,d],['錄取人數',0,d],['報到差額',d,t],['註冊報到',0,t]],base=Math.max(1,q,d,t);
+      let waterfall='';
+      steps.forEach(([label,a,b],i)=>{const x=34+i*130,h=val=>214-val/base*165;waterfall+=rect(x,h(Math.max(a,b)),90,165*Math.abs(a-b)/base,i%2?(b<a?wine:green):navy)+text(x+45,h(Math.max(a,b))-10,i%2?sign(b-a):num(b),16,navy,'middle')+text(x+45,240,label,14,navy,'middle');if(i<4)waterfall+=line(x+90,h(b),x+130,h(b),gold)});
+      card(4,'缺額變化瀑布圖','由名額到錄取再到註冊。差額採後項減前項，不能直接推定為放棄報到。',[q,d,t].every(valid)?plot(260,waterfall):null,['階段','人數或增減'],steps.map(([l,a,b],i)=>[l,i%2?sign(diff(b,a)):num(b)]));
+      const previous=grouped(sources(year-1)[basis===2?0:basis]),changes=[...new Set([...departments,...previous].map(r=>r.name))].map(name=>{
+        const a=previous.find(r=>r.name===name)?.a,b=departments.find(r=>r.name===name)?.a;return {name,a,b,c:diff(b,a)}
+      }).sort((a,b)=>Math.abs(b.c)-Math.abs(a.c));
+      const matched=changes.filter(r=>valid(r.c)),net=add(matched,r=>r.c);
+      let run=0;
+      const bridge=matched.map(r=>{const a=run;run+=r.c;return [r.name,a,run,r.c]});
+      bridge.push(['合計',0,run,run]);
+      const extent=Math.max(1,...bridge.map(r=>Math.abs(r[2]))),xx=x=>375+154*x/extent;
+      let contribution=text(14,23,'報名人次　／　按增減幅度排序，虛線位置為零',13,muted)+'<path d="M375 32 V'+(bridge.length*33+37)+'" stroke="#7c8992" stroke-dasharray="3 3"/>';
+      bridge.forEach(([name,a,b,c],i)=>{
+        const y=39+i*33;
+        contribution+=text(15,y+15,short(name),13)+rect(xx(Math.min(a,b)),y,Math.abs(xx(a)-xx(b)),18,i===matched.length?navy:c<0?wine:green)+text(660,y+15,sign(c),14,navy,'end');
+        if(i<matched.length-1)contribution+=line(xx(b),y+18,xx(b),y+33,muted)
+      });
+      card(5,'報名增減貢獻','與 '+(year-1)+' 學年度相比，可比系所合計 '+sign(net)+' 人次。未配對不補零。',matched.length?plot(52+bridge.length*33,contribution):null,['系所','前一年','本年','增減'],changes.map(r=>[r.name,num(r.a),num(r.b),sign(r.c)]));
+    }else{
+      const groups=[...by(channel,r=>r.channel)],prev=sources(year-1)[1],all=m[1];
+      const effects=groups.map(([name,rs])=>{
+        const r=metrics(rs),prior=metrics(prev.filter(x=>x.channel===name));
+        const final=add(rs,x=>val(x,'quota')===null?null:detailFlowMetrics(x).finalQuota);
+        const out=add(rs,x=>totalFlowOutValue(x));
+        return {name,...r,final,out,growth:pctN(diff(r.a,prior.a),prior.a)}
+      });
+      card(6,'招生管道效益','占比分母為已納入的總量內管道合計。達成率採最終可用名額，成長率與前一年度比較。',bars(effects.map(r=>[r.name,pctN(r.t,all.t),percent(pctN(r.t,all.t)),green]),'各管道註冊貢獻率'),['管道','報名占比','名額占比','註冊占比','最終名額','達成率','流出率','報名年增'],effects.map(r=>[r.name,percent(pctN(r.a,all.a)),percent(pctN(r.q,all.q)),percent(pctN(r.t,all.t)),num(r.final),percent(pctN(r.t,r.final)),percent(pctN(r.out,r.q)),percent(r.growth)]),true);
+      const dest=level==='學士班'?'單獨招生':LINKED_GRADUATE_LEVELS.has(level)?'一般考試':'';
+      const donors=channel.filter(r=>dest&&(level==='學士班'?UNDERGRAD_FLOW_OUT_CHANNELS.has(r.channel):r.channel==='甄試入學'));
+      const receivers=channel.filter(r=>r.channel===dest),links=[],flows=[];
+      for(const r of donors){
+        const exact=receivers.filter(x=>x.department===r.department);
+        const targets=exact.length?exact:receivers.filter(x=>unit(x)===unit(r)&&departmentGroupLabel(x.department)===departmentGroupLabel(r.department));
+        for(const stage of ['pre','post']){
+          const key=stage+'_return_out',v=val(r,key),target=targets[0],inside=target&&val(target,stage+'_return_in');
+          const exactSources=target?donors.filter(s=>s.department===target.department):[];
+          const pool=exactSources.length?exactSources:donors.filter(s=>unit(s)===unit(r)&&departmentGroupLabel(s.department)===departmentGroupLabel(r.department));
+          const eligible=targets.length===1&&pool.includes(r)&&valid(inside)&&valid(v)&&total(pool,key)===inside;
+          const phase=stage==='pre'?'放榜前':'放榜後';
+          if(eligible&&v>0)links.push({name:r.channel+' · '+phase,v});
+          flows.push([r.department,r.channel,phase,num(v),eligible?dest:valid(v)?'承接待核對':'資料待補']);
+        }
+      }
+      const bands=[...by(links,x=>x.name)].map(([name,g])=>[name,add(g,x=>x.v)]),flowSum=add(links,x=>x.v);
+      let stream='',top=48;
+      for(const [name,count] of bands){
+        const h=count/flowSum*76,y=top+bands.findIndex(b=>b[0]===name)*37+30;
+        stream+='<path d="M205 '+y+' C330 '+y+' 340 '+top+' 475 '+top+' v'+h+' C340 '+(top+h)+' 330 '+(y+h)+' 205 '+(y+h)+' Z" fill="'+(name.includes('前')?green:gold)+'" opacity=".84"/>'+text(14,y+18,name,14)+text(195,y+18,count+' 名',14,navy,'end');
+        top+=h;
+      }
+      stream+=text(14,25,'流出來源 · 階段',13,muted)+text(488,25,'承接管道 →',13,muted)+text(488,80,dest,17)+text(488,110,num(flowSum)+' 名流入',16,green);
+      card(7,'名額流向','依同系所承接規則繪製，帶寬表示名額。已辨識 '+(flowSum??0)+' 名，待確認 '+flows.filter(r=>r[4]!==dest).length+' 項。',bands.length?plot(190+bands.length*37,stream):null,['系所','流出管道','階段','流出','承接'],flows);
+      const demand=grouped(src[0]).map(r=>({...r,app:pctN(r.a,m[0].a),share:pctN(r.q,m[0].q)})).map(r=>({...r,delta:diff(r.app,r.share)})).sort((a,b)=>b.delta-a.delta);
+      card(8,'招生需求與名額配置','系所報名占比減名額占比，單位為百分點。另須考量師資與藝術人才培育。',bars(demand.map(r=>[r.name,r.delta,sign(r.delta)+' 百分點']),'← 名額占比較高　　　　　　　　　報名占比較高 →'),['系所','報名占比','名額占比','差距（百分點）'],demand.map(r=>[r.name,percent(r.app),percent(r.share),sign(r.delta)]));
+      const annual=y=>{
+        const a=metrics(sources(y)[0]),q=total(qrs(y),'quota');
+        return {y,q,...{ad:a.d,reg:a.t,app:a.a,base:a.q},rate:a.q===q?pctN(a.t,q):null}
+      };
+      const history=years.map(Number).filter(y=>y<=year).slice(0,6).reverse().map(annual);
+
+      const adjustments=history.map(r=>{const prev=history.find(x=>x.y===r.y-1);return [r.y,num(r.q),sign(diff(r.q,prev?.q)),num(r.base),num(r.app),num(r.ad),num(r.reg),percent(r.rate),sign(diff(r.rate,prev?.rate))]});
+      card(9,'招生總量與調整成效','近六年名額資料與系所實績。名額口徑不符時不計達成率。年度變化僅供比較，不能推論因果。',(()=>{
+        const max=Math.max(1,...history.flatMap(r=>[r.q,r.reg,r.ad]).filter(valid));
+        let g=text(14,24,'金線　核定名額　　　深藍　錄取　　　綠色　註冊報到',14,muted);
+        history.forEach((r,i)=>{
+          const y=48+i*48;
+          g+=text(12,y+19,r.y+' 學年度',14)+rect(125,y,360,27,'#ebedf0');
+          if(valid(r.ad))g+=rect(125,y,360*r.ad/max,11,navy);
+          if(valid(r.reg))g+=rect(125,y+15,360*r.reg/max,11,green);
+          if(valid(r.q))g+=line(125+360*r.q/max,y-4,125+360*r.q/max,y+31,gold,3);
+          g+=text(668,y+19,[r.q,r.ad,r.reg].map(num).join(' / '),14,navy,'end');
+        });
+        return history.some(r=>valid(r.q)||valid(r.reg)||valid(r.ad))?plot(48+history.length*48,g):null
+      })(),['學年度','核定','名額增減','系所名額','報名','錄取','報到','達成率','年差（百分點）'],adjustments,true);
+      const planMap=y=>new Map([...by(qrs(y),unit)].map(([name,rows])=>[name,total(rows,'quota')]));
+      const currentQ=planMap(year),previousQ=planMap(year-1);
+      const depHistory=new Map(Array.from({length:2},(_,i)=>[year-i,new Map(grouped(sources(year-i)[0]).map(r=>[r.name,r]))]));
+      const adjustmentsByUnit=[];
+      for(const [name,q] of currentQ){
+        const before=previousQ.get(name);if(!valid(q)||!valid(before)||before===q)continue;
+        const current=depHistory.get(year).get(name),previous=depHistory.get(year-1).get(name);
+        adjustmentsByUnit.push([name,num(before),num(q),sign(q-before),num(previous?.a),num(current?.a),percent(previous?.q===before?pctN(previous.t,before):null),percent(current?.q===q?pctN(current.t,q):null)]);
+      }
+      const extra=document.createElement('details');extra.open=true;
+      extra.innerHTML='<summary>系所名額調整前後 · '+(year-1)+' → '+year+' 學年度</summary>'+(adjustmentsByUnit.length?'<div class="table-wrap"><table><thead><tr>'+['系所','原名額','新名額','增減','原報名','新報名','原達成率','新達成率'].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+adjustmentsByUnit.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>目前沒有可配對且名額異動的系所。</p>');
+      host.lastElementChild.append(extra);
+      const external=raw(year,'招生管道明細').filter(r=>r.channel_group==='總量外');
+      const split=[['總量內',channel,'總量內名額'],['外加',external,'外加名額']].map(([name,list,category])=>({name,...metrics(list),official:total(qrs(year,category),'quota')}));
+      card(10,'總量內與外加招生','按管道類別分列。名額資料另列供核對，海外僑生、新住民及陸生等範圍可能不同。',bars(split.flatMap(r=>[[r.name+' · 管道名額',r.q,num(r.q),navy],[r.name+' · 報到',r.t,num(r.t),green]]),'招生管道明細　／　名額與註冊人數'),['範圍','名額資料','管道名額','報名','錄取','報到','占管道名額'],split.map(r=>[r.name,num(r.official),num(r.q),num(r.a),num(r.d),num(r.t),percent(pctN(r.t,r.q))]),true);
+    }
+  }
+  for(const id of ['stYear','stLevel','stBasis','stX','stY'])$(id).onchange=()=>{stopStrategy();renderStrategy()};
+  for(const id of ['stCore','stPlan'])$(id).onclick=()=>{
+    stopStrategy();for(const key of ['stCore','stPlan'])$(key).setAttribute('aria-pressed',String(key===id));renderStrategy()
+  };
+  $('stPlay').onclick=()=>{
+    if(strategyTimer){stopStrategy();return}
+    const list=[...$('stYear').options].map(o=>o.value).filter(v=>Number(v)<=$('stYear').value&&Number(v)>Number($('stYear').value)-5).slice(0,5).reverse();
+    if(list.length<2){$('stStatus').textContent='請選擇有前期資料的年度。';return}
+    $('stPlay').textContent='暫停播放';
+    const next=()=>{$('stYear').value=list.shift();renderStrategy();if(!list.length)stopStrategy()};
+    next();strategyTimer=setInterval(next,2400);
+  };
+  // strategy-end
   function showPage(page,{push=false,scroll=false}={}){
     if(presenting&&!showPages.includes(page)){originPage=page;setShow(false);return}
     $('slidePage').value=page;
@@ -2418,8 +2712,9 @@ body #main table tbody tr :is(td,th):not(.heat-cell,.quota-cell,.quota-pivot-col
     $('editionSub').textContent=({overview:'ADMISSIONS OVERVIEW',report:'DECISION REPORT',trends:'ADMISSIONS TRENDS'})[activePage]||activePage.replace('-',' ').toUpperCase();
     document.querySelectorAll('[data-page]').forEach(element=>{element.hidden=element.dataset.page!==activePage});
     $('analysisPages').hidden=!['trends','rewards','data-detail','downloads','features'].includes(activePage);
-    const quotaView=['quota-adjustments','quota-archive','toolkit','rewards','downloads','features'].includes(activePage);$('dashboardFilters').hidden=quotaView;$('dashboardStatus').hidden=quotaView;
+    const quotaView=['strategy','quota-adjustments','quota-archive','toolkit','rewards','downloads','features'].includes(activePage);$('dashboardFilters').hidden=quotaView;$('dashboardStatus').hidden=quotaView;
     $('dashboardFooter').hidden=activePage==='quota-archive';
+    if(activePage==='strategy')renderStrategy();else stopStrategy();
     if(activePage==='downloads')renderFilingCheck();
     document.querySelectorAll('[data-page-link]').forEach(link=>{const current=link.dataset.pageLink===activePage;link.classList.toggle('active',current);if(current)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});
     $('pageStatus').textContent=PAGE_TITLES[activePage]+'分頁';document.title=PAGE_TITLES[activePage]+'｜國立臺北藝術大學招生資訊';
@@ -4050,6 +4345,7 @@ body #main table tbody tr :is(td,th):not(.heat-cell,.quota-cell,.quota-pivot-col
     renderFilingCheck();
     applyLatestUndergraduateEntry();updateChannelOptions();updateYearOptions();updateCollegeOptions();updateDepartmentOptions();persist();$('contextTitle').textContent=state.year+'學年度｜'+state.level+'｜'+STATUS_SCOPE_LABELS[state.status]+(state.channel==='全部'?'':'｜'+state.channel)+(state.college==='全部'?'':'｜'+state.college)+(state.department==='全部'?'':'｜'+state.department);window.__tnuaDashboardErrors=[];
     [['關鍵指標',renderKpis],['招生轉換漏斗',renderOverviewFunnel],['系所健康矩陣',renderHealthMatrix],['決策統計報告',renderDecisionReport],['風險排行',renderRiskRanking],['四項指標趨勢',renderTrend],['系所年度熱圖',renderHeatmap],['招生管道構成',renderChannelComposition],['系所競爭倍率排名',renderRanking],['招生獎勵統計',renderRewards],['精確資料明細',renderTable],['自填資料',renderCustomList],['招生名額調整',renderQuotaAdjustments],['招生名額資料明細',renderQuotaDetail],['招生分析工具',renderToolkit]].forEach(([name,renderer])=>renderSafely(name,renderer));
+    if(activePage==='strategy')renderSafely('策略分析',renderStrategy);
     applyCentralPermissions();decorateExportableCharts();document.body.dataset.renderState=window.__tnuaDashboardErrors.length?'partial':'ready';
   }
 
