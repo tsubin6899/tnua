@@ -254,17 +254,160 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
 .ops dialog{margin:auto;width:min(860px,94vw);max-height:90vh}.ops dialog::backdrop{background:#07292cb0}
 #previewRows{overflow:auto;max-height:51vh}.ops .diff{display:grid;grid-template-columns:1fr 2fr 2fr;gap:10px;overflow-wrap:anywhere;border-bottom:1px solid #dae6e6;padding:9px;font-size:14px}
 .ops .changed{background:#fff6df}.ops .tools label{flex:1 1 140px}
-</style></head>
+</style><style id="atelier">
+@media screen{
+:root{--ink:#14273d;--blue:#294c69;--teal:#226b63;--gold:#b79a63;--red:#a3444e;--purple:#695873;--line:#dedfdc;--muted:#576371;--paper:#f7f6f2;--serif:"Noto Serif TC","Songti TC","PMingLiU",serif;--rail:202px}
+html body{background:var(--paper);color:var(--ink);font-family:Inter,"Segoe UI","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+body.compact{--rail:70px}
+#brandStack{position:fixed;inset:0 auto 0 0;width:var(--rail);height:100dvh;overflow:auto;background:#14273d;border:0;box-shadow:none;display:flex;flex-direction:column;z-index:60}
+#brandStack :is(.brandbar,.brandbar-inner,.page-tabs,.page-tabs-inner,.brand-nav){display:block;padding:0;margin:0;width:100%;max-width:none;background:none;border:0;box-shadow:none;position:static;overflow:visible}
+#brandStack .brandbar:before,#brandStack .brandbar:after,#brandStack .brand-message,#brandStack .meta .badge:not(#centralModeBadge){display:none}
+#brandStack .brand-lockup{display:block;padding:30px 12px 24px;text-align:center;border:0;border-bottom:1px solid #ffffff24}
+#brandStack .brand-name{display:block;font:600 17px/1.65 var(--serif);letter-spacing:1px;color:#fff}
+#brandStack .brand-name small{display:block;font:11px/1.8 Georgia,serif;letter-spacing:2px;color:#dfc692;text-transform:uppercase}
+#brandStack .meta{display:block;text-align:center;margin:12px auto 0}
+#brandStack #centralModeBadge{background:none;border:0;color:#dae2ea;font-weight:400;letter-spacing:1px;font-size:12px}
+#brandStack .brand-nav a{display:flex;justify-content:flex-start;align-items:center;gap:14px;padding:0 18px;height:42px;margin:2px 9px;border:0;border-left:2px solid transparent;border-radius:0;background:none;box-shadow:none;font-size:15px;letter-spacing:1px;font-weight:500;color:#dce3ea;transition:background .16s}
+#brandStack .brand-nav a:is(:hover,.active){background:#ffffff10;color:white;border-color:#c8ac76;transform:none}
+#brandStack .nav-icon{display:grid;place-items:center;background:none;box-shadow:none;color:#d6bf93;border:0;width:20px;height:20px}
+.nav-section{font-size:11px;letter-spacing:3px;color:#c6b28b;margin:23px 0 9px 29px}
+#railToggle{border:0;background:none;color:#1d3953;cursor:pointer;padding:8px;display:flex;align-items:center}
+#railToggle svg{width:21px}
+.compact #brandStack :is(.brand-name,.meta,.nav-section){display:none}
+.compact #brandStack .brand-nav a{font-size:0;justify-content:center;gap:0;padding:0}
+.compact #brandStack .brand-nav{padding-top:16px}
+#main.shell{width:calc(100% - var(--rail));max-width:none;margin:0 0 0 var(--rail);padding:0 clamp(18px,2.3vw,44px) 32px}
+.edition{display:flex;align-items:center;gap:16px;padding:24px 0 20px;border-bottom:1px solid #cfcac0;margin-bottom:16px}
+.edition h1{margin:0;font:600 29px/1.35 var(--serif);color:var(--ink);letter-spacing:2px}
+.edition small{font:12px Georgia,serif;letter-spacing:2px;color:#806638}
+.edition .school{margin-left:auto;font:600 16px var(--serif);letter-spacing:2px}
+#dashboardFilters{position:static;padding:0;margin:0 0 16px;background:none;box-shadow:none;border:none}
+#dashboardFilters .filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;align-items:end;gap:10px}
+#dashboardFilters .filter-actions{grid-column:auto;margin:0;padding:0;gap:6px;border:0}
+#dashboardFilters .field label{font-size:12px;color:#536170;font-weight:500}
+#dashboardFilters select,body .viz-control select{background-color:white;border:1px solid #d9dad6;border-radius:6px;min-height:39px;height:39px;padding:6px 8px;box-shadow:none;font-size:14px}
+body #main .btn{background:#19344e;color:#fff;border:1px solid #19344e;box-shadow:none;border-radius:6px;font-weight:600;min-height:38px;padding:8px 13px}
+body #main .btn.secondary{background:#fff;border-color:#ccd1d4;color:#243b52}
+body #main .btn.small{min-height:32px;padding:6px 10px}
+body #main .btn:hover{background:#315371;color:white;transform:none}
+body #main #clearAllData{color:#963745;background:#fff;border-color:#c9969b}
+#dashboardStatus{background:none;box-shadow:none;border:0;padding:0;margin:14px 0;color:#586470;font-size:13px}
+#dashboardStatus:before,#dashboardStatus strong:before,#overview .kpi:before,#overview .kpi:after,#overview .label:before,#overview .label:after,#main .title-icon,#main .mini-title-icon{display:none}
+#main :is(.panel,.report-visual-card,.mini-chart,.trend-stat,.report-stat,.insight-main,.caveat),#overview{background:white;border:1px solid #dedfdc;border-radius:9px;box-shadow:none}
+#overview:not([hidden]){display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;padding:20px 0;margin-bottom:18px}
+#overview .kpi{background:none;min-height:0;border:0;border-radius:0;padding:3px clamp(10px,1vw,23px);box-shadow:none;border-left:1px solid #e4e3de;transform:none}
+#overview .kpi:first-child{border:0}
+#overview .kpi .label{font-size:14px;font-weight:500;color:#485669;padding:0}
+#overview .kpi .value,#main :is(.trend-stat,.report-stat) .value{font:500 clamp(24px,2.1vw,40px)/1.25 Inter,"Segoe UI",sans-serif;letter-spacing:-.04em;color:#14273d;margin:8px 0}
+#overview .kpi.good .value,#main .report-stat.good .value{color:#20645e}
+#overview .kpi.alert .value,#main .report-stat.alert .value{color:#9b3948}
+#overview .kpi .foot{color:#596674;font-size:12px;line-height:1.6}
+#overview .delta{font-size:12px;color:#576472;margin-top:5px;display:block}
+#overview .delta b{color:#263d53;font-weight:600}
+#overview .kpi:focus-visible{outline:2px solid #966829;outline-offset:-3px}
+#main .insight{gap:18px;margin-bottom:18px}
+#main .insight-main{background:#182f47;color:white;border:none;padding:22px 26px}
+#main .insight-main .label{color:#e3cb9a;font:12px Georgia,serif;letter-spacing:2px}
+#main .insight-heading{font:500 23px/1.55 var(--serif);letter-spacing:.6px;color:white}
+#main .caveat{background:#f1ede4;border:0;padding:22px;color:#534833}
+#main .caveat strong{color:#70562b}
+#main .panel-head h2,#main .report-visual-card h3{font:600 21px/1.5 var(--serif);letter-spacing:.8px;color:var(--ink)}
+#main .panel-head{padding-bottom:14px;border-bottom:1px solid #e5e4df}
+#main :is(.report-stat,.trend-stat,.mini-chart,.report-visual-card){padding:17px}
+#main .report-stat{border-width:0 0 0 2px;border-radius:0;border-color:#c4aa7c;background:#faf9f6}
+#main :is(.report-stat,.trend-stat) .label{font-size:14px;font-weight:500;color:#425269}
+#main .report-action{border-radius:5px;border-left:2px solid #b79a63;background:#f7f6f2;box-shadow:none}
+#main :is(.health-table,.report-table) thead th{background:#223d56;color:white;font-weight:500}
+#main :is(.health-table,.report-table) td{border-color:#e7e6e2}
+#main .chart-summary{background:#f6f5f1;color:#475465;border:none;border-radius:4px}
+#main .funnel-fill{border-radius:3px}
+#main .mini-chart h3{font-weight:600}
+#main :is(.viz-grid,.report-visual-grid,.small-multiples){gap:18px}
+#main .panel:hover{transform:none}
+body :focus-visible{outline:2px solid #b28a45;outline-offset:3px}
+@media(max-width:1350px){
+#overview:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr));row-gap:20px}
+#dashboardFilters .filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+#dashboardFilters .filter-actions{grid-column:span 2}
+}
+@media(max-width:1000px){
+body,body.compact{--rail:0px}
+#railToggle,#brandStack .meta,#brandStack .nav-section,.edition .school{display:none}
+#brandStack{position:static;width:100%;height:auto}
+#brandStack .brand-lockup{display:flex;justify-content:center;align-items:center;padding:12px;gap:12px}
+#brandStack .brand-name,.compact #brandStack .brand-name{display:block;font-size:16px}
+#brandStack .brand-name small{font-size:10px}
+#brandStack .brand-nav,.compact #brandStack .brand-nav{display:flex;overflow-x:auto;padding:4px 8px;flex-wrap:nowrap}
+#brandStack .brand-nav a,.compact #brandStack .brand-nav a{flex:none;font-size:14px;margin:0;padding:0 12px;gap:7px}
+#main.shell{padding:0 14px 24px}
+.edition{padding:15px 0;gap:8px;flex-wrap:wrap}
+.edition h1{font-size:24px}
+#main .viz-grid:not([hidden]){grid-template-columns:1fr}
+}
+@media(max-width:650px){
+#overview:not([hidden]),#dashboardFilters .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+#overview .kpi{padding:0 15px}
+#overview .kpi:nth-child(odd){border-left:0}
+#dashboardFilters .filter-actions{justify-content:flex-end}
+#main .insight-heading{font-size:20px}
+#main .panel{padding:14px}
+.edition small{font-size:10px}
+}
+}
+@media screen{
+body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!important;--page-soft:#f8f7f3!important;--page-border:#dedfdc!important}
+#main #overview .kpi{background:white!important;overflow:visible;position:relative}
+#main #dashboardStatus:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;border:0;border-radius:0;background:none;box-shadow:none;padding:0;gap:6px}
+#main #dashboardStatus:before{display:none}
+#main #dashboardStatus strong{font-size:15px;letter-spacing:.5px}
+#main #dashboardStatus>span{font-size:12px}
+#main :is(#report,#analysisPages>.panel,#rewards,#data-detail,#quota-adjustments,#quota-archive,#toolkit){border:1px solid #dedfdc;background:#fff;box-shadow:none}
+#main :is(#report,#analysisPages>.panel,#rewards,#data-detail,#quota-adjustments,#quota-archive,#toolkit)>.panel-head:first-child,#main #toolkit .toolkit-hero{background:#1e374e;border-radius:8px 8px 0 0;box-shadow:none;border-bottom:2px solid #bfa373;padding:18px 22px}
+#main :is(#report,#analysisPages>.panel,#rewards,#data-detail,#quota-adjustments,#quota-archive,#toolkit)>.panel-head:first-child h2{color:white}
+#main #overview .kpi:is(:hover,:focus):after{display:block;position:absolute;content:attr(data-definition);left:4px;top:100%;background:#14273d;color:white;z-index:10;width:188px;max-width:72vw;border-radius:6px;padding:12px;font:13px/1.6 "Microsoft JhengHei",sans-serif;white-space:normal;pointer-events:none;height:auto;inset-block-end:auto}
+#main #overview .kpi:nth-child(even):after{left:auto;right:4px}
+#main #overview .kpi:is(:hover,:focus){z-index:10}
+#main #overview{overflow:visible}
+#main #overview .delta{font-size:12px;line-height:1.6}
+#main .insight-main h2{font-family:var(--serif);font-weight:600}
+#main #report .report-stat{box-shadow:none;border:0;border-left:2px solid #b79a63}
+#main #report .vacancy-breakdown:not(.empty){background:#fcf7f4;border:1px solid #e2d5ce;border-left:3px solid #a3444e;border-radius:6px}
+#main #report .report-visual-card{background:white;border:1px solid #dedfdc}
+#main .panel .chart-export-buttons button{box-shadow:none}
+#main #analysisPages .panel .panel-head .btn.secondary{color:#183149;background:white}
+#main #analysisPages .panel .panel-head #clearAllData{color:#963745}
+#brandStack .brand-nav{justify-content:flex-start}
+#brandStack .brand-nav a{max-width:none;flex-direction:row}
+#brandStack .brand-nav .nav-icon{flex:none}
+#main #overview .kpi .value{white-space:nowrap}
+@media(max-width:1000px){
+#brandStack .brand-nav a,.compact #brandStack .brand-nav a{width:auto;max-width:none;flex:0 0 auto}
+#brandStack .brand-nav{justify-content:flex-start;gap:0}
+#main #dashboardStatus>span{margin-left:0}
+#main #overview .kpi:is(:hover,:focus):after{width:155px}
+}
+@media(max-width:760px){
+#main :is(#report,#analysisPages>.panel,#rewards,#data-detail,#quota-adjustments,#quota-archive,#toolkit)>.panel-head:first-child{margin:-14px -14px 14px;padding:16px}
+}
+}
+@media screen{
+#main #quota-archive .quota-detail-scroll{position:relative;contain:paint;overflow-x:auto}
+#main #quota-archive{overflow-x:clip}
+#main #overview .kpi:focus-visible{outline-offset:-3px}
+#main .edition h1{white-space:nowrap}
+#main #dashboardStatus>span{font-weight:400}
+#main #overview .kpi .label{font-weight:600}
+}
+@media print{.edition,.nav-section{display:none}}
+</style>
+</head>
 <body>
 <a class="skip" href="#main">跳到主要內容</a>
 <div class="brand-stack" id="brandStack">
 <header class="brandbar">
   <div class="brandbar-inner">
-    <a class="brand-lockup" href="#overview" aria-label="回到北藝大招生儀表板總覽"><img class="brand-logo" src="assets/app-icon-192.png" alt="" width="44" height="44"><span class="brand-name">國立臺北藝術大學<span aria-hidden="true">｜</span>招生資訊<small>TNUA Admissions Intelligence</small></span></a>
-    <div class="brand-message">
-      <h1>招生數據，從彙整走向可行動的判讀</h1>
-      <p>整合學士班、碩博士班、碩士在職專班、七年一貫制、學士後學士與招生統計分析與招生名額變化資料。</p>
-    </div>
+    <a class="brand-lockup" href="#overview" aria-label="回到北藝大招生儀表板總覽"><svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="#d7bf8e" stroke-width="1.4"><path d="M3 37 22 5l19 32H3Zm7 0 12-21 12 21M17 37l5-9 5 9M22 5v23"/></svg><span class="brand-name">招生統計資料庫<small>TNUA · Admissions</small></span></a>
+
     <div class="meta"><span class="badge">資料涵蓋 96–116 學年度</span><span class="badge">最後整理 2026-07-22</span><span class="badge central-mode-badge" id="centralModeBadge">私人本機模式</span></div>
   </div>
 </header>
@@ -275,6 +418,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
 </div>
 </div>
 <main class="shell" id="main">
+  <div class="edition"><button type="button" id="railToggle" aria-label="切換側欄" aria-controls="brandStack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16"/></svg></button><h1 id="editionTitle">招生總覽</h1><small id="editionSub"></small><span class="school">國立臺北藝術大學</span></div>
   <section class="filterbar" id="dashboardFilters" aria-label="儀表板篩選">
     <div class="filters">
       <div class="field"><label for="year">學年度</label><select id="year"></select></div>
@@ -1554,6 +1698,54 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
   if(document.querySelector)document.querySelector('#rewards .panel-head').insertAdjacentHTML('beforeend','<div class="viz-control"><label for="rewardLevel">學制</label><select id="rewardLevel"><option value="全部">全部學制</option><option value="七年一貫制">七年一貫制</option><option value="學士班">學士班</option><option value="碩士班">碩士班</option><option value="碩士在職專班">碩士在職專班</option><option value="博士班">博士班</option></select></div><div class="viz-control"><label for="rewardStatus">資料狀態</label><select id="rewardStatus"><option value="all">全部狀態</option><option value="completed">已完成（完成註冊報到）</option><option value="ongoing">進行中（尚未完成註冊）</option></select></div><button class="btn small secondary" type="button" id="exportRewards">下載 Excel</button>');
   const PAGE_IDS = ['overview','report','trends','toolkit','quota-adjustments','quota-archive','rewards','data-detail','downloads','features'];
   const PAGE_TITLES = {overview:'總覽',report:'決策報告',trends:'趨勢',toolkit:'分析工具','quota-adjustments':'名額調整','quota-archive':'名額資料',rewards:'招生獎勵','data-detail':'資料明細',downloads:'表單下載',features:'招生特色'};
+  const sections={overview:'招生分析','quota-adjustments':'名額管理','data-detail':'資料與填報'};
+  const glyphs={
+    overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+    report:'M5 2h10l4 4v16H5z M9 10h6M9 14h6M9 18h4',
+    trends:'M3 18l7-8 4 4 7-9M15 5h6v6',toolkit:'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M7 16v4',
+    rewards:'M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v6M7 21h10',
+    'quota-adjustments':'M3 7h17l-4-4M21 17H4l4 4','quota-archive':'M3 4h18v5H3zM5 9v12h14V9M10 13h4',
+    'data-detail':'M3 4h18v16H3zM3 9h18M3 14h18M10 9v11',downloads:'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6',
+    features:'M12 2Q12 12 2 12Q12 12 12 22Q12 12 22 12Q12 12 12 2Z'
+  };
+  const rail=document.querySelector('.brand-nav');
+  rail.querySelector('[data-page-link="toolkit"]').after(rail.querySelector('[data-page-link="rewards"]'));
+  for(const a of rail.querySelectorAll('a')){
+    const key=a.dataset.pageLink;
+    if(sections[key])a.insertAdjacentHTML('beforebegin','<div class="nav-section">'+sections[key]+'</div>');
+    a.title=PAGE_TITLES[key];a.setAttribute('aria-label',a.title);
+    a.querySelector('.nav-icon').innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[key]+'"/></svg>';
+  }
+  const railButton=document.getElementById('railToggle');
+  let narrowRail=false;
+  function updateRail(key){
+    const folded=narrowRail||['data-detail','quota-archive'].includes(key);
+    document.body.classList.toggle('compact',folded);
+    railButton.setAttribute('aria-expanded',String(!folded));
+    railButton.title=folded?'展開導覽':'收合導覽';
+  }
+  railButton.onclick=()=>{narrowRail=!document.body.classList.contains('compact');updateRail('')};
+  function compareYear(k){
+    const year=state.year;
+    let prior;
+    try{state.year=Number(year)-1;prior=aggregate()}finally{state.year=year}
+    const stats=r=>[r.applicants,r.quota,r.admitted,r.adopted,ratio(r.applicants,r.quota),hasNumber(r.admitted)?ratio(r.admitted,r.applicants):NaN,hasNumber(r.adopted)?ratio(r.adopted,r.quota):NaN,hasNumber(r.adopted)?Math.max(0,r.quota-r.adopted):NaN];
+    const now=stats(k),old=stats(prior);
+    const formulas=['篩選範圍內報名人數合計','核定或公告招生名額合計','錄取人數合計','依狀態採正式註冊或線上報到','報名人數 ÷ 招生名額','錄取人數 ÷ 報名人數','註冊報到人數 ÷ 招生名額','招生名額減註冊報到，最低為零'];
+    document.querySelectorAll('#overview .kpi').forEach((card,i)=>{
+      const rate=i===5||i===6;
+      const available=[k,prior].every(r=>r.rows.length&&r.rows.every(row=>hasNumber(row.applicants)&&hasNumber(row.quota)))&&[now[i],old[i]].every(Number.isFinite);
+      const d=Number(((now[i]-old[i])*(rate?100:1)).toFixed(rate?1:i===4?2:0));
+      const change=available?(d===0?'持平':(d>0?'+':'')+d+(rate?' 百分點':i===4?' 倍':' 人')):'無可比資料';
+      let label=card.querySelector('.delta');
+      if(!label){label=document.createElement('span');label.className='delta';card.append(label)}
+      label.innerHTML='較 '+(year-1)+'　<b>'+change+'</b>';
+      card.tabIndex=0;card.dataset.definition=formulas[i]+' · '+year+' 學年度 '+state.level+' / '+state.channel+' / '+state.college+' / '+state.department;
+      card.setAttribute('aria-description',card.dataset.definition);
+    });
+  }
+
+
   const rewardState = {year:null,level:'全部',status:'all'};
   let activePage = PAGE_IDS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
   const GRADUATE_TOTAL_LEVEL = '研究所（總和）';
@@ -1607,7 +1799,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
   const SPLIT_DEPARTMENT_PARENT_NAMES = ['傳統音樂學系碩士班','美術學系碩士班','電影創作學系碩士班','舞蹈學系碩士班'];
   const RENAMED_SPLIT_DEPARTMENTS = [['舞蹈研究所','舞蹈學系碩士班']];
   const ORDERED_DEPARTMENT_NAMES = [...UNDERGRAD_DEPARTMENT_ORDER,...GRADUATE_DEPARTMENT_ORDER].sort((a,b)=>b.length-a.length);
-  const COLORS = {ink:'#14213d',blue:'#2878b5',teal:'#168a83',gold:'#d5a021',red:'#c5534d',purple:'#6b4fa1',line:'#ccd5dd',muted:'#667085',panel:'#edf1f4'};
+  const COLORS = {ink:'#14273d',blue:'#305778',teal:'#226b63',gold:'#896825',red:'#a3444e',purple:'#75617b',line:'#dcdeda',muted:'#556372',panel:'#f5f4ef'};
   const COLLEGE_CHART_COLORS = {'音樂學院':'#6b4fa1','美術學院':'#c64b4b','戲劇學院':'#9a6700','舞蹈學院':'#4a9bc3','電影與新媒體學院':'#168a83','文化資源學院':'#3d7c50','人文學院':'#7a5138','音樂與影像跨域學士學位學程':'#b44f7c'};
   const CHANNEL_COLORS = ['#2878b5','#168a83','#d5a021','#6b4fa1','#c5534d','#4a9bc3','#7a5138','#3d7c50','#b44f7c','#7b8794'];
   const $ = id => document.getElementById(id);
@@ -1798,6 +1990,13 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
   function showPage(page,{push=false,scroll=false}={}){
     activePage=PAGE_IDS.includes(page)?page:'overview';
     document.body.dataset.activePage=activePage;
+    updateRail(activePage);
+    if(window.innerWidth<=1000){
+      const currentLink=rail.querySelector('[data-page-link="'+activePage+'"]');
+      rail.scrollLeft=currentLink.offsetLeft-20;
+    }
+    $('editionTitle').textContent=({overview:'招生總覽',trends:'趨勢分析'})[activePage]||PAGE_TITLES[activePage];
+    $('editionSub').textContent=({overview:'ADMISSIONS OVERVIEW',report:'DECISION REPORT',trends:'ADMISSIONS TRENDS'})[activePage]||activePage.replace('-',' ').toUpperCase();
     document.querySelectorAll('[data-page]').forEach(element=>{element.hidden=element.dataset.page!==activePage});
     $('analysisPages').hidden=!['trends','rewards','data-detail','downloads','features'].includes(activePage);
     const quotaView=['quota-adjustments','quota-archive','toolkit','rewards','downloads','features'].includes(activePage);$('dashboardFilters').hidden=quotaView;$('dashboardStatus').hidden=quotaView;
@@ -2821,7 +3020,7 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
       else if(comp<2){title='報到尚可，但競爭倍率偏低';text='目前競爭倍率 '+mult(comp)+'；應檢視招生定位、報名門檻與宣傳觸及。'}
       else{title='整體報到穩定，下一步聚焦需求結構變化';text='目前報到率 '+pct(fill)+'、競爭倍率 '+mult(comp)+'；可從系所排名與年度趨勢辨識資源轉移。'}
     }
-    $('insightTitle').textContent=title;$('insightText').textContent=text;
+    compareYear(k);$('insightTitle').textContent=title;$('insightText').textContent=text;
     $('caveatText').textContent=PRIVATE_EMPTY_MODE&&!officialRows().length&&!customRows.length?'此網站檔案沒有內嵌招生統計資料；請由下方匯入全部 Excel／CSV。中央模式會將資料保存於共用伺服器。':(k.missingAdopted?'目前範圍有待補的註冊報到資料；未知值不視為 0，報到率與缺額暫不計算。':usesOfficialAnnualTotal()?state.year+'學年度尚無可核對的招生管道拆分資料；本頁顯示官方年度總計與系所總計，並非「全部招生管道」加總。':state.channel!=='全部'?'招生管道資料依各年度原始欄位呈現；不足額依名額與錄取／註冊報到即時計算。':k.pending?'目前顯示進行中資料，正式註冊尚待完成；不得與已完成年度直接視為同一口徑。':'全校備取採招生管道加總；錄取與註冊不足額依目前數值即時計算。');
   }
   function optionalSum(rows,key){const values=rows.map(row=>row[key]).filter(value=>value!=null&&Number.isFinite(Number(value)));return values.length?values.reduce((total,value)=>total+Number(value),0):null}
@@ -2981,9 +3180,9 @@ body[data-active-page="data-detail"] .detail-legend{border-left:5px solid var(--
   }
   function miniLineSvg(def,rows,context){
     const values=rows.map(row=>hasNumber(row[def.key])?n(row[def.key]):NaN),W=Math.max(520,rows.length*44+70),H=216,p={l:44,r:18,t:30,b:34},max=Math.max(...values.filter(Number.isFinite),1)*1.18,sx=index=>p.l+(rows.length<=1?0:index/(rows.length-1))*(W-p.l-p.r),sy=value=>H-p.b-value/max*(H-p.t-p.b);let svg=svgBase(def.label+'歷年趨勢',context+'的'+def.label+'趨勢；缺值以空白點呈現，不視為 0',W,H,'width:'+W+'px;max-width:none');
-    [0,.5,1].forEach(fraction=>{const y=p.t+fraction*(H-p.t-p.b),value=max*(1-fraction);svg+='<line x1="'+p.l+'" y1="'+y+'" x2="'+(W-p.r)+'" y2="'+y+'" stroke="'+COLORS.line+'" stroke-dasharray="3 4"/><text x="'+(p.l-7)+'" y="'+(y+4)+'" text-anchor="end" font-size="9" fill="'+COLORS.muted+'">'+fmt(value)+'</text>'});
-    let segment=[];const flush=()=>{if(segment.length>1)svg+='<polyline points="'+segment.join(' ')+'" fill="none" stroke="'+def.color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';segment=[]};values.forEach((value,index)=>{if(Number.isFinite(value))segment.push(sx(index)+','+sy(value));else flush()});flush();
-    rows.forEach((row,index)=>{const x=sx(index),value=values[index],active=row.year===state.year;if(!Number.isFinite(value)){svg+='<text x="'+x+'" y="'+(H-p.b-8)+'" text-anchor="middle" font-size="9" font-weight="900" fill="'+COLORS.muted+'">待補</text><text x="'+x+'" y="'+(H-11)+'" text-anchor="middle" font-size="9" fill="'+COLORS.muted+'">'+row.year+'</text>';return}const y=sy(value);let labelY=index%2===1&&y<H-p.b-22?y+16:y-10;if(labelY<12)labelY=y+16;if(labelY>H-p.b-4)labelY=y-10;svg+='<circle cx="'+x+'" cy="'+y+'" r="'+(active?5:3.5)+'" fill="'+(active?COLORS.gold:'#fff')+'" stroke="'+def.color+'" stroke-width="2"><title>'+row.year+' 學年度｜'+def.label+' '+fmt(value)+'</title></circle><text x="'+x+'" y="'+labelY+'" text-anchor="middle" font-size="9" font-weight="900" fill="'+def.color+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+fmt(value)+'</text><text x="'+x+'" y="'+(H-11)+'" text-anchor="middle" font-size="9" fill="'+COLORS.muted+'">'+row.year+'</text>'});return svg+'</svg>';
+    [0,.5,1].forEach(fraction=>{const y=p.t+fraction*(H-p.t-p.b),value=max*(1-fraction);svg+='<line x1="'+p.l+'" y1="'+y+'" x2="'+(W-p.r)+'" y2="'+y+'" stroke="'+COLORS.line+'" stroke-dasharray="3 4"/><text x="'+(p.l-7)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="'+COLORS.muted+'">'+fmt(value)+'</text>'});
+    let segment=[];const flush=()=>{if(segment.length>1)svg+='<polyline points="'+segment.join(' ')+'" fill="none" stroke="'+def.color+'" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>';segment=[]};values.forEach((value,index)=>{if(Number.isFinite(value))segment.push(sx(index)+','+sy(value));else flush()});flush();
+    rows.forEach((row,index)=>{const x=sx(index),value=values[index],active=row.year===state.year;if(!Number.isFinite(value)){svg+='<text x="'+x+'" y="'+(H-p.b-8)+'" text-anchor="middle" font-size="10" font-weight="600" fill="'+COLORS.muted+'">待補</text><text x="'+x+'" y="'+(H-11)+'" text-anchor="middle" font-size="10" fill="'+COLORS.muted+'">'+row.year+'</text>';return}const y=sy(value);let labelY=index%2===1&&y<H-p.b-22?y+16:y-10;if(labelY<12)labelY=y+16;if(labelY>H-p.b-4)labelY=y-10;svg+='<circle cx="'+x+'" cy="'+y+'" r="'+(active?5:3.5)+'" fill="'+(active?COLORS.gold:'#fff')+'" stroke="'+def.color+'" stroke-width="2"><title>'+row.year+' 學年度｜'+def.label+' '+fmt(value)+'</title></circle><text x="'+x+'" y="'+labelY+'" text-anchor="middle" font-size="10" font-weight="600" fill="'+def.color+'" stroke="#fff" stroke-width="2.25" paint-order="stroke">'+fmt(value)+'</text><text x="'+x+'" y="'+(H-11)+'" text-anchor="middle" font-size="10" fill="'+COLORS.muted+'">'+row.year+'</text>'});return svg+'</svg>';
   }
   function renderTrend(){
     const series=trendSeries(),rows=series.data,host=$('trendChart');$('trendScope').textContent=series.context+'；'+series.basis+'。';
