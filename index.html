@@ -624,6 +624,147 @@ body:not(.night) #main :focus-visible{outline:2px solid #936824;outline-offset:2
 body:not(.night) #main .panel-head :focus-visible{outline:2px solid #b1883f}
 }
 </style>
+<style id="briefing-tables">
+@media screen{
+#main{--rule:#dce1e4;--row:#fff;--stripe:#f5f7f8;--highlight:#f6efe1;--totals:#ece7db;--numeric:#17354d;--accent-line:#b49963}
+.night #main{--rule:#395067;--row:#192c40;--stripe:#20364b;--highlight:#304e67;--totals:#34475a;--numeric:#eef4fa;--accent-line:#dab97a}
+#main :is(.health-wrap,.table-wrap,.quota-matrix-wrap,.heatmap-wrap){border:1px solid var(--rule);border-top:2px solid var(--accent-line);border-radius:7px;box-shadow:none;scrollbar-width:thin;scrollbar-color:#8092a3 var(--stripe)}
+#main table{font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum";line-height:1.48}
+#main table thead tr th,#main #analysisPages table thead tr th,#main #quota-archive table thead tr th,#main #quota-adjustments table thead tr th,#main #toolkit table thead tr th{
+ background:#1c354c!important;color:#faf9f5!important;border-color:#40556a;font-size:13px;font-weight:600;letter-spacing:.025em;line-height:1.45
+}
+#main #analysisPages table thead tr+tr th,#main #quota-archive table thead tr+tr th{background:#314d64!important}
+#main #analysisPages table thead tr th.selected-year,#main #analysisPages table thead tr th.quota-pivot-scope,#main #quota-archive table thead tr th.quota-pivot-scope{color:#ffe0a0!important}
+#main table tbody tr{--surface:var(--row)}
+#main table tbody tr:nth-child(even){--surface:var(--stripe)}
+#main table tbody tr:is(.row-total,.quota-total-row){--surface:var(--totals)}
+#main table tbody tr:is(:hover,:focus-within){--surface:var(--highlight)}
+body #main table tbody tr :is(td,th):not(.heat-cell,.quota-cell,.quota-pivot-college,.quota-pivot-missing,.quota-department-row th,.quota-level-divider th){
+ background:var(--surface)!important;border-color:var(--rule)!important
+}
+#main table tbody td{font-size:13px;font-weight:500}
+#main table tbody td.num{color:var(--numeric);font-weight:600}
+#main table tbody tr:is(.row-total,.quota-total-row)>*{border-top:1px solid var(--accent-line)!important;font-weight:700}
+#main :is(.report-table,.health-table) :is(th,td){padding:12px 10px;vertical-align:middle}
+#main :is(.report-table,.health-table) .num{text-align:right}
+#main :is(.report-table,.health-table) tbody td:first-child{font-weight:650}
+#main #report .report-table :is(th,td):nth-child(2){font-weight:700;box-shadow:inset 2px 0 var(--accent-line)}
+#main #report .report-table td.signal{white-space:normal;min-width:8em;line-height:1.55}
+#main .health-table .cell-bar{border-radius:3px;font-weight:600}
+#main .health-table .health-status{font-size:12px;border-radius:4px;white-space:nowrap}
+#main table :is(.status-pill,.college-chip,.scope-chip){border-radius:4px;font-weight:600}
+#main .detail-table td,#main .quota-detail-table td{line-height:1.5}
+#main table .quota-pivot-zero{font-weight:500}
+#main table tbody tr:focus-within{outline:1px solid var(--accent-line);outline-offset:-1px}
+#main .health-table,#main #report .report-table{min-width:0}
+#main .health-table .health-department{min-width:108px;max-width:185px}
+#main .health-table .cell-bar{min-width:54px}
+#main .health-table th.num{white-space:nowrap}
+#main #report .report-table :is(td,th):not(.signal){white-space:nowrap}
+#main #report .report-table{width:100%}
+#main #report .report-table-wrap{min-width:0}
+#main .health-wrap{min-width:0}
+@media(min-width:1050px){
+.presenting #main .viz-grid[data-page=overview]:not([hidden]){grid-template-columns:minmax(0, .72fr) minmax(0,1.28fr)}
+.presenting #main #report .report-layout{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr)}
+.presenting #main #overview:not([hidden]){grid-template-columns:repeat(8,minmax(0,1fr));padding:15px 0}
+.presenting #main #overview .kpi{padding:0 10px}
+.presenting #main #overview .kpi .value{font-size:clamp(26px,2.4vw,46px)}
+.presenting #main :is(.health-table,.report-table) td{font-size:clamp(14px,1.04vw,18px)}
+.presenting #main .health-table :is(th,td){padding:11px 7px}
+.presenting #main #report .report-table :is(th,td){padding:11px 8px}
+.presenting #main #dashboardFilters .filters{grid-template-columns:repeat(6,minmax(0,1fr))}
+.presenting #main .edition{padding:12px 0;margin-bottom:10px}
+.presenting #main .insight-main{padding:15px 22px}
+.presenting #main .mini-chart svg{width:100%!important;min-height:0;height:auto;max-width:100%!important}
+.presenting #main .mini-chart{padding:11px 13px}
+.presenting #main .mini-chart h3{margin-bottom:6px}
+.presenting #main .small-multiples{gap:12px}
+.presenting #main .mini-chart-scroll{padding:0}
+.presenting #main .mini-chart svg text{font-size:15px;font-weight:600}
+.presenting #main .mini-chart svg text[font-size="9"]{font-size:12px}
+}
+@media(max-width:1200px){
+#main .viz-grid[data-page=overview]:not([hidden]),#main #report .report-layout{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:1049px){
+.presenting #main .small-multiples{grid-template-columns:minmax(0,1fr)}
+.presenting #main .mini-chart svg{min-height:0}
+.presenting #main .displayTools{max-width:100%}
+}
+@media(max-width:760px){
+#main :is(.health-table,.report-table) :is(th,td){padding:10px 8px}
+#main .health-table .health-department{min-width:104px;max-width:118px}
+#main #report .report-table :is(th,td):first-child{position:sticky;left:0;z-index:2;box-shadow:2px 0 4px #14273d12}
+.presenting #main .edition small{display:none}
+.presenting #main .displayTools{gap:5px}
+.presenting #main .displayTools :is(button,select){padding:9px 7px;font-size:13px}
+}
+}
+@media print{
+#admissionPrintReport{--ink:#14273d;--muted:#40566c;--navy:#19344c;--line:#d0d8dd;color:#14273d}
+#admissionPrintReport .print-report-page{background:white;color:#14273d}
+#admissionPrintReport .print-report-section-title{background:#fff!important;color:#14273d!important;padding:1.1mm 0!important;border-bottom:1px solid #b9aa8c;letter-spacing:.04em;font-size:12pt!important}
+#admissionPrintReport .print-report-section-title:before{background:#997839;border-radius:0;width:1.2mm!important;height:4mm!important}
+#admissionPrintReport .print-report-page-no{border-radius:0;background:white!important;color:#223e57!important;border-left:1pt solid #b09763;width:auto!important;padding-left:4mm;letter-spacing:.08em}
+#admissionPrintReport .print-report-footer{color:#384d5f!important;font-size:8pt!important}
+#admissionPrintReport :is(.mini-title-icon,.title-icon){display:none!important}
+#admissionPrintReport .kpi::before,#admissionPrintReport .kpi::after,#admissionPrintReport .kpi .label::after{display:none!important}
+#admissionPrintReport :is(.kpi,.report-stat){border:0!important;border-left:1.5pt solid #b39a68!important;border-radius:0!important;background:#f6f5f1!important;box-shadow:none!important;padding:3mm!important}
+#admissionPrintReport :is(.kpi,.report-stat) .value{color:#142f48!important;font-size:16pt!important;font-weight:600!important;font-variant-numeric:tabular-nums}
+#admissionPrintReport :is(.kpi,.report-stat).alert .value{color:#8c2f43!important}
+#admissionPrintReport :is(.kpi,.report-stat).good .value{color:#125d58!important}
+#admissionPrintReport :is(.label,.foot,.detail,.report-note,.chart-summary,.print-report-subtitle,.risk-name,.risk-value){color:#334b60!important;font-size:9pt!important;line-height:1.45}
+#admissionPrintReport .vacancy-heading>span:first-child{background:#963649;color:white}
+#admissionPrintReport .vacancy-breakdown{border-radius:1mm;border-color:#b88980;background:#fcf7f4}
+#admissionPrintReport .report-table{width:100%!important;min-width:0!important;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums;border-top:1.2pt solid #997839}
+#admissionPrintReport .report-table :is(th,td){padding:2.1mm 2mm!important;font-size:9pt!important;line-height:1.35!important;border:0!important;border-bottom:.5pt solid #ccd5dd!important;color:#162e45!important;background:white!important;white-space:normal!important}
+#admissionPrintReport .report-table th{background:#e6ebee!important;font-weight:700}
+#admissionPrintReport .report-table tr:nth-child(even) td{background:#f5f6f7!important}
+#admissionPrintReport .report-table .num{text-align:right}
+#admissionPrintReport .report-table :is(th,td):last-child{width:32%}
+#admissionPrintReport .report-table td:nth-child(2){font-weight:700}
+#admissionPrintReport .report-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3mm!important}
+#admissionPrintReport .report-action{background:#f6f5f1;border:0;border-left:1.5pt solid #ae915c;border-radius:0;padding:3mm!important}
+#admissionPrintReport .report-action p{color:#273f54!important;font-size:9pt!important;line-height:1.45!important}
+#admissionPrintReport .report-action strong{font-size:10pt;line-height:1.4}
+#admissionPrintReport .report-action .priority{color:#163249;background:white}
+#admissionPrintReport .mini-chart svg text{font-size:14px!important;font-weight:600}
+#admissionPrintReport .mini-chart svg text[font-size="9"]{font-size:12px!important}
+#admissionPrintReport .mini-chart{background:white;border-color:#d7dfe4;border-radius:1mm}
+#admissionPrintReport .print-overview-chart .funnel-label,#admissionPrintReport .funnel-value{font-size:11pt}
+#admissionPrintReport .insight-main{background:#f5f3ed!important;color:#14273d!important;border-left:2pt solid #a3844a;padding:4mm!important;border-radius:0;box-shadow:none}
+#admissionPrintReport .insight-main :is(h2,p,span){color:#14273d!important}
+#admissionPrintReport .insight-main h2{font-size:13pt}
+#admissionPrintReport .insight-main p{font-size:10pt;line-height:1.6}
+#admissionPrintReport .insight-main .label{display:none}
+#admissionPrintReport .cover{background:#faf8f3!important}
+}
+@media screen,print{
+#main .funnel-fill,#admissionPrintReport .funnel-fill{font-size:0;padding:0;min-width:0}
+#main .funnel-value strong,#admissionPrintReport .funnel-value strong{font-variant-numeric:tabular-nums;font-size:1.15em}
+}
+@media print{
+#admissionPrintReport .print-report-page .report-visual-card{box-shadow:none;background:#fff;border:1px solid #d3dce1}
+#admissionPrintReport .print-report-page .risk-row{display:grid!important;grid-template-columns:38% 1fr 17%!important;align-items:center;gap:2mm;break-inside:avoid}
+#admissionPrintReport .risk-name{white-space:normal!important;overflow:visible!important;line-height:1.25!important}
+#admissionPrintReport .print-report-page .risk-list{gap:1.5mm!important}
+#admissionPrintReport .print-report-page .risk-value{white-space:nowrap;text-align:right}
+#admissionPrintReport .funnel-stage{grid-template-columns:21mm minmax(0,1fr) 36mm!important}
+#admissionPrintReport .funnel-value{grid-column:auto!important;text-align:right;margin:0}
+#admissionPrintReport .print-report-page .print-report-section-title{break-after:avoid}
+#admissionPrintReport .print-trend-block .mini-chart svg{min-width:0!important}
+#admissionPrintReport .print-report-page .report-stat .detail{font-size:8.5pt!important}
+#admissionPrintReport .print-report-page .print-control-value{display:none}
+#admissionPrintReport .report-table :is(th,td):first-child{text-align:left}
+#admissionPrintReport .print-report-page .report-action p{margin:1.5mm 0 0}
+#admissionPrintReport .print-report-page .kpi .label{padding:0}
+#admissionPrintReport .print-report-page .funnel-fill{border-radius:1mm}
+#admissionPrintReport .print-report-page .funnel-value strong{display:block}
+#admissionPrintReport .print-report-page .insight-main p{margin:1mm 0}
+#admissionPrintReport .print-report-page .insight-main h2{margin:0}
+}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">跳到主要內容</a>
@@ -2332,16 +2473,19 @@ body:not(.night) #main .panel-head :focus-visible{outline:2px solid #b1883f}
     const overviewPage=createPrintPage(1,'EXECUTIVE OVERVIEW','招生分析決策報告',context+'｜產出日期 '+date);
     appendPrintSection(overviewPage,'核心招生指標','#overview','print-kpi-block');
     appendPrintSection(overviewPage,'招生轉換概況','.viz-grid[data-page="overview"] .panel:first-child','print-overview-chart');
+    appendPrintSection(overviewPage,'招生概況摘要','.insight-main');
     report.appendChild(overviewPage);
 
     const decisionPage=createPrintPage(2,'DECISION BRIEF','決策摘要',context+'｜本期表現與缺額結構');
     appendPrintSection(decisionPage,'關鍵決策指標','#report .report-snapshot');
     appendPrintSection(decisionPage,'缺額結構','#vacancyBreakdown');
+    if($('reportBenchmark').children.length)appendPrintSection(decisionPage,'跨期指標比較','#report .report-table');
     appendPrintSection(decisionPage,'資料說明','#reportNote');
     report.appendChild(decisionPage);
 
     const riskPage=createPrintPage(3,'RISK & ACTION','風險與行動重點',context+'｜辨識持續缺額與招生動能變化');
     appendPrintSection(riskPage,'近三年風險排行','#report .report-visual-grid','print-risk-block');
+    if($('reportActions').children.length)appendPrintSection(riskPage,'優先行動建議','#reportActions');
     report.appendChild(riskPage);
 
     const trendPage=createPrintPage(4,'TREND REVIEW','歷年招生趨勢',context+'｜報名、名額、錄取與註冊報到變化');
