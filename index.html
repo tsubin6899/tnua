@@ -909,7 +909,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
 <label>管道占比超過 %<input type="number" id="shareLimit" value="80" min="1" max="100"></label>
 <label>波動超過 %<input type="number" id="cvLimit" value="25" min="1" max="300"></label>
 <label>情境增減百分點<input type="number" id="bandLimit" value="5" min="1" max="30"></label>
-</div><p>競爭倍率與報到率沿用上方分界。所有門檻與情境設定會自動儲存於此瀏覽器。歷年缺值會中斷連續計算。</p><span id="alertSaveStatus" role="status"></span></details>
+</div><p>競爭倍率與報到率沿用上方分界。所有門檻與情境設定會自動儲存於此瀏覽器，並納入完整 Excel 與 CSV 備份。歷年缺值會中斷連續計算。</p><span id="alertSaveStatus" role="status"></span></details>
 </div>
 <!--review-ui-end--><p id="stSummary" role="status"></p>
  <div id="stBody"></div><p id="stStatus" role="status"></p>
@@ -2480,7 +2480,9 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     if(!rows.length)return {payload:null,error:null};
     const ordered=[...rows].sort((a,b)=>cleanText(a['資料ID']).localeCompare(cleanText(b['資料ID']))||(a._rowNumber||0)-(b._rowNumber||0));
     const json=ordered.map(row=>String(row['備註']??'')).join('');
-    try{const payload=normalizeSystemPayload(JSON.parse(json));return payload?{payload,error:null}:{payload:null,error:'系統還原資料的格式或版本不正確。'}}catch(error){return {payload:null,error:'系統還原資料無法解析：'+error.message}}
+    try{const raw=JSON.parse(json),payload=normalizeSystemPayload(raw);
+      if(payload&&raw.alertThresholds!==undefined)payload.alertThresholds=checkedThresholds(raw.alertThresholds);
+      return payload?{payload,error:null}:{payload:null,error:'系統還原資料的格式或版本不正確。'}}catch(error){return {payload:null,error:'系統還原資料無法解析：'+error.message}}
   }
   function hasImportBackup(){try{return !!(sessionStorage.getItem(BACKUP_KEY)||localStorage.getItem(BACKUP_KEY))}catch{return false}}
   function filingCounts(year){
@@ -2563,13 +2565,36 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
   const alertStatus=$('alertSaveStatus');
   const validThresholds=()=>alertFields.every(field=>field.value!==''&&field.validity.valid)
     &&$('lowLimit').valueAsNumber<=$('stY').valueAsNumber;
+  const thresholdValues=()=>Object.fromEntries(alertFields.map(field=>[field.id,field.valueAsNumber]));
+  let lastThresholds=thresholdValues();
+  function checkedThresholds(values){
+    if(!values||typeof values!=='object'||values.lowLimit>values.stY)return null;
+    const result={};
+    for(const field of alertFields){
+      const value=values[field.id],probe=field.cloneNode();
+      if(!Number.isFinite(value))return null;
+      probe.value=String(value);
+      if(!probe.validity.valid||probe.valueAsNumber!==value)return null;
+      result[field.id]=value;
+    }
+    return result;
+  }
+  function restoreThresholds(values){
+    const settings=checkedThresholds(values);
+    if(!settings)return;
+    localStorage.setItem(alertKey,JSON.stringify(settings));
+    for(const field of alertFields)field.value=settings[field.id];
+    lastThresholds=settings;
+    alertStatus.textContent='已從備份還原預警門檻與情境設定。';
+  }
   function saveThresholds(){
     if(!validThresholds()){
       alertStatus.textContent='設定尚未儲存，請檢查數值範圍及嚴重報到不足門檻是否高於報到率分界。';
       return;
     }
     try{
-      localStorage.setItem(alertKey,JSON.stringify(Object.fromEntries(alertFields.map(field=>[field.id,field.valueAsNumber]))));
+      lastThresholds=thresholdValues();
+      localStorage.setItem(alertKey,JSON.stringify(lastThresholds));
       alertStatus.textContent='已儲存至此瀏覽器。';
     }catch{
       alertStatus.textContent='瀏覽器無法儲存設定，本次調整僅在此頁有效。';
@@ -2579,7 +2604,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     const saved=JSON.parse(localStorage.getItem(alertKey));
     if(saved){
       for(const field of alertFields)field.value=Number.isFinite(saved[field.id])?saved[field.id]:'';
-      if(validThresholds())alertStatus.textContent='已套用上次儲存的設定。';
+      if(validThresholds()){lastThresholds=thresholdValues();alertStatus.textContent='已套用上次儲存的設定。'}
       else{
         for(const field of alertFields)field.value=field.defaultValue;
         alertStatus.textContent='舊設定不完整，已套用預設值。';
@@ -3554,6 +3579,9 @@ if(advanced){
       const featureCount=Object.values(auxiliary.featuresByYear).reduce((sum,rows)=>sum+rows.length,0);
       $('importNote').textContent+=' 此備份另含 '+featureCount+' 筆招生特色，以及暫填零與表單待補狀態。合併時保留其他年度特色，取代時還原整份備份。';
     }
+    if(validation.systemData)$('importNote').textContent+=validation.systemData.alertThresholds
+      ?' 合併或取代時，將一併還原 9 項招生預警門檻與情境設定。'
+      :' 備份未含有效的預警設定，將保留本機門檻。';
     $('excelStatus').textContent='已讀取 '+fileName+'；請確認下方匯入預覽。';
   }
   function resetImportInputs(){$('importFile').value='';$('detailCsvFile').value=''}
@@ -3561,7 +3589,7 @@ if(advanced){
   function commitImport(mode){
     if(!pendingImport||pendingImport.invalidRows||(!pendingImport.rows.length&&!pendingImport.systemData))return;
     if(mode==='replace'&&(customRows.length||Object.keys(featuresByYear).length)&&!confirm('確定以匯入檔取代招生統計？若備份含招生特色及待補標記，也會一併還原。匯入前內容會先建立備份。'))return;
-    const previousRows=customRows,previousSystem=currentSystemPayload(),previousEdits=inlineEdits,backup={customRows:previousRows,inlineEdits:previousEdits,systemData:previousSystem};
+    const previousRows=customRows,previousSystem=currentSystemPayload(),previousEdits=inlineEdits,backup={customRows:previousRows,inlineEdits:previousEdits,systemData:previousSystem,alertThresholds:lastThresholds};
     try{sessionStorage.setItem(BACKUP_KEY,JSON.stringify(backup));localStorage.removeItem(BACKUP_KEY)}catch(error){$('excelStatus').textContent='建立匯入前備份失敗，為避免資料遺失，本次沒有匯入：'+error.message;return}
     try{
       if(pendingImport.rows.length)customRows=mode==='replace'?pendingImport.rows.map(importedRowForStorage):mergeImportedRows(customRows,pendingImport.rows);
@@ -3571,10 +3599,11 @@ if(advanced){
       saveCustomRows();
       if(pendingImport.systemData&&mode==='merge')pendingImport.systemData=mergeSystemPayload(pendingImport.systemData);
       if(pendingImport.systemData){localStorage.setItem(SYSTEM_DATA_KEY,JSON.stringify(pendingImport.systemData));applySystemData(pendingImport.systemData);Object.assign(quotaState,{level:'全部',year:String(MODEL.quota_adjustments?.years?.at(-1)||'全部'),category:'全部',query:''});Object.assign(quotaDetailState,{year:String(MODEL.quota_detail?.years?.at(-1)||116),level:'全部',scope:'全部',college:'全部',department:'全部',channel:'全部'})}
+      restoreThresholds(pendingImport.systemData?.alertThresholds);
     }catch(error){customRows=previousRows;inlineEdits=previousEdits;try{applySystemData(previousSystem);saveInlineEdits();if(previousRows.length)localStorage.setItem(STORAGE_KEY,JSON.stringify(previousRows));else localStorage.removeItem(STORAGE_KEY);if(previousSystem)localStorage.setItem(SYSTEM_DATA_KEY,JSON.stringify(previousSystem));else localStorage.removeItem(SYSTEM_DATA_KEY)}catch{}$('excelStatus').textContent='瀏覽器儲存空間不足或無法寫入，本次匯入已取消：'+error.message;return}
     applyLatestUndergraduateEntry(true);
     const systemMessage=pendingImport.systemData?'；名額調整 '+pendingImport.quotaAdjustmentEvents+' 筆、名額明細 '+pendingImport.quotaDetailRecords+' 筆已恢復':'；此舊版檔案未更新名額資料';
-    const message='完整批次'+(mode==='replace'?'取代':'合併')+'完成：招生統計 '+customRows.length+' 筆'+systemMessage+'。匯入前版本可用「還原上次匯入前」復原。';
+    const message='完整批次'+(mode==='replace'?'取代':'合併')+'完成：招生統計 '+customRows.length+' 筆'+systemMessage+(pendingImport.systemData?.alertThresholds?'；已還原 9 項招生預警與情境設定':'')+'。匯入前版本可用「還原上次匯入前」復原。';
     saveCustomRows();pendingImport=null;$('importReview').hidden=true;resetImportInputs();setupQuotaControls();setupControls();renderAll();$('excelStatus').textContent=message;
   }
   function downloadBytes(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),700)}
@@ -3582,7 +3611,7 @@ if(advanced){
     try{const data=XLSX.createWorkbook(rows);const date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');downloadBytes(blank?'北藝大招生自填資料空白範本.xlsx':'北藝大招生自填資料_'+date+'.xlsx',data);$('excelStatus').textContent=blank?'已下載美化空白範本。':'已匯出 '+rows.length+' 筆自填資料；可在 Excel 完成後再匯入。'}catch(error){$('excelStatus').textContent='Excel 匯出失敗：'+error.message}
   }
   function exportDetailExcel(rows){
-    try{if(featureBody.dataset.dirty==='true')throw new Error('招生特色有未儲存的編輯，請先儲存再匯出。');const payload=currentSystemPayload(),systemRows=systemRowsForExport(payload),data=XLSX.createDetailWorkbook(rows,systemRows),date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');downloadBytes('北藝大招生完整資料庫_'+date+'.xlsx',data);$('excelStatus').textContent=payload?'已匯出完整 Excel（含招生特色、國倫對照及待補標記）：招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。':'已匯出招生統計 '+rows.length+' 筆；目前瀏覽器尚無名額調整與名額明細可匯出。'}catch(error){$('excelStatus').textContent='Excel 匯出失敗：'+error.message}
+    try{if(featureBody.dataset.dirty==='true')throw new Error('招生特色有未儲存的編輯，請先儲存再匯出。');const payload=currentSystemPayload(),systemRows=systemRowsForExport({...payload,alertThresholds:lastThresholds}),data=XLSX.createDetailWorkbook(rows,systemRows),date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');downloadBytes('北藝大招生完整資料庫_'+date+'.xlsx',data);$('excelStatus').textContent=payload?'已匯出完整 Excel（含招生特色、國倫對照、待補標記及最近有效的預警設定）：招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。':'已匯出招生統計 '+rows.length+' 筆；目前瀏覽器尚無名額調整與名額明細可匯出。'}catch(error){$('excelStatus').textContent='Excel 匯出失敗：'+error.message}
   }
 
   async function importRegistrarForm(file){
@@ -3896,7 +3925,7 @@ if(advanced){
     if(key==='status')return row.status||'已完成';if(key==='include')return row.include==='否'?'否':'是';return row[key]??'';
   }
   function csvCell(value){return '"'+String(value??'').replaceAll('"','""')+'"'}
-  function exportDetailCsv(rows){if(featureBody.dataset.dirty==='true'){$('excelStatus').textContent='招生特色有未儲存的編輯，請先儲存再匯出。';return}const payload=currentSystemPayload(),systemRows=systemRowsForExport(payload),exportRows=[...rows,...systemRows],headers=DETAIL_EXPORT_COLUMNS.map(column=>column[0]),lines=[headers.map(csvCell).join(','),...exportRows.map(row=>DETAIL_EXPORT_COLUMNS.map(column=>csvCell(detailExportValue(row,column[1]))).join(','))],date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');download('北藝大招生完整資料庫_'+date+'.csv',String.fromCharCode(0xFEFF)+lines.join(String.fromCharCode(13,10)),'text/csv;charset=utf-8');$('excelStatus').textContent=payload?'已匯出完整 CSV（含招生特色、國倫對照及待補標記）：招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。':'已匯出招生統計 '+rows.length+' 筆；目前瀏覽器尚無名額調整與名額明細可匯出。'}
+  function exportDetailCsv(rows){if(featureBody.dataset.dirty==='true'){$('excelStatus').textContent='招生特色有未儲存的編輯，請先儲存再匯出。';return}const payload=currentSystemPayload(),systemRows=systemRowsForExport({...payload,alertThresholds:lastThresholds}),exportRows=[...rows,...systemRows],headers=DETAIL_EXPORT_COLUMNS.map(column=>column[0]),lines=[headers.map(csvCell).join(','),...exportRows.map(row=>DETAIL_EXPORT_COLUMNS.map(column=>csvCell(detailExportValue(row,column[1]))).join(','))],date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');download('北藝大招生完整資料庫_'+date+'.csv',String.fromCharCode(0xFEFF)+lines.join(String.fromCharCode(13,10)),'text/csv;charset=utf-8');$('excelStatus').textContent=payload?'已匯出完整 CSV（含招生特色、國倫對照、待補標記及最近有效的預警設定）：招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。':'已匯出招生統計 '+rows.length+' 筆；目前瀏覽器尚無名額調整與名額明細可匯出。'}
   function sum(rows,key){return rows.reduce((a,r)=>a+n(r[key]),0)}
   function ratio(a,b){return b?a/b:NaN}
   function totalFlowOutValue(row){return hasNumber(row.pre_return_out)&&hasNumber(row.post_return_out)?n(row.pre_return_out)+n(row.post_return_out):null}
@@ -5175,6 +5204,7 @@ if(advanced){
   $('restoreBackup').addEventListener('click',()=>{
     let raw=null;try{raw=sessionStorage.getItem(BACKUP_KEY)||localStorage.getItem(BACKUP_KEY)}catch{}if(!raw){$('excelStatus').textContent='目前沒有可還原的匯入前備份。';return}
     const backup=safeParse(raw,null),legacy=Array.isArray(backup);if(!legacy&&(!backup||!Array.isArray(backup.customRows))){$('excelStatus').textContent='匯入前備份無法讀取。';return}
+    try{if(!legacy)restoreThresholds(backup.alertThresholds)}catch{$('excelStatus').textContent='無法寫入預警設定，請確認瀏覽器儲存空間後重試。';return}
     customRows=legacy?backup:backup.customRows;if(!legacy&&backup.inlineEdits){inlineEdits=backup.inlineEdits;saveInlineEdits()}const restoredSystem=legacy?systemData:normalizeSystemPayload(backup.systemData);applySystemData(restoredSystem);try{if(restoredSystem)localStorage.setItem(SYSTEM_DATA_KEY,JSON.stringify(restoredSystem));else localStorage.removeItem(SYSTEM_DATA_KEY);sessionStorage.removeItem(BACKUP_KEY);localStorage.removeItem(BACKUP_KEY)}catch{}Object.assign(quotaState,{level:'全部',year:String(MODEL.quota_adjustments?.years?.at(-1)||'全部'),category:'全部',query:''});Object.assign(quotaDetailState,{year:String(MODEL.quota_detail?.years?.at(-1)||116),level:'全部',scope:'全部',college:'全部',department:'全部',channel:'全部'});saveCustomRows();setupQuotaControls();setupControls();renderAll();$('excelStatus').textContent='已還原上次匯入前的招生統計 '+customRows.length+' 筆'+(legacy?'；舊版備份未變更名額資料。':(restoredSystem?'，並還原名額調整與名額明細。':'，名額資料已還原為空白。'));
   });
   $('exportJson').addEventListener('click',()=>download('tnua-admissions-custom.json',JSON.stringify(customRows,null,2),'application/json'));
