@@ -400,7 +400,155 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
 }
 @media print{.edition,.nav-section{display:none}}
 </style>
-</head>
+<style id="collection">
+@media screen{
+.edition{flex-wrap:wrap;gap:12px}
+.edition .school{font-size:14px}
+.displayTools{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.displayTools button,.featureDesk button,.deskSearch button,.displayTools select{font:600 14px "Microsoft JhengHei",sans-serif;background:transparent;border:1px solid #bfc6c9;border-radius:6px;color:#243c54;padding:9px 13px;cursor:pointer}
+.displayTools button[aria-pressed=true],.displayTools button:hover{background:#1d364f;color:#fff}
+#main .deskSearch{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.deskSearch input,.featureDesk select,#downloads input:not(.sr-only),#main .quota-controls :is(input,select){border:1px solid #cdd3d6;border-radius:6px;padding:9px;color:#20374e;background:white;max-width:100%;min-width:0}
+.deskSearch input{width:300px}
+.deskSearch small,#surveyCount{color:#635334}
+#main #data-detail>.panel-head{display:block}
+#data-detail .panel-actions{justify-content:flex-start;margin-top:14px}
+#data-detail details summary{cursor:pointer;font-size:14px;padding:8px 0;color:#f3d7a1}
+#data-detail .manageArea[open]{display:flex;flex-wrap:wrap;gap:6px}
+#main .detail-legend{background:#f6f5f1;border:0;border-radius:5px}
+#main .detail-table tbody tr:hover td,#main .quota-detail-table tbody tr:hover td:not(.quota-pivot-college){background-color:#f4eddf;color:#192f45}
+#main .detail-table thead th,#main .quota-detail-table thead th{background:#29465e;color:white;font-weight:600}
+#main .detail-table thead tr:first-child th,#main .quota-detail-table thead tr:first-child th{background:#192f45}
+#main .detail-table td,#main .quota-detail-table td{border-color:#e2e3df;font-variant-numeric:tabular-nums}
+#main .detail-table td input{text-align:right}
+#main .quota-controls,#main .quota-stat,#main .quota-event,#main .quota-policy{border:1px solid #dddeda;background:white;border-radius:7px;box-shadow:none}
+#main .quota-stat{border-top:2px solid #b79a63}
+#main .quota-stat .value{color:#19344e;font-weight:500}
+#main #quotaEvents{border-left:1px solid #b79a63;padding-left:19px;margin-left:8px}
+#main #quotaEvents .quota-event{position:relative;overflow:visible;padding:16px}
+#main #quotaEvents .quota-event:before{content:"";position:absolute;left:-25px;top:24px;width:9px;height:9px;background:#947337;border-radius:50%}
+#main .quota-event-year{background:#20394f;color:#fff}
+#main #features .feature-heading{background:#19344e;border-bottom:2px solid #b79a63;padding:22px}
+#features .feature-heading h2{font:600 22px var(--serif)}
+#features .feature-heading:after,#features .feature-heading:before{display:none}
+#features .feature-content{background:white}
+#main #features .feature-controls{background:#f7f6f2;border:0;border-radius:6px;box-shadow:none}
+.featureDesk{display:grid;grid-template-columns:minmax(215px,25%) minmax(0,1fr);align-items:start;gap:22px;margin-top:16px}
+#unitIndex{display:grid;gap:3px;max-height:65vh;overflow:auto;padding-right:6px}
+#unitIndex button{text-align:left;border:0;border-radius:0;border-left:3px solid transparent;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
+#unitIndex button:is(:hover,[aria-current=true]){background:#f1ede3;border-color:#ac894a}
+#unitIndex small{display:block;font-weight:400;margin-top:3px;color:#536170}
+#main #features #featureRows{display:block;min-width:0}
+#main #features .feature-entry{border:0;border-radius:0;box-shadow:none;background:none;margin:0;padding:0}
+#main #features .feature-entry[hidden]{display:none!important}
+#main #features .feature-entry header{background:none;padding:6px 0 14px;border-bottom:1px solid #c9ae79;margin-bottom:15px}
+#main #features .feature-entry h3{font:600 23px var(--serif);color:#183149}
+#main #features .feature-fields{padding:16px 0;display:grid;grid-template-columns:1fr}
+#main #features .feature-fields textarea{min-height:115px;line-height:1.8;font-size:15px;background:#fdfcf9;border:1px solid #d9dad6;border-radius:5px}
+#main #features .feature-url textarea{min-height:46px}
+#main #features .feature-entry details{margin:12px 0;white-space:pre-line}
+#main #features .feature-entry summary{cursor:pointer}
+#main #downloads{display:flex;flex-direction:column;gap:10px}
+#main #downloads[hidden]{display:none}
+#downloads>.ops{order:5;border-top:1px solid #d5d7d8;margin-top:16px;padding-top:12px}
+#downloads>.ops:before{content:"年度管理";font:600 20px var(--serif)}
+#main #downloads .filing-check{background:#f7f6f2;border:0;border-radius:7px;padding:18px;margin:0}
+#main #downloads>.panel-head{padding:16px 4px;margin:0;border-bottom:1px solid #dddeda;align-items:center}
+#downloads>.panel-head h2:before{content:attr(data-number);font:16px Georgia;color:#8a6a33;margin-right:14px}
+#downloads .report-note:empty{display:none}
+#filingCounts{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:#d8d7d2;margin:14px 0}
+#filingCounts div{background:#fff;padding:14px;color:#536170;font-size:13px}
+#filingCounts b{display:block;font:500 26px "Segoe UI",sans-serif;color:#17334b}
+#main .ops details{border-color:#d7d9d7;border-radius:6px}
+body:not(.presenting) .showOnly,.presenting :is(#brandStack,#railToggle,#dashboardStatus,#dashboardFooter,#printAdmissionReport,.chart-export-button,.caveat,.viz-control,.panel-actions,.report-head-note,.filter-actions,.school,.detail-legend){display:none!important}
+body.presenting{--rail:0px!important}
+.presenting #main .edition{justify-content:space-between;padding:16px 0}
+.presenting #main #dashboardFilters .filters{grid-template-columns:repeat(6,minmax(0,1fr))}
+.presenting #main #overview .value{font-size:clamp(30px,2.6vw,52px)}
+.presenting #main .insight{grid-template-columns:1fr}
+.presenting #main .panel-head h2{font-size:25px}
+.presenting #main .mini-chart svg{min-height:200px}
+.presenting #main .panel-head p{display:none}
+.presenting #main .report-stat .value{font-size:clamp(28px,2.4vw,46px)}
+@media(max-width:900px){
+.featureDesk{grid-template-columns:1fr}#unitIndex{max-height:175px}
+#filingCounts{grid-template-columns:repeat(2,1fr)}
+.presenting #main #dashboardFilters .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+.edition .displayTools{width:100%}
+.edition .displayTools button{font-size:13px;padding:8px 10px}
+}
+body.night{color-scheme:dark;background:#101d2c;color:#e5e9ed;--ink:#ecf0f2;--muted:#b9c7d3;--line:#415266;--paper:#101d2c;--navy:#e7edf1}
+.night #brandStack{background:#0b1725;border-right:1px solid #35465a}
+.night #main :is(.panel,.report-visual-card,.mini-chart,.trend-stat,.report-stat,.report-action,.vacancy-breakdown,.kpi,#overview,.quota-controls,.quota-stat,.quota-event,.quota-policy,.feature-content,.feature-controls,.feature-entry,.ops details,.ops dialog,.filing-check,#filingCounts div,.chart-summary,.caveat,.detail-legend,.tool-card,.editor,.data-card,.table-wrap,.report-note,.quota-panel,.track,.diff,.editor-grid,.toolkit-card,.analysis-reminder,.report-history,.report-kpi,.report-layout,.filing-check li){background:#192c40!important;border-color:#384d62!important;box-shadow:none!important}
+.night #main :is(h1,h2,h3,h4,label,summary,.label,.value,.foot,.delta,.delta b,p,small,strong,td,li,th,.field,.school,.detail,.report-note,.chart-summary,.chart-empty,.insight-main,.statusline,.quota-stat,.feature-entry,.report-action,.quota-policy,.quota-event,.ops,.ops details,.track,.diff,.ops dialog,.chart-export-status,.filter-actions,.caveat,.trend-stat,.report-stat,.report-visual-card,.detail-legend,.legend-key,.funnel-stage,.quota-context,.report-head-note,.quota-panel,.viz-control,#filingCounts div,#filingCounts b,#railToggle,#surveyCount,.nav-section){color:#e1e8ef!important}
+.night #main :is(input,textarea,select,button):not(.sr-only){background:#233c54!important;color:#f3f5f6!important;border-color:#536a7f!important;box-shadow:none}
+.night #main :is(input,textarea)::placeholder{color:#bbc9d4}
+.night #main :is(td,th){background-color:#1c3145!important;border-color:#45596d!important}
+.night #main :is(th,tr:hover td){background:#2c465e!important}
+.night #main :is(.edition,.panel-head,.report-layout){border-color:#415266}
+.night #main :is(.edition small,.kpi.good .value,.quota-change,#filingCounts b,.edition button[aria-pressed=true]){color:#efd29a!important}
+.night #main :is(.kpi.alert .value,.report-stat.alert .value,#clearAllData){color:#ffb5ae!important}
+.night #main :is(button:hover,button[aria-current=true],.diff.changed){background:#435972!important}
+.night #main svg:not(.edition svg){background:#faf9f6;border-radius:4px}
+.night #main .funnel-track{background:#354b60}
+.night #main .funnel-fill{color:white}
+.night #main #overview .kpi .value,.night #main .report-stat .value{font-weight:500}
+.night #main :is(.ops details,.detail-scroll){color:#e1e8ef}
+.night #main #overview .kpi:after{background:#324c64}
+.night #main .report-table-wrap,.night #main .health-wrap{background:#192c40}
+.night #main .feature-heading{border-color:#b79a63!important}
+}
+@media print{
+#admissionPrintReport .print-report-masthead{border-bottom:1.5pt solid #aa8b50!important}
+#admissionPrintReport .print-report-title{font-family:"Noto Serif TC","PMingLiU",serif!important;color:#14273d!important}
+#admissionPrintReport .print-report-kicker{color:#735426!important;letter-spacing:1.6pt}
+#admissionPrintReport .print-report-section-title{background:#1c344a!important;color:#fff!important;border-radius:0!important;padding:1.4mm 3mm!important}
+#admissionPrintReport .print-report-footer{color:#354659!important;border-top:1px solid #b79a63!important}
+#admissionPrintReport .delta{display:none}
+#admissionPrintReport .cover{padding:22mm 14mm!important;border-left:4mm solid #192f45;background:#faf8f3!important;color:#172f46}
+.cover h1{font:600 34pt/1.5 "PMingLiU",serif;letter-spacing:3pt;margin:10mm 0}
+.cover .coverSchool{font:18pt "PMingLiU",serif;letter-spacing:3pt}
+.cover .coverYear{font:50pt Georgia;color:#86652f;margin-top:48mm}
+.cover .coverScope{font-size:13pt;line-height:2;border-top:1px solid #ac8c51;padding-top:8mm}
+.cover .coverSource{position:absolute;bottom:20mm;font-size:10pt;line-height:2}
+}
+</style>
+<style>@media screen{
+#main #features .feature-heading :is(h2,p){color:#f4f6f8}
+#main #features .feature-heading p{margin:5px 0 0;max-width:none}
+.night #main :is(.excel-card,.editor summary,.editor-body,.quota-detail-controls,.quota-card,.vacancy-item,.custom-row,.report-action,.feature-entry header,.tool-card>div,.quota-matrix-wrap,.quota-scroll-hint,.quota-pivot-note,.quota-source-note,.quota-policy-list,.funnel-gaps span,.empty,.data-card-grid article,.report-visual-card,.feature-control,.trend-stats,.data-card,.quota-event-type,.quota-change,.analysis-reminder,.feature-heading){background:#21364b!important;color:#e5ecf3!important;border-color:#44586b!important}
+.night #main :is(.vacancy-heading,.vacancy-subtitle,.vacancy-caption,.vacancy-item,.vacancy-item span,.risk-name,.risk-value,.cell-bar,.funnel-label,.funnel-value,.funnel-value span,.quota-department,.quota-stat .detail,.feature-entry header span,.excel-status,.quota-pivot-department,.feature-control,.editor-body,.editor-body summary,.quota-stat .detail,.feature-content,.quota-policy,.report-note,.quota-event-type,.funnel-gaps span,.tool-card,.feature-entry header h3){color:#e1eaf2!important}
+.night #main .cell-bar{background:linear-gradient(90deg,#345d7c var(--bar),#20374e var(--bar))}
+.night #main .cell-bar.fill{background:linear-gradient(90deg,#245d59 var(--bar),#20374e var(--bar))}
+.night #main .mini-chart h3 span{color:#ecd3a4!important}
+.night #main .funnel-gaps strong{color:#eed29c!important}
+.night #main .feature-entry header span{background:#25435e}
+.night #main .quota-pivot-missing{background-image:repeating-linear-gradient(135deg,transparent 0 9px,#475c70 9px 10px)!important}
+#main .featureDesk{min-width:0}
+#main .deskSearch details{position:relative}
+#main #data-detail details.manageArea[open]{display:block}
+#main .deskSearch summary{cursor:pointer;color:#8b3541}
+#main .displayTools button{white-space:nowrap}
+}
+@media print{
+#admissionPrintReport .print-trend-block .mini-chart svg{max-height:39mm!important}
+#admissionPrintReport .print-trend-block .mini-chart-scroll{max-height:40mm!important}
+#admissionPrintReport .print-trend-block .mini-chart{min-height:0!important}
+#admissionPrintReport .print-report-page{color-scheme:light}
+}</style><style>
+@media screen{
+.night #main :is(.comparison-side,.comparison-delta,.comparison-metric,.scenario-card,.tool-status,.quality-item,.quality-card,.alert-row,.version-row,.tool-empty,.import-review,.import-stats,.central-status,.report-kpi,.quality-type,.tool-card .report-history,.viz-control,.feature-entry header span,.quality-context,.tool-card .metric-chip,.excel-status,.editor-body .field){background:#233c54!important;border-color:#466077!important;color:#e3ebf1!important}
+.night #main .tool-card:before,.night #main .tool-card:after{display:none}
+.night #main #rewards .reward-growth.positive{color:#ffaba4}
+.night #main #rewards .reward-growth.negative{color:#89ddce}
+.night #main :is(.comparison-delta,.comparison-metric,.quality-item,.tool-status,.alert-row,.version-row,.scenario-card,.quality-card,.feature-entry) :is(span,b,em){color:#e3eaf2!important}
+.night #main #downloads>.panel-head h2:before{color:#e9cb96}
+.night #main .tool-controls{background:#1f354b}
+#surveyCount{display:block}
+#unitIndex .faculty{font-size:12px;color:#82652e;padding:12px 6px 4px;letter-spacing:1px}
+.night #unitIndex .faculty{color:#ecd197}
+}
+</style></head>
 <body>
 <a class="skip" href="#main">跳到主要內容</a>
 <div class="brand-stack" id="brandStack">
@@ -418,7 +566,9 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
 </div>
 </div>
 <main class="shell" id="main">
-  <div class="edition"><button type="button" id="railToggle" aria-label="切換側欄" aria-controls="brandStack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16"/></svg></button><h1 id="editionTitle">招生總覽</h1><small id="editionSub"></small><span class="school">國立臺北藝術大學</span></div>
+  <div class="edition"><button type="button" id="railToggle" aria-label="切換側欄" aria-controls="brandStack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16"/></svg></button><h1 id="editionTitle">招生總覽</h1><small id="editionSub"></small><span class="school">國立臺北藝術大學</span><div class="displayTools">
+  <select id="slidePage" aria-label="簡報頁面" class="showOnly"><option value="overview">招生總覽</option><option value="report">決策報告</option><option value="trends">趨勢分析</option><option value="quota-adjustments">名額調整</option><option value="quota-archive">名額資料</option></select>
+  <button id="nightMode" aria-pressed="false">深色典藏</button><button class="showOnly" id="bigScreen">全螢幕</button><button id="showMode" aria-pressed="false" title="簡報中可用方向鍵換頁，Esc 結束">主管簡報</button></div></div>
   <section class="filterbar" id="dashboardFilters" aria-label="儀表板篩選">
     <div class="filters">
       <div class="field"><label for="year">學年度</label><select id="year"></select></div>
@@ -427,7 +577,7 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
       <div class="field"><label for="channel">招生管道</label><select id="channel"></select></div>
       <div class="field"><label for="college">學院</label><select id="college"></select></div>
       <div class="field"><label for="department">系所</label><select id="department"></select></div>
-      <div class="filter-actions"><button class="btn secondary" id="resetFilters" type="button">重設篩選</button><button class="btn gold" id="printAdmissionReport" type="button" title="列印總覽、決策報告與趨勢">列印招生報告</button><span class="chart-export-status" id="chartExportStatus" aria-live="polite"></span></div>
+      <div class="filter-actions"><button class="btn secondary" id="resetFilters" type="button">重設篩選</button><button class="btn gold" id="printAdmissionReport" type="button" title="列印總覽、決策報告與趨勢">列印／儲存 PDF</button><span class="chart-export-status" id="chartExportStatus" aria-live="polite"></span></div>
     </div>
   </section>
   <div class="statusline" id="dashboardStatus"><strong id="contextTitle">114學年度｜學士班</strong><span><span class="page-status" id="pageStatus">總覽分頁</span>｜<span id="rowCount">—</span></span></div>
@@ -505,7 +655,7 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
         </div>
         <p id="featureStatus" role="status">匯入與編輯內容儲存在目前瀏覽器。</p>
         <p id="featureEmpty" role="status" hidden>找不到符合的單位或學制。</p>
-        <div id="featureRows"></div>
+        <small id="surveyCount" role="status"></small><div class="featureDesk"><nav id="unitIndex" aria-label="特色單位清單"></nav><div id="featureRows"></div></div>
       </div>
     </article>
     <article class="panel wide dashboard-page" id="downloads" data-page="downloads">
@@ -526,13 +676,13 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
             <button class="btn small secondary" id="exportFilingCheck" type="button">下載檢核 CSV</button>
           </div>
         </div>
-        <div class="ops"><details id="progressPanel"><summary>年度表單進度與上傳驗證</summary><p>依上方學年度記錄。通過上傳後，請手動填寫實際驗證的範本版本。下載時以選取的範本年度為準，國倫包含所有年度。</p><div id="tracks"></div><span id="trackMsg" role="status"></span></details></div>
+        <div id="filingCounts"></div><div class="ops"><details id="progressPanel"><summary>年度表單進度與上傳驗證</summary><p>依上方學年度記錄。通過上傳後，請手動填寫實際驗證的範本版本。下載時以選取的範本年度為準，國倫包含所有年度。</p><div id="tracks"></div><span id="trackMsg" role="status"></span></details></div>
         <p id="filingSummary"  role="status"></p>
         <details><summary>查看檢核與待補清單</summary><ul id="filingIssues"></ul></details>
       </section>
 
       <div class="panel-head">
-        <div><h2>國倫系統用招生名額表</h2><p>匯出 97–115 學年度，每學年度一張 Excel 工作表。可對應的資料採目前明細，其餘保留國倫原表數字。首次使用時，請選取「北藝大招生完整資料庫_含國倫保留學籍.xlsx」匯入保留學籍與代碼。</p></div>
+        <div><h2>國倫系統用招生名額表</h2><p>匯出所有已建立的國倫學年度，每學年度一張 Excel 工作表。可對應的資料採目前明細，其餘保留國倫原表數字。首次使用時，請選取「北藝大招生完整資料庫_含國倫保留學籍.xlsx」匯入保留學籍與代碼。</p></div>
         <div class="panel-actions">
           <button class="btn small secondary" id="importRegistrar" type="button">匯入保留學籍與代碼</button>
           <input class="sr-only" id="registrarFile" type="file" accept=".xlsx">
@@ -563,8 +713,8 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
       <p class="report-note" id="quotaAllocationStatus" role="status"></p>
     </article>
     <article class="panel wide dashboard-page" id="data-detail" data-page="data-detail">
-      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；匯出與匯入均以全部學年度、全部學制及全部招生管道為範圍。</p><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="clearAllData" type="button" title="永久清除目前瀏覽器的資料、備份與快照" style="color:#a32626;border-color:#a32626">清除所有資料</button><button class="btn small secondary" id="resetInlineEdits" type="button">還原編輯數值</button><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
-      <div class="detail-legend" aria-label="明細表顏色說明"><span class="legend-key"><i class="legend-swatch total" aria-hidden="true"></i>年度總計／全校層級</span><span class="legend-key"><i class="legend-swatch" aria-hidden="true"></i>系所與招生管道明細</span><span class="legend-key"><i class="legend-swatch editable" aria-hidden="true"></i>框線欄位與備註可直接編輯；數字 0 下方可切換「實際 0／暫填 0」</span><span class="legend-key">—／待補＝資料未知，不當成 0</span></div>
+      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；匯出與匯入均以全部學年度、全部學制及全部招生管道為範圍。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
+      <div class="deskSearch"><input id="detailQuery" type="search" aria-label="搜尋明細" placeholder="搜尋學院、系所或招生管道"><button id="openNew" type="button">新增與匯入</button><small>搜尋僅篩選畫面，匯出包含全部資料</small><details class="manageArea"><summary style="cursor:pointer;color:#984354">資料管理</summary><button class="btn small secondary" id="clearAllData" type="button" title="永久清除目前瀏覽器的資料、備份與快照" style="color:#a32626;border-color:#a32626">清除所有資料</button><button class="btn small secondary" id="resetInlineEdits" type="button">還原編輯數值</button></details></div><div class="detail-legend" aria-label="明細表顏色說明"><span class="legend-key"><i class="legend-swatch total" aria-hidden="true"></i>年度總計／全校層級</span><span class="legend-key"><i class="legend-swatch" aria-hidden="true"></i>系所與招生管道明細</span><span class="legend-key"><i class="legend-swatch editable" aria-hidden="true"></i>框線欄位與備註可直接編輯；數字 0 下方可切換「實際 0／暫填 0」</span><span class="legend-key">—／待補＝資料未知，不當成 0</span></div>
       <div class="table-wrap detail-scroll"><table class="detail-table"><thead id="detailHead"></thead><tbody id="detailBody"></tbody></table></div>
       <div class="data-card-grid" id="detailCards" aria-live="polite"></div>
     </article>
@@ -1987,7 +2137,59 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
     try{const payload=normalizeSystemPayload(JSON.parse(json));return payload?{payload,error:null}:{payload:null,error:'系統還原資料的格式或版本不正確。'}}catch(error){return {payload:null,error:'系統還原資料無法解析：'+error.message}}
   }
   function hasImportBackup(){try{return !!(sessionStorage.getItem(BACKUP_KEY)||localStorage.getItem(BACKUP_KEY))}catch{return false}}
+  function filingCounts(year){
+    const names=['國倫','學25','學24','學24-1','學24-2','7-1A','7-1B','7-1C','7-2'];
+    const statuses=names.map(f=>workflow.filings?.[JSON.stringify([year,f])]?.status||'尚未填報');
+    $('filingCounts').innerHTML=['全部表單','尚未填報','招生組完成','待註冊組補填','已核定'].map((s,i)=>'<div>'+s+'<b>'+(i?statuses.filter(v=>v===s).length:names.length)+'</b></div>').join('');
+  }
+  const showPages=['overview','report','trends','quota-adjustments','quota-archive'];
+  let originPage='',presenting=false,ownsScreen=false;
+  function setNight(on){
+    document.body.classList.toggle('night',on);
+    $('nightMode').setAttribute('aria-pressed',String(on));
+    $('nightMode').textContent=on?'日間模式':'深色典藏';
+    try{localStorage.setItem('tnua.display.theme',on?'dark':'light')}catch{}
+  }
+  $('nightMode').onclick=()=>setNight(!document.body.classList.contains('night'));
+  try{if(localStorage.getItem('tnua.display.theme')==='dark')setNight(true)}catch{}
+  function setShow(on){
+    if(on===presenting)return;
+    if(on)originPage=activePage;
+    presenting=on;
+    document.body.classList.toggle('presenting',on);
+    $('showMode').textContent=on?'結束簡報':'主管簡報';
+    $('showMode').setAttribute('aria-pressed',String(on));
+    if(!on&&ownsScreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+    showPage(on?(showPages.includes(activePage)?activePage:'overview'):originPage,{scroll:true});
+    $('showMode').focus();
+  }
+  $('showMode').onclick=()=>setShow(!presenting);
+  $('slidePage').onchange=e=>showPage(e.target.value,{scroll:true});
+  $('bigScreen').onclick=async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else{await document.documentElement.requestFullscreen();ownsScreen=true}
+    }catch{$('bigScreen').textContent='請用 F11 全螢幕'}
+  };
+  document.addEventListener('fullscreenchange',()=>{
+    if(!document.fullscreenElement)ownsScreen=false;
+    $('bigScreen').textContent=document.fullscreenElement?'離開全螢幕':'全螢幕';
+  });
+  document.addEventListener('keydown',event=>{
+    if(!presenting||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==='Escape'&&!document.fullscreenElement){setShow(false);return}
+    if(event.target.closest('select,input,textarea,[contenteditable]'))return;
+    const dir=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
+    if(dir){event.preventDefault();showPage(showPages[(showPages.indexOf(activePage)+dir+showPages.length)%showPages.length],{scroll:true})}
+  });
+  $('detailQuery').oninput=renderTable;
+  $('openNew').onclick=()=>{$('editor').open=true;$('editor').scrollIntoView({block:'start'})};
+  document.querySelectorAll('#downloads>.panel-head h2').forEach((h,i)=>h.dataset.number='0'+(i+1));
+
+
   function showPage(page,{push=false,scroll=false}={}){
+    if(presenting&&!showPages.includes(page)){originPage=page;setShow(false);return}
+    $('slidePage').value=page;
     activePage=PAGE_IDS.includes(page)?page:'overview';
     document.body.dataset.activePage=activePage;
     updateRail(activePage);
@@ -2028,7 +2230,7 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
   function createPrintPage(number,kicker,title,subtitle){
     const page=document.createElement('section');
     page.className='print-report-page';
-    page.innerHTML='<header class="print-report-masthead"><div><span class="print-report-kicker">'+kicker+'</span><h1 class="print-report-title">'+title+'</h1><p class="print-report-subtitle">'+subtitle+'</p></div><span class="print-report-page-no">'+String(number).padStart(2,'0')+' / 04</span></header><footer class="print-report-footer"><span>國立臺北藝術大學｜招生改善決策參考</span><span>依目前篩選條件即時計算</span></footer>';
+    page.innerHTML='<header class="print-report-masthead"><div><span class="print-report-kicker">'+kicker+'</span><h1 class="print-report-title">'+title+'</h1><p class="print-report-subtitle">'+esc(subtitle)+'</p></div><span class="print-report-page-no">'+String(number+1).padStart(2,'0')+' / 05</span></header><footer class="print-report-footer"><span>國立臺北藝術大學｜招生統計資料庫</span><span>依目前篩選條件計算 · '+new Date().toLocaleDateString('zh-TW')+'</span></footer>';
     return page;
   }
   function appendPrintSection(page,title,source,className=''){
@@ -2047,6 +2249,10 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
     report.id='admissionPrintReport';
     report.setAttribute('aria-label','招生分析列印報告');
 
+    const cover=document.createElement('section');
+    cover.className='print-report-page cover';
+    cover.innerHTML='<div class="coverSchool">國立臺北藝術大學</div><div class="coverYear">'+esc(state.year)+' <small style="font-size:16pt">學年度</small></div><h1>招生分析決策報告</h1><div class="coverScope">'+esc(context)+'<br>'+esc([state.channel,state.college,state.department].map((v,i)=>v==='全部'?['全部招生管道','全部學院','全部系所'][i]:v).join(' ｜ '))+'</div><div class="coverSource">資料來源　國立臺北藝術大學招生統計資料庫<br>產出日期　'+date+'</div><footer class="print-report-footer"><span>TNUA　/　ADMISSIONS REPORT</span><span>01 / 05</span></footer>';
+    report.append(cover);
     const overviewPage=createPrintPage(1,'EXECUTIVE OVERVIEW','招生分析決策報告',context+'｜產出日期 '+date);
     appendPrintSection(overviewPage,'核心招生指標','#overview','print-kpi-block');
     appendPrintSection(overviewPage,'招生轉換概況','.viz-grid[data-page="overview"] .panel:first-child','print-overview-chart');
@@ -2604,6 +2810,7 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
   };
 
   function renderTracks(year,issues){
+    filingCounts(year);
     const forms=[['國倫','招生明細與國倫歷史對照'],['學25','研究所總量內招生明細與範本'],['學24','系所特色及網址'],['學24-1','各學制特色'],['學24-2','全校特色'],...['7-1A','7-1B','7-1C','7-2'].map((f,i)=>[f,['碩士','碩士在職','博士','學士'][i]+'班前後年度名額及範本'])];
     const container=$('tracks');container.replaceChildren();
     for(const [form,source] of forms){
@@ -2620,7 +2827,7 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
         try{
           saveWorkflow({...workflowPayload(),filings:{...workflow.filings,[key]:{status:sel.value,version:input.value.trim()}}});
           row.querySelectorAll('small')[1].textContent='最近驗證備註：'+(input.value.trim()||'未登記');
-          $('trackMsg').textContent=year+' '+form+' 已儲存。';
+          filingCounts(year);$('trackMsg').textContent=year+' '+form+' 已儲存。';
         }catch(e){$('trackMsg').textContent=e.message}
       };
       container.append(row);
@@ -3391,7 +3598,8 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
   function detailCardValue(row,key,profile,flow,competition,fill){if(isProvisionalZero(row,key))return '0（暫填）';if(key==='competition')return mult(competition);if(key==='fill')return pct(fill);if(key==='release_quota')return flowDisplay(flow.releaseQuota);if(key==='final_quota')return flowDisplay(flow.finalQuota);if(key==='quota_returned')return flowDisplay(totalFlowOutValue(row));if(key==='admission_shortfall')return hasNumber(row.admitted)?fmt(n(row.quota)-n(row.admitted)):'待補';if(key==='registration_shortfall')return hasNumber(row.adopted)?fmt(n(row.quota)-n(row.adopted)):'待補';if(['first_stage_passed','second_stage_passed','distributed','waitlisted','abandoned','pre_return_in','pre_return_out','post_return_in','post_return_out','waitlist_admitted','admitted','adopted','retained_enrollment'].includes(key))return row[key]==null?'待補':fmt(n(row[key]));return fmt(n(row[key]))}
   function renderDetailCards(rows,profile){$('detailCards').innerHTML=rows.length?rows.map(row=>{const flow=detailFlowMetrics(row),competition=ratio(n(row.applicants),n(row.quota)),fillQuota=flow.finalQuota??n(row.quota),fill=hasNumber(row.adopted)?ratio(n(row.adopted),fillQuota):NaN,metricKeys=profile.fields.filter(key=>!['status','note'].includes(key)),metrics=metricKeys.map(key=>[key==='quota'?profile.quotaLabel:DETAIL_FIELD_DEFS[key].cardLabel,detailCardValue(row,key,profile,flow,competition,fill)]),flowSummary=profile.key==='inbound'?'<div class="data-card-flow"><strong>'+fmt(n(row.quota))+' → '+flowDisplay(flow.releaseQuota)+' → '+flowDisplay(flow.finalQuota)+'</strong><small>招生名額 → 實際可用名額 → 最終可用名額</small></div>':(['special','outbound','star'].includes(profile.key)?'<div class="data-card-flow"><strong>'+flowDisplay(flow.preOut)+'＋'+flowDisplay(flow.postOut)+'＝'+flowDisplay(totalFlowOutValue(row))+'</strong><small>放榜前流用出＋放榜後流用出＝總流用出</small></div>':''),flowState=profile.hasFlow?'<span class="flow-state '+(flow.complete?'':'pending')+'">'+automaticFlowStateLabel(row,flow.complete)+'</span>':'',exceptionBadges=renderExceptionBadges(row,flow);return '<article class="data-card"><h4>'+esc(row.department||'全校')+'</h4>'+exceptionBadges+'<p class="data-card-meta">'+row.year+' 學年度｜'+esc(row.level)+(row.channel?'｜'+esc(row.channel):'')+'｜'+esc(row.status||'')+'</p>'+flowSummary+'<div class="data-card-metrics">'+metrics.map(metric=>'<div class="data-card-metric"><span>'+metric[0]+'</span><strong>'+metric[1]+'</strong></div>').join('')+'</div>'+flowState+(row.note?'<p class="data-card-reference">'+esc(row.note)+'</p>':'')+'</article>'}).join(''):'<div class="tool-empty">目前篩選沒有資料。</div>'}
   function renderTable(){
-    const rows=visibleRows(),profile=detailProfile(),table=$('detailHead').closest('table');table.dataset.profile=profile.key;renderDetailHead(profile);$('detailBody').innerHTML=rows.length?rows.map(row=>{const flow=detailFlowMetrics(row),competition=ratio(n(row.applicants),n(row.quota)),fillQuota=flow.finalQuota??n(row.quota),fill=hasNumber(row.adopted)?ratio(n(row.adopted),fillQuota):NaN,highest=isHighestScope(row),college=collegeChip(row.college),exceptionBadges=renderExceptionBadges(row,flow),department=(row.department==='全校'?'<span class="campus-chip">全校</span>':esc(row.department))+exceptionBadges,cells=profile.fields.map(key=>detailFieldCell(row,key,profile,highest,flow,competition,fill)).join('');return '<tr'+(highest?' class="row-total" data-total-source="details"':'')+'><td class="detail-level"><span class="scope-chip '+(highest?'total':'')+'"><span aria-hidden="true">'+(highest?'◆':'•')+'</span>'+esc(row.record_type)+'</span></td><td>'+row.year+'</td><td>'+esc(row.level)+'</td><td>'+esc(row.channel||'—')+'</td><td>'+college+'</td><td class="detail-department">'+department+'</td>'+cells+'</tr>'}).join(''):'<tr><td colspan="'+(6+profile.fields.length)+'">目前篩選沒有資料。</td></tr>';
+    const query=$('detailQuery').value.trim().normalize('NFKC').toLowerCase();
+    const rows=visibleRows().filter(r=>!query||[r.college,r.department,r.channel].join(' ').normalize('NFKC').toLowerCase().includes(query)),profile=detailProfile(),table=$('detailHead').closest('table');table.dataset.profile=profile.key;renderDetailHead(profile);$('detailBody').innerHTML=rows.length?rows.map(row=>{const flow=detailFlowMetrics(row),competition=ratio(n(row.applicants),n(row.quota)),fillQuota=flow.finalQuota??n(row.quota),fill=hasNumber(row.adopted)?ratio(n(row.adopted),fillQuota):NaN,highest=isHighestScope(row),college=collegeChip(row.college),exceptionBadges=renderExceptionBadges(row,flow),department=(row.department==='全校'?'<span class="campus-chip">全校</span>':esc(row.department))+exceptionBadges,cells=profile.fields.map(key=>detailFieldCell(row,key,profile,highest,flow,competition,fill)).join('');return '<tr'+(highest?' class="row-total" data-total-source="details"':'')+'><td class="detail-level"><span class="scope-chip '+(highest?'total':'')+'"><span aria-hidden="true">'+(highest?'◆':'•')+'</span>'+esc(row.record_type)+'</span></td><td>'+row.year+'</td><td>'+esc(row.level)+'</td><td>'+esc(row.channel||'—')+'</td><td>'+college+'</td><td class="detail-department">'+department+'</td>'+cells+'</tr>'}).join(''):'<tr><td colspan="'+(6+profile.fields.length)+'">目前篩選沒有資料。</td></tr>';
     updateRowCount(rows.length);
     renderDetailCards(rows,profile);applyViewModes();
   }
@@ -3867,15 +4075,44 @@ body[data-active-page]{--page-accent:#233e57!important;--page-accent-2:#35536a!i
     return featuresByYear[displayedFeatureYear]||[{unit:'全校（學24-2）',level:'全校'}];
   }
   const featureSearch=$('featureSearch');
+  let chosenUnit='';
   function filterAdmissionFeatures(){
     const query=featureSearch.value.normalize('NFKC').toLowerCase().trim();
-    let visible=0;
-    for(const entry of featureBody.children){
-      entry.hidden=!entry.querySelector('header').textContent.normalize('NFKC').toLowerCase().includes(query);
-      if(!entry.hidden)visible++;
+    const entries=[...featureBody.children],rows=featureRows();
+    const key=i=>JSON.stringify([rows[i].unit,rows[i].level,i]);
+    const matches=entries.map((entry,i)=>i).filter(i=>entries[i].querySelector('header').textContent.normalize('NFKC').toLowerCase().includes(query));
+    let selected=matches.find(i=>key(i)===chosenUnit)??matches[0];
+    const index=$('unitIndex'),top=index.scrollTop;
+    index.replaceChildren();
+    const surveys=entries.map(e=>e.querySelector('[data-survey]').value);
+    $('surveyCount').textContent='已確認 '+surveys.filter(s=>s!=='尚未確認').length+' / '+entries.length+'　符合搜尋 '+matches.length+' 筆';
+    function pick(i){
+      entries.forEach((e,j)=>e.hidden=j!==i);
+      for(const btn of index.querySelectorAll("button"))btn.setAttribute('aria-current',String(Number(btn.dataset.index)===i));
     }
-    $('featureEmpty').hidden=visible>0;
+    const colleges=new Map();
+    for(const r of allExchangeRows())if(String(r.year)===String(displayedFeatureYear)&&r.college&&r.college!=='全校')colleges.set(r.department,r.college);
+    let lastGroup;
+    for(const i of matches){
+      const group=rows[i].unit.includes('（學24-')?'學制與全校':colleges.get(rows[i].unit)||'系所';
+      if(group!==lastGroup){
+        const heading=document.createElement('div');heading.className='faculty';heading.textContent=group;index.append(heading);lastGroup=group;
+      }
+      const btn=document.createElement('button');btn.type='button';btn.dataset.index=i;
+      btn.textContent=rows[i].unit;
+      const small=document.createElement('small');
+      small.textContent=rows[i].level+' · '+surveys[i];btn.append(small);
+      btn.onclick=()=>{chosenUnit=key(i);pick(i)};
+      index.append(btn);
+    }
+    pick(selected);index.scrollTop=top;
+    if(selected!==undefined)chosenUnit=key(selected);
+    $('featureEmpty').hidden=matches.length>0;
   }
+  featureBody.addEventListener('change',e=>{
+    if(e.target.matches('[data-survey]')){featureBody.dataset.dirty='true';filterAdmissionFeatures()}
+  });
+
   featureSearch.addEventListener('input',filterAdmissionFeatures);
   function renderAdmissionFeatures(){
     const labels={zh:'中文特色',en:'英文特色',url:'系所網址'};
