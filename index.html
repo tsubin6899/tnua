@@ -1058,7 +1058,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       <p class="report-note" id="quotaAllocationStatus" role="status"></p>
     </article>
     <article class="panel wide dashboard-page" id="data-detail" data-page="data-detail">
-      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；匯出與匯入均以全部學年度、全部學制及全部招生管道為範圍。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
+      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；完整 Excel 與 CSV 含所有年度、學制、管道、個人偏好及本機快照。快照可能含歷史資料，分享前請留意。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
       <div class="deskSearch"><input id="detailQuery" type="search" aria-label="搜尋明細" placeholder="搜尋學院、系所或招生管道"><button id="openNew" type="button">新增與匯入</button><small>搜尋僅篩選畫面，匯出包含全部資料</small><details class="manageArea"><summary style="cursor:pointer;color:#984354">資料管理</summary><button class="btn small secondary" id="clearAllData" type="button" title="永久清除目前瀏覽器的資料、備份與快照" style="color:#a32626;border-color:#a32626">清除所有資料</button><button class="btn small secondary" id="resetInlineEdits" type="button">還原編輯數值</button></details></div><div class="detail-legend" aria-label="明細表顏色說明"><span class="legend-key"><i class="legend-swatch total" aria-hidden="true"></i>年度總計／全校層級</span><span class="legend-key"><i class="legend-swatch" aria-hidden="true"></i>系所與招生管道明細</span><span class="legend-key"><i class="legend-swatch editable" aria-hidden="true"></i>框線欄位與備註可直接編輯；數字 0 下方可切換「實際 0／暫填 0」</span><span class="legend-key">—／待補＝資料未知，不當成 0</span></div>
       <div class="table-wrap detail-scroll"><table class="detail-table"><thead id="detailHead"></thead><tbody id="detailBody"></tbody></table></div>
       <div class="data-card-grid" id="detailCards" aria-live="polite"></div>
@@ -1084,6 +1084,10 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
               <ul class="issue-list" id="importIssues"></ul>
               <div id="featureGuard" role="alert" hidden style="border-inline-start:4px solid #b58b46;padding:10px 14px;line-height:1.8;white-space:pre-line;font-weight:600"></div>
               <p class="review-note" id="importNote"></p>
+              <div id="personalOptions" hidden>
+                <label><input type="checkbox" id="restorePersonal"> 套用備份的日夜模式、篩選、圖表、檢視、分析工具與檢核紀錄</label>
+                <p><label><input type="checkbox" id="restoreVersions"> <span id="versionHint"></span></label></p>
+              </div>
               <div class="form-actions">
                 <button class="btn" id="mergeImport" type="button">合併更新</button>
                 <button class="btn danger" id="replaceImport" type="button">取代既有自填</button>
@@ -2320,11 +2324,11 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
   let pendingImport = null;
   const params = new URLSearchParams(location.search);
   const saved = safeParse(localStorage.getItem(FILTER_KEY), {});
-  const savedVisual = safeParse(localStorage.getItem(VISUAL_STATE_KEY), {});
+  const savedVisual = safeParse(localStorage.getItem(VISUAL_STATE_KEY), {})||{};
   const entryFilterKeys=['year','level','status','college','channel','department','q'];
   const preserveEntryFilter=params.get('preserve')==='1';
   const hasExplicitEntryFilter=preserveEntryFilter&&entryFilterKeys.some(key=>params.has(key));
-  const entrySaved=hasExplicitEntryFilter?saved:{};
+  const entrySaved=saved||{};
   const entryParam=key=>hasExplicitEntryFilter?params.get(key):null;
   if(!preserveEntryFilter&&!['downloads','features','strategy','warnings','checkup'].includes(activePage))activePage='overview';
   const state = {
@@ -2335,7 +2339,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     channel: entryParam('channel') || entrySaved.channel || '全部',
     department: canonicalDepartment(entryParam('department') || entryParam('q') || entrySaved.department || entrySaved.query || '全部'),
   };
-  let pendingLatestUndergraduateEntry=!hasExplicitEntryFilter;
+  let pendingLatestUndergraduateEntry=!hasExplicitEntryFilter&&!Number.isFinite(state.year);
   els.status.value=state.status;
   const vizState = {
     heatMetric: ['applicants','quota','admitted','adopted','competition','admitRate','fill','vacancy','yoy'].includes(params.get('metric'))?params.get('metric'):(savedVisual.heatMetric||'fill'),
@@ -2352,9 +2356,9 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
   const savedToolkit = safeParse(localStorage.getItem(TOOL_STATE_KEY), {});
   const toolState = {
     compareLevel:savedToolkit.compareLevel||'學士班',compareYearA:Number(savedToolkit.compareYearA)||114,compareDepartmentA:canonicalDepartment(savedToolkit.compareDepartmentA||''),compareYearB:Number(savedToolkit.compareYearB)||113,compareDepartmentB:canonicalDepartment(savedToolkit.compareDepartmentB||''),
-    alertLevel:savedToolkit.alertLevel||'學士班',alertFill:Number(savedToolkit.alertFill)||90,alertCompetition:Number(savedToolkit.alertCompetition)||1.2,alertDeclineYears:Number(savedToolkit.alertDeclineYears)||2,alertVacancyYears:Number(savedToolkit.alertVacancyYears)||2,
+    alertLevel:savedToolkit.alertLevel||'學士班',alertFill:Number(savedToolkit.alertFill??90),alertCompetition:Number(savedToolkit.alertCompetition??1.2),alertDeclineYears:Number(savedToolkit.alertDeclineYears)||2,alertVacancyYears:Number(savedToolkit.alertVacancyYears)||2,
     reportLevel:savedToolkit.reportLevel||'學士班',reportYear:Number(savedToolkit.reportYear)||114,reportDepartment:canonicalDepartment(savedToolkit.reportDepartment||''),
-    scenarioLevel:savedToolkit.scenarioLevel||'學士班',scenarioYear:Number(savedToolkit.scenarioYear)||114,scenarioDepartment:canonicalDepartment(savedToolkit.scenarioDepartment||''),scenarioQuotaDelta:Number(savedToolkit.scenarioQuotaDelta)||0,scenarioApplicantsPct:Number(savedToolkit.scenarioApplicantsPct)||0,scenarioFillRate:Number(savedToolkit.scenarioFillRate)||90,
+    scenarioLevel:savedToolkit.scenarioLevel||'學士班',scenarioYear:Number(savedToolkit.scenarioYear)||114,scenarioDepartment:canonicalDepartment(savedToolkit.scenarioDepartment||''),scenarioQuotaDelta:Number(savedToolkit.scenarioQuotaDelta)||0,scenarioApplicantsPct:Number(savedToolkit.scenarioApplicantsPct)||0,scenarioFillRate:Number(savedToolkit.scenarioFillRate??90),
   };
   let versionHistory=safeParse(localStorage.getItem(VERSION_KEY),[]);if(!Array.isArray(versionHistory))versionHistory=[];
   const centralState={available:false,authenticated:false,user:null,role:'local',revision:0,stage:'local',versions:[],loading:false};
@@ -2474,7 +2478,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     return payload;
   }
   function systemRowsForExport(payload=currentSystemPayload()){
-    if(!payload)return[];const json=JSON.stringify(payload),size=20000,total=Math.ceil(json.length/size);
+    if(!payload)return[];const json=JSON.stringify(payload).replace(/[\uD800-\uDFFF]/g,c=>String.fromCharCode(92)+'u'+c.charCodeAt(0).toString(16)),size=20000,total=Math.ceil(json.length/size);
     return Array.from({length:total},(_,index)=>({record_id:'SYSTEM-DATA-'+String(index+1).padStart(4,'0')+'-'+String(total).padStart(4,'0'),record_type:'系統資料',note:json.slice(index*size,(index+1)*size)}));
   }
   function parseSystemRows(rows){
@@ -2482,6 +2486,10 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     const ordered=[...rows].sort((a,b)=>cleanText(a['資料ID']).localeCompare(cleanText(b['資料ID']))||(a._rowNumber||0)-(b._rowNumber||0));
     const json=ordered.map(row=>String(row['備註']??'')).join('');
     try{const raw=JSON.parse(json),payload=normalizeSystemPayload(raw);
+      if(payload&&raw.personal!==undefined){
+        payload.personal=checkedPersonal(raw.personal);
+        if(!payload.personal)return {payload:null,error:'備份內的個人設定或歷史快照格式異常，未匯入任何資料。'};
+      }
       if(payload&&raw.alertThresholds!==undefined)payload.alertThresholds=checkedThresholds(raw.alertThresholds);
       return payload?{payload,error:null}:{payload:null,error:'系統還原資料的格式或版本不正確。'}}catch(error){return {payload:null,error:'系統還原資料無法解析：'+error.message}}
   }
@@ -3569,6 +3577,64 @@ if(advanced){
     }
     return output;
   }
+  function personalBackup(){
+    return {version:1,theme:document.body.classList.contains('night')?'dark':'light',
+      filters:{...state},charts:{...vizState},views:{...viewState},tools:{...toolState},
+      qualityActions,versions:versionHistory};
+  }
+  function checkedPersonal(p){
+    const record=x=>x&&typeof x==='object'&&!Array.isArray(x);
+    const fields=(values,model)=>record(values)&&Object.keys(model).every(k=>
+      typeof model[k]==='number'?Number.isFinite(values[k]):typeof values[k]==='string'&&values[k].length<=500)
+      &&Object.keys(values).length===Object.keys(model).length;
+    const quality=q=>record(q)&&Object.values(q).every(v=>['fixed','ignored'].includes(v?.status));
+    const snapshot=v=>{
+      const data=v?.payload;
+      return typeof v?.id==='string'&&/^V-\d+$/.test(v.id)&&typeof v.label==='string'&&Number.isFinite(Date.parse(v.createdAt))
+        &&data?.format==='tnua-central-payload'&&Array.isArray(data.customRows)&&data.customRows.every(r=>record(r)&&Number.isInteger(Number(r.year))&&typeof r.record_id==='string'&&typeof r.record_type==='string')
+        &&record(data.inlineEdits||{})&&quality(data.qualityActions||{})
+        &&(!data.systemData||normalizeSystemPayload(data.systemData));
+    };
+    if(p?.version!==1||!['dark','light'].includes(p.theme)||!fields(p.filters,state)||!FILTER_LEVELS.includes(p.filters.level)
+      ||!['all','completed','ongoing'].includes(p.filters.status)||!fields(p.views,viewState)
+      ||!Object.values(p.views).every(v=>['cards','table'].includes(v))||!fields(p.tools,toolState)
+      ||!fields(p.charts,vizState)||!Object.entries(p.charts).every(([k,v])=>[...$(k==='heatMetric'?'trendMetric':k).options].some(o=>o.value===v))
+      ||!quality(p.qualityActions)||!Array.isArray(p.versions)||p.versions.length>8||!p.versions.every(snapshot)
+      ||new Set(p.versions.map(v=>v.id)).size!==p.versions.length)return null;
+    return p;
+  }
+  function fullBackupRows(payload){
+    const personal=checkedPersonal(personalBackup());
+    if(!personal)throw Error('個人設定或歷史快照格式異常，請先檢查。');
+    return systemRowsForExport({...payload,alertThresholds:lastThresholds,personal});
+  }
+  function combineVersions(incoming){
+    const byId=new Map(versionHistory.map(v=>[v.id,v]));
+    for(const v of incoming){
+      if(byId.has(v.id)&&JSON.stringify(v)!==JSON.stringify(byId.get(v.id)))throw Error('本機與備份有相同編號但內容不同的快照。');
+      byId.set(v.id,v);
+    }
+    if(byId.size>8)throw Error('合併後會超過 8 份快照上限。');
+    return [...byId.values()].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+  }
+  function personalUpdates(p,thresholds){
+    const values=new Map();
+    if(p){
+      values.set('tnua.display.theme',p.theme);
+      for(const [key,data] of [[FILTER_KEY,p.filters],[VISUAL_STATE_KEY,p.charts],[VIEW_MODE_KEY,p.views],
+        [TOOL_STATE_KEY,p.tools],[VERSION_KEY,p.versions]])values.set(key,JSON.stringify(data));
+    }
+    if(thresholds)values.set(alertKey,JSON.stringify(thresholds));
+    return values;
+  }
+  function showPersonal(p,thresholds){
+    if(p){
+      Object.assign(state,p.filters);pendingLatestUndergraduateEntry=false;
+      Object.assign(viewState,p.views);Object.assign(toolState,p.tools);Object.assign(vizState,p.charts);
+      versionHistory=p.versions;setNight(p.theme==='dark');applyViewModes();
+    }
+    if(thresholds)restoreThresholds(thresholds);
+  }
   function protectFeatures(incoming={}){
     const result={...incoming},warnings=[];
     const key=r=>JSON.stringify([r.level.trim(),r.unit.trim()]);
@@ -3635,6 +3701,13 @@ if(advanced){
       const featureCount=Object.values(auxiliary.featuresByYear).reduce((sum,rows)=>sum+rows.length,0);
       $('importNote').textContent+=' 此備份另含 '+featureCount+' 筆招生特色，以及暫填零與表單待補狀態。合併與取代皆以備份中非空白的特色與網址更新本機。';
     }
+    const personal=validation.systemData?.personal;
+    $('personalOptions').hidden=!personal;
+    $('restorePersonal').checked=!!personal;
+    $('restoreVersions').checked=!!personal?.versions.length;
+    $('restoreVersions').disabled=!personal?.versions.length;
+    $('versionHint').textContent='合併本機歷史快照（備份 '+(personal?.versions.length||0)+' 份，本機 '+versionHistory.length+' 份，最多 8 份）';
+    if(!personal)$('importNote').textContent+=' 此檔未含個人偏好與快照，將保留本機設定。';
     if(validation.systemData)$('importNote').textContent+=validation.systemData.alertThresholds
       ?' 合併或取代時，將一併還原 9 項招生預警門檻與情境設定。'
       :' 備份未含有效的預警設定，將保留本機門檻。';
@@ -3649,30 +3722,42 @@ if(advanced){
     const {result,warnings}=protectFeatures(maintenance?.featuresByYear);
     const replace=mode==='replace'&&(customRows.length||Object.keys(featuresByYear).length);
     if((replace||warnings.length)&&!confirm([...warnings,replace?'確定取代招生統計？':'確定合併更新？','缺漏的特色與網址會保留本機內容。匯入前會先建立備份。'].join('\n')))return;
-    const previousRows=customRows,previousSystem=currentSystemPayload(),previousEdits=inlineEdits,backup={customRows:previousRows,inlineEdits:previousEdits,systemData:previousSystem,alertThresholds:lastThresholds};
+    const source=pendingImport.systemData?.personal;
+    const preferences=source&&$('restorePersonal').checked;
+    const snapshots=source&&$('restoreVersions').checked;
+    const personal=preferences?{...source}:personalBackup();
+    try{personal.versions=snapshots?combineVersions(source.versions):versionHistory}
+    catch(error){$('excelStatus').textContent=error.message+' 可取消勾選「合併本機歷史快照」後重試。';return}
+    if(mode==='merge'&&preferences)personal.qualityActions={...qualityActions,...source.qualityActions};
+    const backup={...currentVersionPayload(),alertThresholds:lastThresholds,personal:personalBackup()};
     try{sessionStorage.setItem(BACKUP_KEY,JSON.stringify(backup));localStorage.removeItem(BACKUP_KEY)}catch(error){$('excelStatus').textContent='建立匯入前備份失敗，為避免資料遺失，本次沒有匯入：'+error.message;return}
     try{
-      if(pendingImport.rows.length)customRows=mode==='replace'?pendingImport.rows.map(importedRowForStorage):mergeImportedRows(customRows,pendingImport.rows);
+      const rows=pendingImport.rows.length?(mode==='replace'?pendingImport.rows.map(importedRowForStorage):mergeImportedRows(customRows,pendingImport.rows)):customRows;
       const incomingIds=new Set(pendingImport.rows.map(row=>row.record_id));
-      inlineEdits=Object.fromEntries(Object.entries(inlineEdits).filter(([id])=>!incomingIds.has(id)));
-      saveInlineEdits();
-      saveCustomRows();
-      if(maintenance)maintenance.featuresByYear=result;
-      if(pendingImport.systemData&&mode==='merge')pendingImport.systemData=mergeSystemPayload(pendingImport.systemData);
-      if(pendingImport.systemData){localStorage.setItem(SYSTEM_DATA_KEY,JSON.stringify(pendingImport.systemData));applySystemData(pendingImport.systemData);Object.assign(quotaState,{level:'全部',year:String(MODEL.quota_adjustments?.years?.at(-1)||'全部'),category:'全部',query:''});Object.assign(quotaDetailState,{year:String(MODEL.quota_detail?.years?.at(-1)||116),level:'全部',scope:'全部',college:'全部',department:'全部',channel:'全部'})}
-      restoreThresholds(pendingImport.systemData?.alertThresholds);
-    }catch(error){customRows=previousRows;inlineEdits=previousEdits;try{applySystemData(previousSystem);saveInlineEdits();if(previousRows.length)localStorage.setItem(STORAGE_KEY,JSON.stringify(previousRows));else localStorage.removeItem(STORAGE_KEY);if(previousSystem)localStorage.setItem(SYSTEM_DATA_KEY,JSON.stringify(previousSystem));else localStorage.removeItem(SYSTEM_DATA_KEY)}catch{}$('excelStatus').textContent='瀏覽器儲存空間不足或無法寫入，本次匯入已取消：'+error.message;return}
-    applyLatestUndergraduateEntry(true);
+      const edits=Object.fromEntries(Object.entries(inlineEdits).filter(([id])=>!incomingIds.has(id)));
+      const system=pendingImport.systemData?{...pendingImport.systemData}:currentSystemPayload();
+      if(maintenance)system.maintenance={...maintenance,featuresByYear:result};
+      const thresholds=system.alertThresholds;
+      applyCentralPayload({format:'tnua-central-payload',version:1,customRows:rows,inlineEdits:edits,
+        systemData:mode==='merge'?mergeSystemPayload(system):system,qualityActions:personal.qualityActions},
+        personalUpdates(personal,thresholds));
+      showPersonal(personal,thresholds);
+      if(pendingImport.systemData){
+        Object.assign(quotaState,{level:'全部',year:String(MODEL.quota_adjustments?.years?.at(-1)||'全部'),category:'全部',query:''});
+        Object.assign(quotaDetailState,{year:String(MODEL.quota_detail?.years?.at(-1)||116),level:'全部',scope:'全部',college:'全部',department:'全部',channel:'全部'});
+      }
+    }catch(error){$('excelStatus').textContent='匯入未完成：'+error.message;return}
+    if(!preferences&&!backup.customRows.length&&!backup.systemData.quota_detail.records.length)applyLatestUndergraduateEntry(true);
     const systemMessage=pendingImport.systemData?'；名額調整 '+pendingImport.quotaAdjustmentEvents+' 筆、名額明細 '+pendingImport.quotaDetailRecords+' 筆已恢復':'；此舊版檔案未更新名額資料';
-    const message='完整批次'+(mode==='replace'?'取代':'合併')+'完成：招生統計 '+customRows.length+' 筆'+systemMessage+(pendingImport.systemData?.alertThresholds?'；已還原 9 項招生預警與情境設定':'')+'。匯入前版本可用「還原上次匯入前」復原。';
-    saveCustomRows();pendingImport=null;$('importReview').hidden=true;resetImportInputs();setupQuotaControls();setupControls();renderAll();$('excelStatus').textContent=message;
+    const message='完整批次'+(mode==='replace'?'取代':'合併')+'完成：招生統計 '+customRows.length+' 筆'+systemMessage+(preferences?'；已套用個人設定':'')+(snapshots?'；合併後共 '+versionHistory.length+' 份快照':'')+(pendingImport.systemData?.alertThresholds?'；已還原 9 項招生預警與情境設定':'')+'。匯入前版本可用「還原上次匯入前」復原。';
+    pendingImport=null;$('importReview').hidden=true;resetImportInputs();setupQuotaControls();setupControls();renderAll();$('excelStatus').textContent=message;
   }
   function downloadBytes(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),700)}
   function exportExcel(rows,blank){
     try{const data=XLSX.createWorkbook(rows);const date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');downloadBytes(blank?'北藝大招生自填資料空白範本.xlsx':'北藝大招生自填資料_'+date+'.xlsx',data);$('excelStatus').textContent=blank?'已下載美化空白範本。':'已匯出 '+rows.length+' 筆自填資料；可在 Excel 完成後再匯入。'}catch(error){$('excelStatus').textContent='Excel 匯出失敗：'+error.message}
   }
   function exportDetailExcel(rows){
-    try{if(featureBody.dataset.dirty==='true')throw new Error('招生特色有未儲存的編輯，請先儲存再匯出。');if(!confirmFeatureExport())return;const payload=currentSystemPayload(),systemRows=systemRowsForExport({...payload,alertThresholds:lastThresholds}),data=XLSX.createDetailWorkbook(rows,systemRows),date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');downloadBytes('北藝大招生完整資料庫_'+date+'.xlsx',data);$('excelStatus').textContent=payload?'已匯出完整 Excel（含現有資料及最近有效的預警設定）：招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。':'已匯出招生統計 '+rows.length+' 筆；目前瀏覽器尚無名額調整與名額明細可匯出。'}catch(error){$('excelStatus').textContent='Excel 匯出失敗：'+error.message}
+    try{if(featureBody.dataset.dirty==='true')throw new Error('招生特色有未儲存的編輯，請先儲存再匯出。');if(!confirmFeatureExport())return;const payload=currentSystemPayload(),systemRows=fullBackupRows(payload),data=XLSX.createDetailWorkbook(rows,systemRows),date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');downloadBytes('北藝大招生完整資料庫_'+date+'.xlsx',data);$('excelStatus').textContent=payload?'已匯出完整 Excel（含個人設定及 '+versionHistory.length+' 份本機快照）：招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。':'已匯出招生統計 '+rows.length+' 筆；目前瀏覽器尚無名額調整與名額明細可匯出。'}catch(error){$('excelStatus').textContent='Excel 匯出失敗：'+error.message}
   }
 
   async function importRegistrarForm(file){
@@ -3986,7 +4071,7 @@ if(advanced){
     if(key==='status')return row.status||'已完成';if(key==='include')return row.include==='否'?'否':'是';return row[key]??'';
   }
   function csvCell(value){return '"'+String(value??'').replaceAll('"','""')+'"'}
-  function exportDetailCsv(rows){if(featureBody.dataset.dirty==='true'){$('excelStatus').textContent='招生特色有未儲存的編輯，請先儲存再匯出。';return}if(!confirmFeatureExport())return;const payload=currentSystemPayload(),systemRows=systemRowsForExport({...payload,alertThresholds:lastThresholds}),exportRows=[...rows,...systemRows],headers=DETAIL_EXPORT_COLUMNS.map(column=>column[0]),lines=[headers.map(csvCell).join(','),...exportRows.map(row=>DETAIL_EXPORT_COLUMNS.map(column=>csvCell(detailExportValue(row,column[1]))).join(','))],date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');download('北藝大招生完整資料庫_'+date+'.csv',String.fromCharCode(0xFEFF)+lines.join(String.fromCharCode(13,10)),'text/csv;charset=utf-8');$('excelStatus').textContent=payload?'已匯出完整 CSV（含現有資料及最近有效的預警設定）：招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。':'已匯出招生統計 '+rows.length+' 筆；目前瀏覽器尚無名額調整與名額明細可匯出。'}
+  function exportDetailCsv(rows){if(featureBody.dataset.dirty==='true'){$('excelStatus').textContent='招生特色有未儲存的編輯，請先儲存再匯出。';return}if(!confirmFeatureExport())return;const payload=currentSystemPayload(),systemRows=fullBackupRows(payload),exportRows=[...rows,...systemRows],headers=DETAIL_EXPORT_COLUMNS.map(column=>column[0]),lines=[headers.map(csvCell).join(','),...exportRows.map(row=>DETAIL_EXPORT_COLUMNS.map(column=>csvCell(detailExportValue(row,column[1]))).join(','))],date=new Date().toLocaleDateString('sv-SE').replaceAll('-','');download('北藝大招生完整資料庫_'+date+'.csv',String.fromCharCode(0xFEFF)+lines.join(String.fromCharCode(13,10)),'text/csv;charset=utf-8');$('excelStatus').textContent=payload?'已匯出完整 CSV（含個人設定及 '+versionHistory.length+' 份本機快照）：招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。':'已匯出招生統計 '+rows.length+' 筆；目前瀏覽器尚無名額調整與名額明細可匯出。'}
   function sum(rows,key){return rows.reduce((a,r)=>a+n(r[key]),0)}
   function ratio(a,b){return b?a/b:NaN}
   function totalFlowOutValue(row){return hasNumber(row.pre_return_out)&&hasNumber(row.post_return_out)?n(row.pre_return_out)+n(row.post_return_out):null}
@@ -4689,7 +4774,7 @@ if(advanced){
     if(!response.ok){const error=new Error(body?.error||('中央伺服器回應 '+response.status));error.status=response.status;error.body=body;throw error}
     return body;
   }
-  function applyCentralPayload(payload){
+  function applyCentralPayload(payload,extraUpdates=new Map()){
     if(!payload||payload.format!=='tnua-central-payload'||!Array.isArray(payload.customRows))throw new Error('快照資料格式錯誤。');
     const nextSystem=normalizeSystemPayload(payload.systemData);
     if(payload.systemData&&!nextSystem)throw new Error('快照的系統資料無法讀取。');
@@ -4703,12 +4788,15 @@ if(advanced){
       [WORKFLOW_KEY,JSON.stringify(nextWorkflow)],
       [QUALITY_ACTION_KEY,Object.keys(nextQuality).length?JSON.stringify(nextQuality):null],
     ]);
+    for(const [key,value] of extraUpdates)updates.set(key,value);
     const previous=new Map([...updates.keys()].map(key=>[key,localStorage.getItem(key)]));
     const write=(key,value)=>value===null?localStorage.removeItem(key):localStorage.setItem(key,value);
     try{
-      for(const [key,value] of updates)write(key,value);
+      const ordered=[...updates].sort(([a,x],[b,y])=>((x?.length||0)-(previous.get(a)?.length||0))-((y?.length||0)-(previous.get(b)?.length||0)));
+      for(const [key,value] of ordered)write(key,value);
     }catch(error){
-      for(const [key,value] of previous){try{write(key,value)}catch{}}
+      for(const key of previous.keys())if(localStorage.getItem(key)!==previous.get(key))localStorage.removeItem(key);
+      for(const [key,value] of previous)if(localStorage.getItem(key)!==value)write(key,value);
       throw new Error('還原未完成，請先確認瀏覽器儲存空間：'+error.message);
     }
     customRows=payload.customRows;
@@ -4757,7 +4845,7 @@ if(advanced){
   function createVersionSnapshot(label){
     if(centralState.available){saveCentralDraft();return}
     if(featureBody.dataset.dirty==='true'){alert('招生特色有未儲存的編輯，請先儲存再建立快照。');return}
-    const next=[{id:'V-'+Date.now(),createdAt:new Date().toISOString(),label:label||'手動快照',payload:currentVersionPayload()},...versionHistory].slice(0,8);
+    const next=[{id:'V-'+Date.now(),createdAt:new Date().toISOString(),label:label||'手動快照',payload:structuredClone(currentVersionPayload())},...versionHistory].slice(0,8);
     try{
       localStorage.setItem(VERSION_KEY,JSON.stringify(next));
       versionHistory=next;
@@ -5243,7 +5331,7 @@ if(advanced){
   $('chooseImport').addEventListener('click',()=>$('importFile').click());
   $('importFile').addEventListener('change',async event=>{
     const file=event.target.files?.[0];if(!file)return;
-    if(file.size>15*1024*1024){$('excelStatus').textContent='檔案超過 15 MB，請拆分後再匯入。';event.target.value='';return}
+    if(file.size>32*1024*1024){$('excelStatus').textContent='完整 Excel 備份超過 32 MB。';event.target.value='';return}
     $('chooseImport').disabled=true;$('excelStatus').textContent='正在讀取全部 Excel 資料：'+file.name+'…';$('importReview').hidden=true;
     try{const parsed=await XLSX.parseWorkbook(await file.arrayBuffer());renderImportPreview(file.name,validateImportedRows(parsed.rows))}
     catch(error){pendingImport=null;$('importReview').hidden=true;$('excelStatus').textContent='Excel 匯入失敗：'+error.message;event.target.value=''}
@@ -5252,7 +5340,7 @@ if(advanced){
   $('importDetailCsv').addEventListener('click',()=>$('detailCsvFile').click());
   $('detailCsvFile').addEventListener('change',async event=>{
     const file=event.target.files?.[0];if(!file)return;
-    if(file.size>8*1024*1024){$('excelStatus').textContent='CSV 超過 8 MB，請拆分後再匯入。';event.target.value='';return}
+    if(file.size>24*1024*1024){$('excelStatus').textContent='完整 CSV 備份超過 24 MB。';event.target.value='';return}
     $('importDetailCsv').disabled=true;$('excelStatus').textContent='正在讀取全部 CSV 資料：'+file.name+'…';$('importReview').hidden=true;
     try{const parsed=parseCsvText(await file.text());$('editor').open=true;renderImportPreview(file.name,validateImportedRows(parsed.rows));setTimeout(()=>$('importReview').scrollIntoView({behavior:'smooth',block:'center'}),50)}
     catch(error){pendingImport=null;$('importReview').hidden=true;$('excelStatus').textContent='CSV 匯入失敗：'+error.message;event.target.value=''}
@@ -5264,6 +5352,15 @@ if(advanced){
   $('restoreBackup').addEventListener('click',()=>{
     let raw=null;try{raw=sessionStorage.getItem(BACKUP_KEY)||localStorage.getItem(BACKUP_KEY)}catch{}if(!raw){$('excelStatus').textContent='目前沒有可還原的匯入前備份。';return}
     const backup=safeParse(raw,null),legacy=Array.isArray(backup);if(!legacy&&(!backup||!Array.isArray(backup.customRows))){$('excelStatus').textContent='匯入前備份無法讀取。';return}
+    if(backup.personal){
+      try{
+        applyCentralPayload(backup,personalUpdates(backup.personal,backup.alertThresholds));
+        showPersonal(backup.personal,backup.alertThresholds);
+        sessionStorage.removeItem(BACKUP_KEY);$('restoreBackup').disabled=true;
+        setupQuotaControls();setupControls();renderAll();$('excelStatus').textContent='已還原匯入前的資料、個人設定與本機快照。';
+      }catch(error){$('excelStatus').textContent=error.message}
+      return;
+    }
     try{if(!legacy)restoreThresholds(backup.alertThresholds)}catch{$('excelStatus').textContent='無法寫入預警設定，請確認瀏覽器儲存空間後重試。';return}
     customRows=legacy?backup:backup.customRows;if(!legacy&&backup.inlineEdits){inlineEdits=backup.inlineEdits;saveInlineEdits()}const restoredSystem=legacy?systemData:normalizeSystemPayload(backup.systemData);applySystemData(restoredSystem);try{if(restoredSystem)localStorage.setItem(SYSTEM_DATA_KEY,JSON.stringify(restoredSystem));else localStorage.removeItem(SYSTEM_DATA_KEY);sessionStorage.removeItem(BACKUP_KEY);localStorage.removeItem(BACKUP_KEY)}catch{}Object.assign(quotaState,{level:'全部',year:String(MODEL.quota_adjustments?.years?.at(-1)||'全部'),category:'全部',query:''});Object.assign(quotaDetailState,{year:String(MODEL.quota_detail?.years?.at(-1)||116),level:'全部',scope:'全部',college:'全部',department:'全部',channel:'全部'});saveCustomRows();setupQuotaControls();setupControls();renderAll();$('excelStatus').textContent='已還原上次匯入前的招生統計 '+customRows.length+' 筆'+(legacy?'；舊版備份未變更名額資料。':(restoredSystem?'，並還原名額調整與名額明細。':'，名額資料已還原為空白。'));
   });
