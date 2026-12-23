@@ -26,11 +26,12 @@ function snapshot(data,n){
  for(const e of events.slice(0,n))applyAdmissionBatch(result,e)
  return result
 }
+const normalizeHeader=value=>value==='已編號'?'已產出准考證號':value
 function fullSheets(db){
  const reports=db.reports
  return [
- {name:'管道核對',headers:['日期','年度','管道','系所','報名','已繳費','已編號','系組列數','查核'],rows:reports.map(r=>[db.timestamps?.['applications'+r.y+'|'+r.c]||db.date,r.y,r.c,'全校',...r.tot,r.rows.length,note(r.y,r.c,r.tot)])},
- {name:'報名系組',headers:['日期','年度','管道','代碼','系所','組別或主修','報名','已繳費','已編號'],rows:reports.flatMap(r=>r.rows.map(row=>[db.timestamps?.['applications'+r.y+'|'+r.c]||db.date,r.y,r.c,...row]))},
+ {name:'管道核對',headers:['日期','年度','管道','系所','報名','已繳費','已產出准考證號','系組列數','查核'],rows:reports.map(r=>[db.timestamps?.['applications'+r.y+'|'+r.c]||db.date,r.y,r.c,'全校',...r.tot,r.rows.length,note(r.y,r.c,r.tot)])},
+ {name:'報名系組',headers:['日期','年度','管道','代碼','系所','組別或主修','報名','已繳費','已產出准考證號'],rows:reports.flatMap(r=>r.rows.map(row=>[db.timestamps?.['applications'+r.y+'|'+r.c]||db.date,r.y,r.c,...row]))},
  {name:'正備取報到',headers:['日期','年度','管道','系所','組別或主修','錄取','總報到','缺額','正取報到','備取生人數','報到狀況','推算備取報到'],rows:Object.entries(db.rounds).flatMap(([k,list])=>list.map(row=>[db.timestamps?.['arrival'+k]||db.date,...k.split('|'),...row,row[3]-row[5]]))}
  ]
 }
@@ -120,6 +121,8 @@ async function readShare(file){
  for(const e of data.history)applyAdmissionBatch(probe,e)
  fullSheets(probe).forEach(({headers,rows},i)=>{
  const matrix=matrices[i]
+ matrix[0]=matrix[0].map(normalizeHeader)
+ if(i===0)for(const row of matrix)if(row[8]==='編號進度待查')row[8]='准考證號產出進度待查'
  verify(matrix.length===rows.length+1&&[headers,...rows].every((row,j)=>row.length===matrix[j].length&&row.every((v,k)=>String(v)===String(matrix[j][k]))))
  })
  return {data,summary:'96–116 學年度，共 '+reports.length+' 個年度與管道組合、'+groups.length+' 筆報名系組、'+arrival.length+' 筆報到明細。最新資料日期 '+Object.values(timestamps).sort().pop()+'，含 '+data.history.length+' 次更新。'}
@@ -271,7 +274,7 @@ function owner(){
  for(const entry of history)applyAdmissionBatch(test,entry)
  try{applyAdmissionBatch(test,batch);history.push(batch)}
  catch(e){if(!e.message.includes('資料相同'))throw e;info+='與現有數字相同，不新增版本。'}
- info+=' '+batch.y+' '+batch.c+' · '+batch.date+' · '+batch.rows.length+' 筆　'+(action==='applications'?'報名／繳費／已編號':'錄取／總報到／缺額／正取報到／備取名單')+' '+batch.tot.join('／')
+ info+=' '+batch.y+' '+batch.c+' · '+batch.date+' · '+batch.rows.length+' 筆　'+(action==='applications'?'報名／繳費／已產出准考證號':'錄取／總報到／缺額／正取報到／備取名單')+' '+batch.tot.join('／')
  }
  pending={source,history};review.textContent=info;save.disabled=false
  }catch(e){if(token===version)review.textContent=e.message}
@@ -310,7 +313,7 @@ function rebuild(n){
 }
 let db,role,err='',sort=-1,dir=-1,version=0
 const state=Object.fromEntries(pages.map(k=>[k,JSON.parse(sessionStorage.getItem('progress-'+k)||'null')||{year:116,channel:grad,detail:'組別'}]))
-const note=(y,c,t)=>c==='test'?'測試項目':!t[0]?'全零待查':t[2]>t[1]||t[1]>t[0]||y===112&&c==='大學申請入學'?'數值待查':y===116&&!t[2]?'編號進度待查':''
+const note=(y,c,t)=>c==='test'?'測試項目':!t[0]?'全零待查':t[2]>t[1]||t[1]>t[0]||y===112&&c==='大學申請入學'?'數值待查':y===116&&!t[2]?'准考證號產出進度待查':''
 function load(){
  if(web()){role=valid()?'admin':'reader';loadDevice();return}
  const key=local?'file':ctx().user
@@ -358,7 +361,7 @@ function draw(){
  const narrowed=page==='checkup'||(unit&&unit!=='全部'&&!['warnings','strategy'].includes(page))
  const scope=narrowed?matched:ys.filter(r=>r.c!=='test').flatMap(r=>r.rows)
  const name=narrowed?esc(unit):'全校'
- const info=scope.length?name+'跨管道人次　報名 '+sum(scope,3)+'　已繳費 '+sum(scope,4)+'　已編號 '+sum(scope,5):name+'無同名明細'
+ const info=scope.length?name+'跨管道人次　報名 '+sum(scope,3)+'　已繳費 '+sum(scope,4)+'　已產出准考證號 '+sum(scope,5):name+'無同名明細'
  summary.hidden=false
  summary.innerHTML='<b>招生進度 · 第 '+revision+' 版</b>　'+year+' 年度 '+info+'　<a href="#applications">報名與繳費 ↗</a>　<a href="#arrival">116 甄試全校報到 '+totalArrival+' ↗</a>'
  if(page==='warnings'&&issues.length)summary.innerHTML+='<details><summary>全校資料查核 '+issues.length+' 項，未計入招生風險</summary>'+issues.map(r=>esc(r.c)+' · '+note(r.y,r.c,r.tot)).join('　')+'</details>'
@@ -389,18 +392,23 @@ function draw(){
  if(s[k]){const test=r=>get(r)===s[k];tests.push(test);raw=raw.filter(test)}
  }
  controls+=select('detail','彙整層級',reg?['系所','組別']:['管道','系所','組別'],false)
- if(reg)controls+=select('status','報到狀態',['正取額滿','遞補額滿','仍有缺額','未錄取'])
+ if(reg)controls+=select('status','名額情形',['正取額滿','遞補額滿','仍有缺額','未錄取'])
  const status=r=>!r[4]?'未錄取':r[6]?'仍有缺額':r[5]>r[7]?'遞補額滿':'正取額滿'
  if(reg&&s.status)raw=raw.filter(r=>status(r)===s.status)
  const n=s.detail==='管道'?1:s.detail==='系所'?2:4
  let rows=n===4?raw.slice():aggregate(raw,n,reg?[4,5,6,7,8]:[4,5,6])
  if(!reg&&n===1&&!tests.length)for(const r of sources)if(!r.rows.length)rows.push([r.c,'','','',0,0,0])
  const nums=[4,5,6,7].map(i=>sum(raw,i)),[a,b,c,d]=nums
- const metrics=reg?[['錄取',a],['正取報到',d],['推算備取',b-d],['總報到',b],['缺額',c],['正取率',pct(d,a)],['含遞補',pct(b,a)]]:[['報名',a],['已繳費',b],['已編號',c],['繳費率',pct(b,a)],['編號占比',pct(c,a)]]
- const heads=['招生項目','系所','組別／主修','代碼'].slice(0,n).concat(reg?['錄取','正取報到','備取報到¹','總報到','缺額','正取率','含遞補','備取名單人數','原表狀況','狀態']:['報名','已繳費','已編號','報名−繳費','繳費−編號','繳費率','註記'])
+ const metrics=reg?[['錄取',a],['正取報到',d],['推算備取',b-d],['總報到',b],['缺額',c],['正取率',pct(d,a)],['含遞補',pct(b,a)]]:[['報名',a],['已繳費',b],['已產出准考證號',c],['繳費率',pct(b,a)],['准考證號產出率',pct(c,a)]]
+ const heads=['招生項目','系所','組別／主修','代碼'].slice(0,n).concat(reg?['錄取','正取報到','備取報到¹','總報到','缺額','正取率','含遞補','備取名單人數','名額情形','狀態']:['報名','已繳費','已產出准考證號','報名−繳費','繳費−已產出准考證號','繳費率','註記'])
+ const departmentStatus=r=>{
+ const groups=raw.filter(v=>v[1]===r[1])
+ if(groups.length===1)return groups[0][9]
+ return groups.map(v=>(v[2]||'未分組')+'：'+(v[9]||'—')).join('／')
+ }
  const table=rows.map(r=>{
  const [a,b,c,d,k,z]=r.slice(4)
- return r.slice(0,n).concat(reg?[a,d,b-d,b,c,pct(d,a),pct(b,a),k,n===4?z:'—',status(r)]:[a,b,c,a-b,b-c,pct(b,a),note(y,r[0],sources.find(v=>v.c===r[0]).tot)||(c>b||b>a?'數值待查':'')])
+ return r.slice(0,n).concat(reg?[a,d,b-d,b,c,pct(d,a),pct(b,a),k,status(r),n===4?z:departmentStatus(r)]:[a,b,c,a-b,b-c,pct(b,a),note(y,r[0],sources.find(v=>v.c===r[0]).tot)||(c>b||b>a?'數值待查':'')])
  })
  if(sort>=0)table.sort((a,b)=>dir*(typeof a[sort]==='number'?a[sort]-b[sort]:String(a[sort]).localeCompare(String(b[sort]),'zh-TW',{numeric:true})))
  const stamp=db.timestamps?.[page+y+'|'+s.channel]||(!s.channel&&revision?'各管道分批更新':db.date)
@@ -413,11 +421,11 @@ function draw(){
  if(items.length)history.push([yr,...[4,5,6].map(i=>sum(items,i))])
  }
  const max=Math.max(1,...history.flatMap(r=>r.slice(1)))
- chart='<details open><summary>歷年趨勢　<span>同名管道 · 不含測試及全零管道 · 各年度作業進度可能不同</span></summary><div class="ep-chart">'+history.map(([yr,...v])=>'<button data-year="'+yr+'" title="'+yr+' 年 報名／繳費／編號 '+v.join('／')+'"><div>'+v.map((x,i)=>'<i style="height:'+100*x/max+'%"></i>').join('')+'</div>'+yr+'</button>').join('')+'</div><p>深綠 報名　金色 已繳費　藍色 已編號　｜　選年度查看明細</p><details><summary>查看趨勢數字</summary>'+history.map(r=>r.join('　／　')).join('<br>')+'</details></details>'
+ chart='<details open><summary>歷年趨勢　<span>同名管道 · 不含測試及全零管道 · 各年度作業進度可能不同</span></summary><div class="ep-chart">'+history.map(([yr,...v])=>'<button data-year="'+yr+'" title="'+yr+' 年 報名／繳費／已產出准考證號 '+v.join('／')+'"><div>'+v.map((x,i)=>'<i style="height:'+100*x/max+'%"></i>').join('')+'</div>'+yr+'</button>').join('')+'</div><p>深綠 報名　金色 已繳費　藍色 已產出准考證號　｜　選年度查看明細</p><details><summary>查看趨勢數字</summary>'+history.map(r=>r.join('　／　')).join('<br>')+'</details></details>'
  }else if(raw.length)chart='<div class="ep-stack">'+[d,b-d,c].map((v,i)=>'<i style="flex:'+v+'"></i>').join('')+'</div><p>正取 '+d+'　備取 '+(b-d)+'　缺額 '+c+'　｜　¹ 總報到減正取報到。備取順位與報到人數分列。該次報到不等同正式註冊。</p>'
  if(!reg&&raw.length){
  const prior=history.find(r=>r[0]===y-1)
- if(prior&&prior[1]&&a)chart='<p>與 '+(y-1)+' 學年度相比　'+['報名','已繳費','已編號'].map((k,i)=>{
+ if(prior&&prior[1]&&a)chart='<p>與 '+(y-1)+' 學年度相比　'+['報名','已繳費','已產出准考證號'].map((k,i)=>{
  const diff=nums[i]-prior[i+1]
  return k+' '+(diff>0?'+':'')+diff+'（'+pct(diff,prior[i+1])+'）'
  }).join('　')+'　｜　僅供參考，非同日進度</p>'+chart
@@ -430,7 +438,7 @@ function draw(){
  const flags=reg?'初始快照中僅研究所甄試有資料。其他兩項查無報到資料。':sources.filter(r=>note(y,r.c,r.tot)).map(r=>r.c+' · '+note(y,r.c,r.tot)).join('　')
  root.innerHTML='<div class="ep"><header><div><small>招生進度　／　'+(reg?'REC250':'R009')+'　·　'+stamp+' 快照</small><h2>'+esc(label)+'</h2></div><div><button id="ep-reset">重設</button> <button id="ep-export">匯出 Excel</button> <button id="ep-print">列印</button></div></header><div class="ep-controls">'+controls+'</div>'+
  (raw.length?'<div class="ep-kpi">'+metrics.map(([k,v])=>'<div>'+k+'<strong>'+v.toLocaleString()+'</strong></div>').join('')+'</div>':'<p>'+empty+'</p>')+
- (reg?'':'<p>含跨考人次　｜　已編號不代表列印或到考。差額僅供查核。學制依名稱推定，學院按同名系所及名稱推定，僅供篩選。</p>')+
+ (reg?'':'<p>含跨考人次　｜　已產出准考證號不代表列印或到考。差額僅供查核。學制依名稱推定，學院按同名系所及名稱推定，僅供篩選。</p>')+
  (flags?'<details class="ep-warn"><summary>資料範圍與待查項目</summary>'+esc(flags)+'</details>':'')+chart+
  '<h3>明細　'+table.length+' 筆</h3><div class="ep-scroll"><table><thead><tr>'+heads.map((h,i)=>'<th><button data-sort="'+i+'">'+h+(i===sort?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+table.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
  manage(root,s,page,y,reg,stamp,xlsx)
@@ -447,7 +455,7 @@ function draw(){
  const cols=['日期','學年度',...heads],list=table.map(r=>[stamp,y,...r])
  if(n===1){cols.splice(3,0,'系所');list.forEach(r=>r.splice(3,0,'全校'))}
  const sheets=[{name:reg?'正備取報到':'報名與繳費',headers:cols,rows:list}]
- if(history.length)sheets.push({name:'歷年趨勢',headers:['年度','管道','系所','報名','已繳費','已編號'],rows:history.map(([yr,...v])=>[yr,s.channel||'全部',s.department||'全部',...v])})
+ if(history.length)sheets.push({name:'歷年趨勢',headers:['年度','管道','系所','報名','已繳費','已產出准考證號'],rows:history.map(([yr,...v])=>[yr,s.channel||'全部',s.department||'全部',...v])})
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([xlsx(sheets)]));a.download=label+'_'+stamp+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  }
@@ -461,7 +469,7 @@ function logoutButton(parent){
 function manage(root,s,kind,y,reg,stamp,xlsx){
  const c=s.channel
  const can=!shared()&&(local||role==='admin')&&revision===events.length&&c&&c!=='test'&&(!reg||y===116)
- const names=reg?['系所','組別','錄取','總報到','缺額','正取報到','備取生人數','報到狀況']:['代碼','系所','組別','報名','已繳費','已編號']
+ const names=reg?['系所','組別','錄取','總報到','缺額','正取報到','備取生人數','報到狀況']:['代碼','系所','組別','報名','已繳費','已產出准考證號']
  const src=reg?db.rounds[y+'|'+c]||[]:db.reports.find(r=>r.y===y&&r.c===c)?.rows||[]
  const offset=reg?2:3,count=reg?5:3
  const before=Array.from({length:count},(_,i)=>sum(src,i+offset))
@@ -487,7 +495,7 @@ function manage(root,s,kind,y,reg,stamp,xlsx){
  commit.disabled=true
  try{
  const m=await TNUAXlsx.parseWorkbook(await file.files[0].arrayBuffer(),true)
- if(m.shift().join('|')!==headers.join('|'))throw Error('欄名不符')
+ if(m.shift().map(normalizeHeader).join('|')!==headers.join('|'))throw Error('欄名不符')
  const records=m.filter(r=>r.some(v=>v!==''&&v!=null))
  if(records.some(r=>+r[0]!==y||r[1]!==c))throw Error('學年度或招生項目不符')
  const foot=records.pop()
