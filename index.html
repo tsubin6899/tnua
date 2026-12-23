@@ -882,7 +882,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
   <select id="slidePage" aria-label="簡報頁面" class="showOnly"><option value="overview">招生總覽</option><option value="strategy">策略分析</option><option value="warnings">招生預警</option><option value="checkup">系所體檢</option><option value="report">決策報告</option><option value="trends">趨勢分析</option><option value="quota-adjustments">名額調整</option><option value="quota-archive">名額資料</option></select>
   <button id="nightMode" aria-pressed="false">深色典藏</button><button class="showOnly" id="bigScreen">全螢幕</button><button id="showMode" aria-pressed="false" title="簡報中可用方向鍵換頁，Esc 結束">主管簡報</button></div></div>
   <!--strategy-top-->
-<section class="dashboard-page panel" id="applications" data-page="applications" hidden></section><section class="dashboard-page panel" id="arrival" data-page="arrival" hidden></section><aside id="eipSummary" hidden></aside><section id="strategy" class="dashboard-page" data-page="strategy" hidden>
+<button type="button" class="btn secondary" id="close-reminder" hidden></button><section class="dashboard-page panel" id="applications" data-page="applications" hidden></section><section class="dashboard-page panel" id="arrival" data-page="arrival" hidden></section><aside id="eipSummary" hidden></aside><section id="strategy" class="dashboard-page" data-page="strategy" hidden>
  <div class="st-tools">
  <label>學年度<select id="stYear"></select></label><label>學制<select id="stLevel"></select></label>
  <label>核心分析依據<select id="stBasis"><option>系所明細</option><option>總量內管道</option><option>年度總計</option></select></label>
@@ -1117,6 +1117,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       </details>
     </article>
     <article class="panel wide dashboard-page" data-page="data-detail" id="ep-owner-panel" hidden>
+      <details class="ep" id="annual-close"><summary>年度結算｜正式報名人數</summary><div id="close-body"></div></details>
       <details id="ep-owner"><summary>招生進度｜本機資料與管理員更新</summary>
         <div id="ep-storage"></div>
       </details>
@@ -1634,7 +1635,9 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     const totalOut = preOut == null || postOut == null ? null : preOut + postOut;
     return [
       row.record_id || '', row.record_type || '', row.year == null ? '' : Number(row.year), row.level || '',
-      row.channel_group || '', row.channel || '', row.college || '', row.department || '', applicants, quota,
+      row.channel_group || '', row.channel || '', row.college || '', row.department || '',
+      row.year>=116&&row.applicants==null&&row.status==='進行中'?'':applicants,
+      row.year>=116&&row.quota==null&&row.status==='進行中'?'':quota,
       row.level === '學士班' && channel === '申請入學' && row.first_stage_passed != null ? Number(row.first_stage_passed) : '', row.level === '學士班' && channel === '申請入學' && row.second_stage_passed != null ? Number(row.second_stage_passed) : '', row.distributed == null ? '' : Number(row.distributed),
       preIn ?? '', preOut ?? '', releaseQuota ?? '', admitted, quota - admitted,
       row.waitlisted == null ? '' : Number(row.waitlisted), ['特殊選才', '繁星推薦', '甄試入學'].includes(channel) || row.abandoned == null ? '' : Number(row.abandoned), postIn ?? '', postOut ?? '', finalQuota ?? '',
@@ -2463,6 +2466,9 @@ THE SOFTWARE.
       const map=value[key]??{};
       if(Array.isArray(map)||typeof map!=='object'||!Object.entries(map).every(([k,v])=>k.startsWith('[')&&v&&typeof v==='object'&&!Array.isArray(v)&&Object.values(v).every(x=>typeof x==='string')))return null;
     }
+    if(value.closings!==undefined&&(!Array.isArray(value.closings)||!value.closings.every(e=>
+      e&&Number.isInteger(e.y)&&e.y>=116&&e.y<=130&&typeof e.c==='string'&&typeof e.at==='string'&&typeof e.stamp==='string'&&
+      Array.isArray(e.items)&&e.items.every(i=>i&&typeof i.id==='string'&&Number.isSafeInteger(i.count)&&i.count>=0))))return null;
     return JSON.parse(JSON.stringify(value));
   }
   function workflowPayload(){
@@ -2489,6 +2495,7 @@ THE SOFTWARE.
     if(!next.registrarForms.length)next.registrarForms=MODEL.registrarForms;
     if(next.maintenance)next.maintenance={
       ...next.maintenance,
+      closings:[...new Map([...(workflow.closings||[]),...(next.maintenance.closings||[])].map(e=>[e.at+'|'+e.y+'|'+e.c,e])).values()].sort((a,b)=>a.at.localeCompare(b.at)),
       followups:{...workflow.followups,...next.maintenance.followups},codes:{...workflow.codes,...next.maintenance.codes},filings:{...workflow.filings,...next.maintenance.filings},
 
       provisionalZeros:{...workflow.provisionalZeros,...next.maintenance.provisionalZeros},
@@ -3876,8 +3883,10 @@ if(advanced){
       const thresholds=system.alertThresholds;
       const updates=personalUpdates(personal,thresholds);
       if(progress&&!progress.protected)window.progressBackup.stage(updates,JSON.stringify(progress.data),progress.before);
+      const incomingSystem=mode==='merge'?mergeSystemPayload(system):system;
+      checkClosedImport(rows,edits,incomingSystem.maintenance);
       applyCentralPayload({format:'tnua-central-payload',version:1,customRows:rows,inlineEdits:edits,
-        systemData:mode==='merge'?mergeSystemPayload(system):system,qualityActions:personal.qualityActions},
+        systemData:incomingSystem,qualityActions:personal.qualityActions},
         updates);
       if(progress)window.eipRefresh();
       showPersonal(personal,thresholds);
@@ -4768,6 +4777,7 @@ if(advanced){
       : totals;
     return [...displayedTotals,...details].sort((a,b)=>Number(isHighestScope(b))-Number(isHighestScope(a))||compareColleges(a.college,b.college)||compareDepartments(a.department,b.department,state.level)||String(a.record_type).localeCompare(String(b.record_type),'zh-Hant'))}
   function editableCell(row,field,label){
+    if(field==='applicants'&&isClosed(row))return readonlyNumberCell(row.applicants,label,'','年度已結算，請由管理員覆核修訂');
     const value=row[field]==null?'':Math.round(n(row[field]));
     const provisional=isProvisionalZero(row,field);
     const marker=value===0?'<button class="zero-state" type="button" data-zero-id="'+esc(row.record_id)+
@@ -5538,6 +5548,68 @@ if(advanced){
     systemDataSummary:()=>({stored:!!systemData,quotaAdjustmentEvents:MODEL.quota_adjustments?.events?.length||0,quotaDetailRecords:MODEL.quota_detail?.records?.length||0,quotaYears:MODEL.quota_adjustments?.years?.length||0,quotaDetailYears:MODEL.quota_detail?.years?.length||0}),
     roundTrip:async()=>{const sample={record_id:'TEST-001',record_type:'系所明細',year:116,level:'學士班',college:'音樂學院',department:'音樂學系',applicants:210,quota:38,admitted:45,online_final:36,registered:null,status:'進行中',include:'是',note:'round-trip test'};const data=XLSX.createWorkbook([sample]);const parsed=await XLSX.parseWorkbook(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength));const validation=validateImportedRows(parsed.rows);const csv=parseCsvText('資料ID,資料層級,學年度,學制,學院,系所,報名人數,招生名額,錄取人數,註冊報到人數,資料狀態,是否納入,備註'+String.fromCharCode(10)+'CSV-001,系所明細,116,學士班,音樂學院,音樂學系,210,38,45,36,進行中,是,"換行'+String.fromCharCode(10)+'備註"');const csvValidation=validateImportedRows(csv.rows);return {bytes:data.length,parsedRows:parsed.rows.length,validRows:validation.rows.length,invalidRows:validation.invalidRows,errors:validation.errors,parsedFirst:parsed.rows[0],department:validation.rows[0]?.department,csvRows:csv.rows.length,csvValidRows:csvValidation.rows.length,csvNote:csvValidation.rows[0]?.note}}
   };
+  let closingStale=false;
+  window.addEventListener('storage',event=>{
+    if([STORAGE_KEY,WORKFLOW_KEY,INLINE_EDIT_KEY,SYSTEM_DATA_KEY,null].includes(event.key))closingStale=true;
+  });
+  function checkClosedImport(rows,edits,maintenance){
+    const current=workflow.closings||[],incoming=maintenance?.closings||[];
+    if(!current.length&&!incoming.length)return;
+    const latest=list=>new Map(list.map(e=>[e.y+'|'+e.c,e]));
+    const next=latest(incoming),index=new Map(rows.map(r=>[r.record_id,r]));
+    for(const [key,e] of latest(current)){
+      if(!next.has(key)||next.get(key).at<e.at)throw Error('檔案缺少較新的結算紀錄。請改用新版完整 Excel 或合併未結算資料。');
+    }
+    for(const e of next.values())for(const item of e.items){
+      const row=index.get(item.id);
+      if(!row||Number(row.year)!==e.y||row.department!==item.department||row.level!==item.level||
+        (row.channel||'')!==item.channel||(edits[item.id]?.applicants??row.applicants)!==item.count)
+        throw Error(e.y+' 學年度 '+e.c+' 的報名數與結算紀錄不符，請核對備份。');
+    }
+  }
+  function isClosed(row){
+    return Number(row.year)>=116&&workflow.closings?.some(e=>e.y===Number(row.year)&&e.items.some(i=>i.id===row.record_id));
+  }
+  function closingRows(y){
+    return withInlineEdits(customRows.filter(r=>Number(r.year)===y));
+  }
+  window.annualRecords={
+    rows:closingRows,
+    history:()=>workflow.closings||[],
+    commit(entry){
+      if(closingStale)throw Error('其他分頁已更新資料，請重新整理後再結算。');
+      if(!window.progressBackup.canClose()||!canManage()||entry.y<116||entry.y>130||!entry.items.length)throw Error('請重新登入並核對結算年度。');
+      if(featureBody.dataset.dirty==='true')throw Error('請先儲存招生特色。');
+      const payload=currentVersionPayload(),edits={...inlineEdits},next=[...customRows];
+      const zeros=structuredClone(workflow.provisionalZeros);
+      const current=closingRows(entry.y);
+      const log=[];
+      for(const item of entry.items){
+        const {id,count,create}=item;
+        if(!Number.isSafeInteger(count)||count<0||log.some(i=>i.id===id))throw Error('結算數字或資料 ID 異常。');
+        let index=next.findIndex(r=>r.record_id===id);
+        if(create){
+          if(index>=0||create.year!==entry.y||create.record_id!==id)throw Error('新增列與現有資料衝突。');
+          index=next.push(create)-1;
+        }
+        const row=next[index],old=current.find(r=>r.record_id===id)?.applicants??null;
+        if(!row||Number(row.year)!==entry.y||old!==item.old)throw Error('年度資料已變更，請重新核對。');
+        next[index]={...row,applicants:count};
+        if(edits[id]){
+          edits[id]={...edits[id]};delete edits[id].applicants;
+          if(!Object.keys(edits[id]).length)delete edits[id];
+        }
+        if(zeros[id])delete zeros[id].applicants;
+        log.push({id,count,old,department:row.department,level:row.level,channel:row.channel||'',added:!!create});
+      }
+      const record={...entry,items:log,at:new Date().toISOString()};
+      payload.systemData.maintenance={...workflowPayload(),provisionalZeros:zeros,closings:[...(workflow.closings||[]),record]};
+      if(!readWorkflow(payload.systemData.maintenance))throw Error('年度結算資料格式錯誤。');
+      applyCentralPayload({...payload,customRows:next,inlineEdits:edits});
+      setupControls();renderAll();
+    }
+  };
+
   window.eipContext=()=>({manage:params.get('manage'),central:centralState.available,user:centralState.authenticated?centralState.role:null,page:activePage,model:MODEL.department_details,year:state.year,dept:state.department,xlsx:XLSX.createRegistrarWorkbook});
   showPage(activePage);setupQuotaControls();setupControls();renderAll();updateCentralUi();initCentralMode();
   if(params.get('editor')==='1'){document.body.classList.add('editor-preview');$('editor').open=true}

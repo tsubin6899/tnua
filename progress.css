@@ -75,3 +75,12 @@ dialog.ep-transfer button,.ep-share{margin:4px 6px 4px 0}
 dialog.ep-transfer button:disabled{opacity:.5}
 .ep header>div:last-child{display:flex;flex-wrap:wrap;gap:5px}
 @media print{.ep-transfer,.ep-share{display:none!important}}
+#close-reminder{grid-column:1/-1;text-align:left}
+#close-reminder[hidden]{display:none}
+#annual-close{padding:12px 0}
+#annual-close>summary{font-size:18px;font-weight:700;cursor:pointer}
+#close-body .ep-scroll{max-height:390px}
+#close-body p{line-height:1.7}
+#close-save{background:#11645b;color:white;margin:12px 0}
+#close-save:disabled{opacity:.5;cursor:not-allowed}
+@media print{#annual-close,#close-reminder{display:none!important}}

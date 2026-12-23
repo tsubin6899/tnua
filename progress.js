@@ -50,7 +50,7 @@ function backupSheets(){
 }
 const protectedDevice=()=>!web()||valid()||!!localStorage.getItem(cacheName)
 window.progressBackup={
- sheets:backupSheets,
+ canClose:()=>web()&&valid()&&revision===events.length, sheets:backupSheets,
  async preview(file){
  const before=localStorage.getItem(sharedKey)
  return {...await readShare(file),before,protected:protectedDevice()}
@@ -84,11 +84,11 @@ async function readShare(file){
  const reports=[],lookup=new Map(),rounds={},timestamps={}
  for(const [date,y,c,,...values] of channels){
  const key=keyOf(y,c)
- verify(dateOK(date)&&Number.isInteger(y)&&y>=96&&y<=116&&typeof c==='string'&&c.trim()&&c.length<250&&!c.includes('|')&&!lookup.has(key))
+ verify(dateOK(date)&&Number.isInteger(y)&&y>=96&&y<=130&&typeof c==='string'&&c.trim()&&c.length<250&&!c.includes('|')&&!lookup.has(key))
  const r={y,c,tot:values.slice(0,3),rows:[]}
  reports.push(r);lookup.set(key,r);timestamps['applications'+key]=date
  }
- verify(reports.length===190&&groups.length>=3840&&arrival.length>=17)
+ verify(reports.filter(r=>r.y<=116).length===190&&groups.length>=3840&&arrival.length>=17)
  for(const [,y,c,...row] of groups){
  const r=lookup.get(keyOf(y,c));verify(r);r.rows.push(row)
  }
@@ -178,7 +178,7 @@ function storeDevice(payload,history){
  if(!valid())throw Error('管理已逾時，請重新登入。')
  const probe=structuredClone(payload)
  for(const entry of history)applyAdmissionBatch(probe,entry)
- if((localStorage.getItem(cacheName)||'')!==cached)throw Error('其他分頁已更新，請重新整理。')
+ if((localStorage.getItem(cacheName)||localStorage.getItem(sharedKey)||'')!==cached)throw Error('其他分頁已更新，請重新整理。')
  const text=JSON.stringify({...payload,history})
  localStorage.setItem(cacheName,text)
 }
@@ -198,7 +198,129 @@ function requestLocal(action){
  window.postMessage({type:'tnua-read-v2',id,action,proof},location.origin)
  })
 }
+const exam='研究所碩博士班(含碩士在職專班)'
+const eligible=['單獨招生','特殊選才',grad,exam,'舞蹈學系七年一貫制','學士後學士學位學程']
+let closeYear,closeChannel,closeMessage=''
+const signed=x=>x>0?'+'+x:String(x)
+const julyYear=()=>{const [year,month]=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date()).split('-').map(Number);return month===7?year-1911:null}
+function grouped(report){
+ const groups=new Map(),c=report.c
+ for(const [,name,g,a,b,z] of report.rows){
+ let dept=name.trim(),level='學士班',channel=c
+ if(c==='單獨招生'||c==='特殊選才'){
+ dept=dept.replace(/\([甲乙]\)$/,'').replace('舞蹈學系七年一貫制(四年級)','舞蹈學系')
+ if(c==='單獨招生'&&g.includes('原住民'))channel='原住民'
+ }else if(c===grad||c===exam){
+ level=dept.includes('博士')?'博士班':'碩士班'
+ channel=c===grad?'甄試入學':'一般考試'
+ if(dept.includes('碩士在職專班')){level='碩士在職專班';channel=''}
+ }else if(c==='舞蹈學系七年一貫制'){
+ level='七年一貫制';channel=''
+ dept=c+(g.includes('男生')?'（男生）':g.includes('女生')?'（女生）':'')
+ }else if(c==='學士後學士學位學程'){
+ level='學士後學士（歷史）';channel='';dept=dept.replace(/學士學位學程$/,'')
+ }
+ const key=JSON.stringify([level,channel,dept])
+ const item=groups.get(key)||{level,channel,dept,key,count:0,paid:0,applied:0}
+ item.count+=z;item.paid+=b;item.applied+=a;groups.set(key,item)
+ }
+ return groups
+}
+function planClose(report){
+ const {y,c}=report,records=annualRecords.rows(y),groups=grouped(report)
+ const priorEvents=events.filter(e=>e.kind==='applications'&&e.y===y&&e.c===c)
+ const prev=priorEvents.length?(priorEvents.at(-2)||base.reports.find(r=>r.y===y&&r.c===c)):null
+ const before=prev?grouped(prev):new Map()
+ const items=[],issues=[]
+ const norm=d=>String(d).replace('(單獨招生)','').replaceAll('（','(').replaceAll('）',')').trim()
+ const stamp=db.timestamps?.['applications'+y+'|'+c]||db.date
+ const last=annualRecords.history().filter(e=>e.y===y&&e.c===c).at(-1)
+ if(!eligible.includes(c))issues.push('此管道保留獨立統計口徑，請人工核對，不自動寫入。')
+ if(!report.tot[2])issues.push('本管道尚無產號紀錄，暫不結算。')
+ if(!records.length)issues.push('請先建立本學年度資料明細。')
+ if(revision!==events.length)issues.push('請先切回最新快照。')
+ if(report.rows.some(r=>r[5]>r[3]||r[4]>r[3]))issues.push('產號或繳費超過報名人數，請先核對來源。')
+ const owned=new Set(annualRecords.history().filter(e=>e.y===y&&e.c!==c).flatMap(e=>e.items.map(i=>i.id)))
+ for(const g of groups.values()){
+ g.previous=before.get(g.key)?.count
+ if(!eligible.includes(c)||!records.length)continue
+ const type=g.channel?'招生管道明細':'系所明細'
+ const same=r=>r.level===g.level&&norm(r.department)===norm(g.dept)
+ const matches=records.filter(r=>r.record_type===type&&same(r)&&(!g.channel||r.channel===g.channel))
+ let row=matches[0],create
+ if(!matches.length&&g.channel){
+ const departments=records.filter(r=>r.record_type==='系所明細'&&same(r)&&r.include!=='否')
+ const template=records.find(r=>r.level===g.level&&r.channel===g.channel&&r.record_type===type)
+ if(departments.length===1&&template){
+ const {college,department}=departments[0]
+ row=create={record_id:'ROLL-'+y+'-EIP-'+(records.length+items.length+1),record_type:type,year:y,level:g.level,channel_group:template.channel_group,channel:g.channel,college,department,status:'進行中',include:'是',source:'年度結算',quota:null,admitted:null,adopted:null}
+ }
+ }
+ if(!row||matches.length>1||row.include==='否'||owned.has(row.record_id)){
+ g.problem='請核對對應列';issues.push(g.dept+' '+g.channel+' 找不到唯一可用的明細。');continue
+ }
+ g.added=!!create;g.old=row.applicants??null
+ items.push({id:row.record_id,old:g.old,count:g.count,create})
+ }
+ const details=items.length
+ for(const r of records.filter(r=>r.include!=='否'&&['招生管道年度總計','年度總計'].includes(r.record_type))){
+ const part=[...groups.values()].filter(g=>g.level===r.level&&(g.channel?r.record_type==='招生管道年度總計'&&r.channel===g.channel:r.record_type==='年度總計'))
+ if(!part.length)continue
+ const scope=records.filter(v=>v.include!=='否'&&v.level===r.level&&(part[0].channel?v.record_type==='招生管道明細'&&v.channel===r.channel:v.record_type==='系所明細'))
+ if(scope.some(v=>!items.some(i=>i.id===v.record_id)))continue
+ items.push({id:r.record_id,old:r.applicants??null,count:part.reduce((a,g)=>a+g.count,0)})
+ }
+ if(!details||sum(report.rows,5)!==report.tot[2]||new Set(items.map(i=>i.id)).size!==items.length)issues.push('尚無完整且唯一的可寫入對照。')
+ if(last&&last.items.some(i=>!items.some(j=>j.id===i.id)))issues.push('前次結算包含本次缺少的明細，請先核對。')
+ const changed=items.some(i=>i.old!==i.count)||last?.stamp!==stamp
+ if(last&&last.stamp>stamp)issues.push('本機進度日期早於結算來源，請先更新 EIP。')
+ return {entry:{y,c,stamp,items,revision},details,groups:[...groups.values()],last,changed,issues,empty:!records.length}
+}
+function closingPanel(){
+ const panel=$('annual-close'),box=$('close-body')
+ panel.hidden=!web()||!db||ctx().page!=='data-detail'
+ if(panel.hidden)return
+ const years=uniq(db.reports.map(r=>r.y).filter(y=>y>=116)).sort((a,b)=>b-a)
+ if(!years.includes(closeYear))closeYear=years[0]
+ const reports=db.reports.filter(r=>r.y===closeYear)
+ const report=reports.find(r=>r.c===closeChannel)||reports.find(r=>r.c===grad)||reports[0]
+ if(!report){box.textContent='尚無 116 學年度以後的資料。';return}
+ closeChannel=report.c
+ const p=planClose(report),{entry,last}=p
+ const log=annualRecords.history().filter(e=>e.y===closeYear)
+ const options=(list,value)=>list.map(x=>'<option '+(x===value?'selected':'')+'>'+esc(x)+'</option>').join('')
+ const status=last?(p.changed?'已結算 · 有更新待覆核':'已結算'):report.tot[2]?'暫定':'待產號'
+ const ready=valid()&&!p.issues.length&&(!last||p.changed)
+ box.innerHTML='<p>116 學年度起，每年 7 月請重抓 EIP。逐管道確認退費及資格審查完成後，才將最終產號人數寫入報名人數。日常更新不改正式值。申請入學等管道另行核對。</p>'+
+ '<div class="ep-controls"><label>學年度<select id="close-year">'+options(years,closeYear)+'</select></label><label>招生管道<select id="close-channel">'+options(reports.map(r=>r.c),closeChannel)+'</select></label><strong>'+status+'</strong></div>'+
+ '<p>來源日期 '+esc(entry.stamp)+'　報名 '+report.tot[0]+'　已繳費 '+report.tot[1]+'　已產出准考證號 '+report.tot[2]+'　｜　預計更新 '+p.details+' 筆明細、'+(entry.items.length-p.details)+' 筆完整小計</p>'+
+ '<div class="ep-scroll"><table><thead><tr>'+['學制','管道','系所','上次產號','本次產號','產號增減','原報名','寫入差額'].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+ p.groups.map(g=>'<tr>'+[g.level,g.channel||'系所明細',g.dept,g.previous??'—',g.count,g.previous==null?'—':signed(g.count-g.previous),g.problem||(g.added?'新增列':g.old??'—'),g.old==null?'—':signed(g.count-g.old)].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
+ '<p>'+esc(uniq(p.issues).join(' '))+'</p>'+
+ (p.empty?'<button id="close-roll">前往年度結轉</button> ':'')+
+ (!valid()?'<button id="close-login">登入管理員以結算</button>':ready?'<label><input id="close-check" type="checkbox"> 已重新取得最終資料，確認考試、退費及審查完畢，並核對新增列及零值</label> <button id="close-save" disabled>'+(last?'修訂結算':'確認結算')+'</button>':'')+
+ '<p id="close-msg" role="status"></p><h4>本學年度結算紀錄（'+log.length+'）</h4>'+
+ log.slice().reverse().map(e=>'<details><summary>'+esc(e.c)+' · '+esc(new Date(e.at).toLocaleString('zh-TW'))+' · 來源 '+esc(e.stamp)+'</summary>'+e.items.map(i=>'<p>'+esc([i.level,i.channel,i.department].join(' '))+'　'+esc(i.old??'—')+' → '+i.count+'</p>').join('')+'</details>').join('')
+ $('close-msg').textContent=closeMessage
+ $('close-year').onchange=e=>{closeYear=+e.target.value;closeMessage='';closingPanel()}
+ $('close-channel').onchange=e=>{closeChannel=e.target.value;closeMessage='';closingPanel()}
+ if($('close-login'))$('close-login').onclick=goManage
+ if($('close-roll'))$('close-roll').onclick=()=>{location.hash='downloads';$('rollFrom').value=closeYear-1;$('rollFrom').closest('details').open=true;requestAnimationFrame(()=>$('rollStart').focus())}
+ if(!ready)return
+ $('close-check').onchange=e=>{$('close-save').disabled=!e.target.checked}
+ $('close-save').onclick=()=>{
+ try{
+ if(!$('close-check').checked||!valid()||!confirm(closeYear+' 學年度 '+closeChannel+'，確認以 '+report.tot[2]+' 人次'+(last?'修訂原結算':'結算')+'？只更新上列對應報名數及完整小計。'))return
+ if(!valid()||cached!==(localStorage.getItem(cacheName)||localStorage.getItem(sharedKey))||JSON.stringify(planClose(report).entry)!==JSON.stringify(entry))throw Error('資料或權限已變更，請重新整理。')
+ annualRecords.commit(entry)
+ closeMessage=closeYear+' '+closeChannel+' 已結算，請匯出全部 Excel 備份。'
+ closingPanel()
+ }catch(e){$('close-msg').textContent=e.message}
+ }
+}
+
 function owner(){
+ closingPanel()
  const panel=$('ep-owner-panel'),root=$('ep-storage')
  panel.hidden=!web()||ctx().page!=='data-detail'
  root.replaceChildren()
@@ -207,13 +329,13 @@ function owner(){
  (db?'<p>已儲存 '+db.reports.length+' 組招生項目，'+events.length+' 次更新。 <a href="#applications">報名與繳費</a> · <a href="#arrival">正備取報到</a></p>':'<p>尚未儲存招生進度。</p>')+
  '<p role="status" id="ep-msg"></p>'
  const msg=$('ep-msg');msg.textContent=feedback
- if(shared()){
+ if(shared()&&!valid()){
  const clear=document.createElement('button')
  clear.textContent='清除本機招生進度副本'
  clear.onclick=()=>{if(confirm('清除此瀏覽器的兩頁招生進度副本？')){localStorage.removeItem(sharedKey);loadDevice();draw()}}
  root.append(clear)
  }
- if(shared())return
+
  if(!valid()){
  const form=document.createElement('form');form.className='ep ep-auth'
  form.innerHTML='<h3>管理員登入</h3><p>僅供更新資料。請使用招生網站個人登入碼，勿輸入校務系統密碼。</p><label>帳號<input required autocomplete="username" name="username"></label><label>個人登入碼<input type="password" name="code" required autocomplete="current-password"></label><button>登入管理</button><p role="alert"></p>'
@@ -256,6 +378,7 @@ function owner(){
  const token=++version
  pending=null;save.disabled=true;review.textContent='正在讀取本機資料…'
  try{
+ if(shared()&&base?.rounds)throw Error('舊版分享檔缺少原始版本，請先備份並改用含版本紀錄的完整 Excel。')
  let source=base,history=db?[...events]:[...legacyHistory]
  if(!source){
  if(file){
@@ -272,6 +395,10 @@ function owner(){
  if(!valid()||version!==token||!save.isConnected)return
  const test=structuredClone(source)
  for(const entry of history)applyAdmissionBatch(test,entry)
+ if(action==='applications'){
+ const previous=test.reports.find(r=>r.y===batch.y&&r.c===batch.c)
+ if(previous)info+=' 產號 '+previous.tot[2]+' → '+batch.tot[2]+'（'+signed(batch.tot[2]-previous.tot[2])+'）'
+ }
  try{applyAdmissionBatch(test,batch);history.push(batch)}
  catch(e){if(!e.message.includes('資料相同'))throw e;info+='與現有數字相同，不新增版本。'}
  info+=' '+batch.y+' '+batch.c+' · '+batch.date+' · '+batch.rows.length+' 筆　'+(action==='applications'?'報名／繳費／已產出准考證號':'錄取／總報到／缺額／正取報到／備取名單')+' '+batch.tot.join('／')
@@ -287,7 +414,7 @@ function owner(){
  storeDevice(pending.source,pending.history);feedback='已儲存在這個瀏覽器。';loadDevice();draw()
  }catch(e){review.textContent=e.message}
  }
- if(db){
+ if(db&&!shared()){
  const clear=document.createElement('button');clear.textContent='清除此瀏覽器的招生進度'
  clear.onclick=()=>{
  if(valid()&&confirm('將清除本瀏覽器的招生進度及歷次更新。若有需要請先匯出備份。原有自行填報資料與外部檔案會保留。')){
@@ -339,6 +466,7 @@ function aggregate(rows,n,indices){
 function draw(){
  const {page,model,xlsx}=ctx(),summary=$('eipSummary')
  const year=(['checkup','warnings','strategy'].includes(page)&&$('stYear').value)||ctx().year
+ $('close-reminder').hidden=true
  summary.hidden=true;summary.replaceChildren();owner()
  for(const id of pages){$(id).replaceChildren();$(id).onclick=$(id).onchange=null}
  if(!db){
@@ -350,6 +478,15 @@ function draw(){
  return
  }
  const {reports}=db
+ const reminder=$('close-reminder'),due=julyYear()
+ if(reminder){
+ reminder.hidden=!web()||!due||due<116||!['overview','data-detail','applications'].includes(page)
+ reminder.textContent=due+' 學年度 7 月提醒｜重新擷取 EIP 並核對最終產號人數，前往年度結算'
+ reminder.onclick=()=>{
+ if(!reports.some(r=>r.y===due)){goManage();return}
+ closeYear=due;location.hash='data-detail';requestAnimationFrame(()=>{closingPanel();$('annual-close').open=true;$('annual-close').scrollIntoView()})
+ }
+ }
  const date=events[revision-1]?.date||db.date
  const arrival=db.rounds['116|'+grad]
  const totalArrival=sum(arrival,3)+'／'+sum(arrival,2)
@@ -441,6 +578,13 @@ function draw(){
  (reg?'':'<p>含跨考人次　｜　已產出准考證號不代表列印或到考。差額僅供查核。學制依名稱推定，學院按同名系所及名稱推定，僅供篩選。</p>')+
  (flags?'<details class="ep-warn"><summary>資料範圍與待查項目</summary>'+esc(flags)+'</details>':'')+chart+
  '<h3>明細　'+table.length+' 筆</h3><div class="ep-scroll"><table><thead><tr>'+heads.map((h,i)=>'<th><button data-sort="'+i+'">'+h+(i===sort?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+table.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
+ if(!reg&&web()&&y>=116){
+ const link=document.createElement('button')
+ const closed=annualRecords.history().filter(e=>e.y===y&&(!s.channel||e.c===s.channel))
+ link.textContent=(closed.length?'已結算 '+uniq(closed.map(e=>e.c)).length+' 個管道':'進度快照')+' · 查看年度結算'
+ link.onclick=()=>{closeYear=y;closeChannel=s.channel;location.hash='data-detail';requestAnimationFrame(()=>{$('annual-close').open=true;$('annual-close').scrollIntoView()})}
+ root.querySelector('header').after(link)
+ }
  manage(root,s,page,y,reg,stamp,xlsx)
 
  $('ep-export').textContent='匯出目前篩選'
