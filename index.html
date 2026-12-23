@@ -3560,7 +3560,7 @@ if(advanced){
   function identityKeys(r){const keys=[naturalKey(r)];if(cleanText(r.record_id))keys.unshift('id|'+cleanText(r.record_id));return keys}
   function importedRowForStorage(row){const copy={...row};delete copy._hadSourceId;delete copy._sourceRow;return copy}
   function officialRows(){return [...MODEL.annual_totals,...MODEL.department_details,...(MODEL.channel_annual_totals||[]),...(MODEL.channel_details||[])]}
-  function originalRowById(id){return [...officialRows(),...customRows].find(row=>row.record_id===id)}
+  function originalRowById(id){return [...officialRows(),...customRows,...quotaExtras].find(row=>row.record_id===id)}
   function withInlineEdits(rows){
     return rows.map(row=>{
       if(row.retained_enrollment===undefined&&MODEL.registrarRetention.has(row.record_id)){
@@ -4260,7 +4260,58 @@ if(advanced){
     return row;
   }
   // Keep the live EIP projection separate from stored rows and the closing ledger.
-  let issuedGroups=[],issuedValues=new Map();
+  let issuedGroups=[],issuedValues=new Map(),quotaExtras=[],quotaValues=new Map();
+  // 名額調查表按系組拆列，招生明細按系所及管道彙整。外加名額不列入總量。
+  function refreshQuota116(){
+    quotaExtras=[];
+    quotaValues=new Map();
+    const rows=alignYouth(withInlineEdits(customRows.filter(r=>r.year===116)).map(applyDanceQuota));
+    if(!rows.length)return;
+    const aliases=new Map([['海外僑生','海外僑生及港澳生'],['單獨招生原住民','原住民'],['繁星推薦原住民','繁星原住民'],['四技二專','四技二專甄選入學'],['申請入學青年生涯領航計畫','申請入學領航計畫']]);
+    const key=r=>JSON.stringify([r.level,r.department,r.channel||'']);
+    const byKey=new Map();
+    for(const q of MODEL.quota_detail?.records||[]){
+      if(Number(q.year)!==116||!Number.isSafeInteger(q.quota)||q.quota<0)continue;
+      const dance=q.department==='舞蹈學系七年一貫制(學士班)';
+      const level=dance?'學士班':q.level,department=dance?'舞蹈學系(單獨招生)':q.department;
+      const channel=level==='碩士在職專班'?'':aliases.get(q.channel)||q.channel;
+      const k=key({level,department,channel});
+      const item=byKey.get(k)||{level,department,channel,college:q.college,quota:0,external:q.scope==='外加名額'};
+      item.quota+=q.quota;
+      byKey.set(k,item);
+    }
+    const details=rows.filter(r=>r.record_type==='招生管道明細'||r.record_type==='系所明細');
+    for(const [k,q] of byKey){
+      const matches=details.filter(r=>key(r)===k);
+      if(!matches.length&&q.external&&q.quota&&['新住民','大陸學生','身心障礙甄試'].includes(q.channel)){
+        const dept=details.find(r=>r.level===q.level&&r.department===q.department&&r.record_type==='系所明細'&&r.include!=='否');
+        if(!dept)continue;
+        const id=['ROLL-116-QD',q.level,q.channel,q.department].join('-');
+        if(rows.some(r=>r.record_id===id))continue;
+        const extra={record_id:id,record_type:'招生管道明細',year:116,level:q.level,channel_group:'總量外',channel:q.channel,college:dept.college,department:q.department,applicants:null,quota:q.quota,admitted:null,adopted:null,status:'進行中',include:'是',source:'名額資料',note:'116 名額資料帶入'};
+        quotaExtras.push(extra);
+        const [edited]=withInlineEdits([extra]);
+        matches.push(edited);details.push(edited);
+      }
+      if(matches.length!==1)continue;
+      const r=matches[0];
+      if(r.include==='否'||r.status!=='進行中'||isClosed(r)||Object.hasOwn(inlineEdits[r.record_id]||{},'quota'))continue;
+      const value=r.department==='舞蹈學系(單獨招生)'&&q.channel==='單獨招生'?dance116('單獨招生','430').quota:q.quota;
+      quotaValues.set(r.record_id,value);
+    }
+    const channels=details.filter(r=>r.record_type==='招生管道明細'&&r.include!=='否');
+    const depts=details.filter(r=>r.record_type==='系所明細'&&r.include!=='否');
+    function roll(r,parts){
+      if(!parts.length||!parts.some(p=>quotaValues.has(p.record_id))||r.status!=='進行中'||isClosed(r)||Object.hasOwn(inlineEdits[r.record_id]||{},'quota'))return;
+      const counts=parts.map(p=>quotaValues.get(p.record_id)??p.quota);
+      if(counts.every(hasNumber))quotaValues.set(r.record_id,counts.reduce((n,v)=>n+Number(v),0));
+    }
+    for(const r of depts)roll(r,channels.filter(p=>p.level===r.level&&p.department===r.department&&p.channel_group==='總量內'));
+    for(const r of rows){
+      if(r.record_type==='招生管道年度總計')roll(r,channels.filter(p=>p.level===r.level&&p.channel===r.channel));
+      if(r.record_type==='年度總計')roll(r,depts.filter(p=>r.level==='研究所總計'?GRADUATE_COMPONENT_LEVELS.has(p.level):r.level===p.level));
+    }
+  }
   function refreshIssued(){
     issuedValues=new Map();
     if(!issuedGroups.length)return;
@@ -4299,11 +4350,14 @@ if(advanced){
     }
   }
   function issuedRow(row){
+    if(row.year===116&&quotaValues.has(row.record_id))row={...row,quota:quotaValues.get(row.record_id)};
     const v=row.year===116&&issuedValues.get(row.record_id);
     return v?{...row,applicants:v.count,_issuedLabel:v.subtotal?'依目前明細加總':v.waiting?'待產號':'EIP 產號'}:row;
   }
   function combinedRows(original,type,includeExcluded=false){
-    const imported=customRows.filter(row=>row.record_type===type),overrides=new Map(imported.map(row=>[row.record_id,row]));
+    const imported=customRows.filter(row=>row.record_type===type);
+    if(type==='招生管道明細')imported.push(...quotaExtras);
+    const overrides=new Map(imported.map(row=>[row.record_id,row]));
     return withInlineEdits([...original.map(row=>overrides.get(row.record_id)||row),...imported.filter(row=>!original.some(source=>source.record_id===row.record_id))].filter(row=>includeExcluded||row.include!=='否')).map(row=>issuedRow(applyDanceQuota(row)));
   }
   function allAnnual(){return combinedRows(MODEL.annual_totals,'年度總計')}
@@ -4495,7 +4549,8 @@ if(advanced){
     $('trendMetric').value=vizState.heatMetric;$('healthSort').value=vizState.healthSort;$('riskMetric').value=vizState.riskMetric;$('channelMode').value=vizState.channelMode;
   }
   function updateChannelOptions(){
-    const options=state.level===GRADUATE_TOTAL_LEVEL?GRADUATE_TOTAL_CHANNEL_OPTIONS:(MODEL.channel_options?.[state.level]||[]);
+    const options=[...(state.level===GRADUATE_TOTAL_LEVEL?GRADUATE_TOTAL_CHANNEL_OPTIONS:(MODEL.channel_options?.[state.level]||[]))];
+    for(const row of [...customRows,...quotaExtras])if(row.year===116&&row.level===state.level&&row.record_type==='招生管道明細'&&row.include!=='否'&&!options.some(o=>o.name===row.channel))options.push({name:row.channel,group:row.channel_group});
     if(state.channel!=='全部'&&!options.some(item=>item.name===state.channel))state.channel='全部';
     const groups=['總量內','總量外'].map(group=>{const rows=options.filter(item=>item.group===group);return rows.length?'<optgroup label="'+group+'">'+rows.map(item=>'<option value="'+esc(item.name)+'">'+esc(item.label||item.name)+'</option>').join('')+'</optgroup>':''}).join('');
     els.channel.innerHTML='<option value="全部">全部招生管道</option>'+groups;els.channel.value=state.channel;els.channel.disabled=!options.length;
@@ -5141,6 +5196,7 @@ if(advanced){
     $('rewardNote').textContent='本頁資料狀態獨立於全站篩選。計算口徑：學士班的「報名人數」只加總單獨招生、申請入學；招生名額、錄取人數與註冊人數則加總總量內全部招生管道。碩士班與博士班加總甄試入學、一般考試；碩士在職專班若未提供管道明細，則以系所明細視為一般考試資料計算；七年一貫制合計男、女生資料。外加名額均不納入。';
   }
   function renderAll(){
+    refreshQuota116();
     refreshIssued();
     if(!featureBody.dataset.dirty||featureBody.dataset.dirty!=='true')renderAdmissionFeatures();
     renderFilingCheck();
