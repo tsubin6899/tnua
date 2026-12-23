@@ -29,6 +29,20 @@ function snapshot(data,n){
 const normalizeHeader=value=>value==='已編號'?'已產出准考證號':value
 const transferName='轉學考'
 const isTransfer=r=>r.c===transferName
+// 僅篩選統計視圖。完整 Excel、原始快照與版本紀錄仍使用 db.reports。
+const legacy116=new Map([
+ ['研究所碩士在職專班',new Set('A11 A21 A31 A32 A33 A34 A35 A36 A37 A38 A41 A42 A43 A44 A51 A71 A72 B10 C10'.split(' '))],
+ ['學校推薦甄試入學',new Set(['431'])],
+ ['學士後學士學位學程',new Set(['993','994'])]
+])
+function statisticalReports(reports){
+ return reports.filter(r=>!isTransfer(r)).flatMap(r=>{
+ const codes=r.y===116&&legacy116.get(r.c)
+ if(!codes)return [r]
+ const rows=r.rows.filter(row=>!codes.has(String(row[0])))
+ return rows.length?[{...r,rows,tot:[3,4,5].map(i=>sum(rows,i))}]:[]
+ })
+}
 const transferHeaders=['學年度','系所','年級','組別／主修','代碼','報名','已繳費','已產出准考證號','原表組別','快照日期']
 function transferSheet(data){
  const rows=data.reports.filter(isTransfer).sort((a,b)=>b.y-a.y).flatMap(({y,c,rows})=>{
@@ -363,9 +377,10 @@ function closingPanel(){
  const panel=$('annual-close'),box=$('close-body')
  panel.hidden=!web()||!db||ctx().page!=='data-detail'
  if(panel.hidden)return
- const years=uniq(db.reports.filter(r=>!isTransfer(r)).map(r=>r.y).filter(y=>y>=116)).sort((a,b)=>b-a)
+ const eligible=statisticalReports(db.reports)
+ const years=uniq(eligible.map(r=>r.y).filter(y=>y>=116)).sort((a,b)=>b-a)
  if(!years.includes(closeYear))closeYear=years[0]
- const reports=db.reports.filter(r=>r.y===closeYear&&!isTransfer(r))
+ const reports=eligible.filter(r=>r.y===closeYear)
  const report=reports.find(r=>r.c===closeChannel)||reports.find(r=>r.c===grad)||reports[0]
  if(!report){box.textContent='尚無 116 學年度以後的資料。';return}
  closeChannel=report.c
@@ -561,7 +576,7 @@ function draw(){
  return
  }
  if(page==='transfers'){drawTransfers();return}
- const reports=db.reports.filter(r=>!isTransfer(r))
+ const reports=statisticalReports(db.reports)
  const reminder=$('close-reminder'),due=julyYear()
  if(reminder){
  reminder.hidden=!web()||!due||due<116||!['overview','data-detail','applications'].includes(page)
@@ -603,6 +618,7 @@ function draw(){
  }
  if(!reg&&s.channel===transferName)s.channel=''
  const chosen=reports.filter(r=>r.y===y)
+ const omitted=!reg&&y===116?db.reports.filter(r=>r.y===y&&!isTransfer(r)).reduce((n,r)=>n+r.rows.length,0)-chosen.reduce((n,r)=>n+r.rows.length,0):0
  let controls=select('year','學年度',uniq(reports.map(r=>r.y)).reverse(),false)
  if(reg){if(![grad,'特殊選才','單獨招生'].includes(s.channel))s.channel=grad;controls+=select('channel','報到招生別',[grad,'特殊選才','單獨招生'],false)}
  else controls+=select('channel','招生項目',chosen.map(r=>r.c))
@@ -661,6 +677,7 @@ function draw(){
  root.innerHTML='<div class="ep"><header><div><small>招生進度　／　'+(reg?'REC250':'R009')+'　·　'+stamp+' 快照</small><h2>'+esc(label)+'</h2></div><div><button id="ep-reset">重設</button> <button id="ep-export">匯出 Excel</button> <button id="ep-print">列印</button></div></header><div class="ep-controls">'+controls+'</div>'+
  (raw.length?'<div class="ep-kpi">'+metrics.map(([k,v])=>'<div>'+k+'<strong>'+v.toLocaleString()+'</strong></div>').join('')+'</div>':'<p>'+empty+'</p>')+
  (reg?'':'<p>含跨考人次　｜　已產出准考證號不代表列印或到考。差額僅供查核。學制依名稱推定，學院按同名系所及名稱推定，僅供篩選。</p>')+
+ (omitted?'<details><summary>116 學年度全校統計已排除 '+omitted+' 筆舊制系組</summary>音樂與美術在職專班採現行研究所管道，音樂專業師資教育只計 761。戲劇 C10、舞蹈 431、學士後 993、994 不列入本年度統計。完整 Excel 仍保留原始紀錄。</details>':'')+
  (flags?'<details class="ep-warn"><summary>資料範圍與待查項目</summary>'+esc(flags)+'</details>':'')+chart+
  '<h3>明細　'+table.length+' 筆</h3><div class="ep-scroll"><table><thead><tr>'+heads.map((h,i)=>'<th><button data-sort="'+i+'">'+h+(i===sort?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+table.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
  if(!reg&&web()&&y>=116){
