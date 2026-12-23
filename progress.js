@@ -323,18 +323,20 @@ const signed=x=>x>0?'+'+x:String(x)
 const julyYear=()=>{const [year,month]=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date()).split('-').map(Number);return month===7?year-1911:null}
 function grouped(report){
  const groups=new Map(),c=report.c
- for(const [,name,g,a,b,z] of report.rows){
+ for(const [id,name,g,a,b,z] of report.rows){
+ const dance=report.y===116&&name.startsWith('舞蹈學系')&&annualRecords.dance116(c,id)
  let dept=name.trim(),level='學士班',channel=c
  if(c==='單獨招生'||c==='特殊選才'){
  dept=dept.replace(/\([甲乙]\)$/,'').replace('舞蹈學系七年一貫制(四年級)','舞蹈學系')
- if(c==='單獨招生'&&g.includes('原住民'))channel='原住民'
+ if(dance)channel=dance.channel
+ else if(c==='單獨招生'&&g.includes('原住民'))channel='原住民'
  }else if(c===grad||c===exam){
  level=dept.includes('博士')?'博士班':'碩士班'
  channel=c===grad?'甄試入學':'一般考試'
  if(dept.includes('碩士在職專班')){level='碩士在職專班';channel=''}
  }else if(c==='舞蹈學系七年一貫制'){
  level='七年一貫制';channel=''
- dept=c+(g.includes('男生')?'（男生）':g.includes('女生')?'（女生）':'')
+ dept=dance?dance.dept:c+(g.includes('男生')?'（男生）':g.includes('女生')?'（女生）':'')
  }else if(c==='學士後學士學位學程'){
  level='學士後學士（歷史）';channel='';dept=dept.replace(/學士學位學程$/,'')
  }
@@ -656,7 +658,17 @@ function draw(){
  const status=r=>!r[4]?'未錄取':r[6]?'仍有缺額':r[5]>r[7]?'遞補額滿':'正取額滿'
  if(reg&&s.status)raw=raw.filter(r=>status(r)===s.status)
  const n=s.detail==='管道'?1:s.detail==='系所'?2:4
- let rows=n===4?raw.slice():aggregate(raw,n,reg?[4,5,6,7,8]:[4,5,6])
+ const danceGroups=new Map()
+ const split=!reg&&y===116?raw.map(r=>{
+ const group=r[1].startsWith('舞蹈學系')&&annualRecords.dance116(r[0],r[3])
+ if(!group)return r
+ if(!danceGroups.has(group.label))danceGroups.set(group.label,{...group,items:[]})
+ danceGroups.get(group.label).items.push(r)
+ return [r[0],'舞蹈學系（'+group.label+'）',...r.slice(2)]
+ }):raw
+ const danceRows=[...danceGroups.values()].map(g=>[g.label,g.items.map(r=>r[3]).join('、'),g.quota,...[4,5,6].map(i=>sum(g.items,i))])
+ const danceHeads=['舞蹈學系','篩選代碼','招生名額','報名','已繳費','已產出准考證號']
+ let rows=n===4?raw.slice():aggregate(n===2?split:raw,n,reg?[4,5,6,7,8]:[4,5,6])
  if(!reg&&n===1&&!tests.length)for(const r of sources)if(!r.rows.length)rows.push([r.c,'','','',0,0,0])
  const nums=[4,5,6,7].map(i=>sum(raw,i)),[a,b,c,d]=nums
  const metrics=reg?[['錄取',a],['正取報到',d],['推算備取',b-d],['總報到',b],['缺額',c],['正取率',pct(d,a)],['含遞補',pct(b,a)]]:[['報名',a],['已繳費',b],['已產出准考證號',c],['繳費率',pct(b,a)],['准考證號產出率',pct(c,a)]]
@@ -701,6 +713,7 @@ function draw(){
  (reg?'':'<p>含跨考人次　｜　已產出准考證號不代表列印或到考。差額僅供查核。學制依名稱推定，學院按同名系所及名稱推定，僅供篩選。</p>')+
  (omitted?'<details><summary>116 學年度全校統計已排除 '+omitted+' 筆舊制系組</summary>音樂與美術在職專班採現行研究所管道，音樂專業師資教育只計 761。戲劇 C10、舞蹈 431、學士後 993、994 不列入本年度統計。完整 Excel 仍保留原始紀錄。</details>':'')+
  (youthNote?'<p class="ep-warn">'+esc(youthNote)+'</p>':'')+
+ (danceRows.length?'<details id="dance-quota" open><summary>舞蹈學系七年一貫制 · 對外招生名額</summary><p>430、440 共用 4 名。篩選單一性別時，人數依篩選顯示，名額仍為男女共用。</p><div class="ep-scroll"><table><thead><tr>'+danceHeads.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+danceRows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>':'')+
  (flags?'<details class="ep-warn"><summary>資料範圍與待查項目</summary>'+esc(flags)+'</details>':'')+chart+
  '<h3>明細　'+table.length+' 筆</h3><div class="ep-scroll"><table><thead><tr>'+heads.map((h,i)=>'<th><button data-sort="'+i+'">'+h+(i===sort?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+table.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
  if(!reg&&web()&&y>=116){
@@ -724,6 +737,7 @@ function draw(){
  const cols=['日期','學年度',...heads],list=table.map(r=>[stamp,y,...r])
  if(n===1){cols.splice(3,0,'系所');list.forEach(r=>r.splice(3,0,'全校'))}
  const sheets=[{name:reg?'正備取報到':'報名與繳費',headers:cols,rows:list}]
+ if(danceRows.length)sheets.push({name:'舞蹈對外招生',headers:danceHeads,rows:danceRows})
  if(history.length)sheets.push({name:'歷年趨勢',headers:['年度','管道','系所','報名','已繳費','已產出准考證號'],rows:history.map(([yr,...v])=>[yr,s.channel||'全部',s.department||'全部',...v])})
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([xlsx(sheets)]));a.download=label+'_'+stamp+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }

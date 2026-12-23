@@ -4227,9 +4227,37 @@ if(advanced){
   function ratio(a,b){return b?a/b:NaN}
   function totalFlowOutValue(row){return hasNumber(row.pre_return_out)&&hasNumber(row.post_return_out)?n(row.pre_return_out)+n(row.post_return_out):null}
   function optionalTotalFlowOut(rows){const values=rows.map(totalFlowOutValue).filter(value=>value!=null);return values.length?values.reduce((total,value)=>total+value,0):null}
+  // 116 對外招生。系所與年度總計是上層彙總，不再加入管道名額。
+  function dance116(channel,code){
+    if(channel==='舞蹈學系七年一貫制'){
+      if(code==='421')return {label:'一年級男生',quota:15,dept:channel+'（男生）'};
+      if(code==='422')return {label:'一年級女生',quota:15,dept:channel+'（女生）'};
+    }
+    if(channel==='單獨招生'){
+      if(code==='430'||code==='440')return {label:'四年級一般生',quota:4,channel:'單獨招生'};
+      if(code==='42a')return {label:'四年級原住民外加',quota:2,channel:'原住民'};
+    }
+    return null;
+  }
+  function applyDanceQuota(row){
+    if(Number(row.year)!==116||row.include==='否'||row.status!=='進行中')return row;
+    if(row.level==='七年一貫制'){
+      const first=['421','422'].map(id=>dance116('舞蹈學系七年一貫制',id));
+      if(row.record_type==='年度總計')return {...row,quota:first[0].quota+first[1].quota};
+      const group=first.find(g=>g.dept===row.department);
+      if(group&&row.record_type==='系所明細')return {...row,quota:group.quota};
+    }
+    if(row.level==='學士班'&&row.department==='舞蹈學系(單獨招生)'){
+      const general=dance116('單獨招生','430'),extra=dance116('單獨招生','42a');
+      if(row.record_type==='系所明細')return {...row,quota:general.quota};
+      const group=[general,extra].find(g=>g.channel===row.channel);
+      if(group&&row.record_type==='招生管道明細')return {...row,quota:group.quota};
+    }
+    return row;
+  }
   function combinedRows(original,type,includeExcluded=false){
     const imported=customRows.filter(row=>row.record_type===type),overrides=new Map(imported.map(row=>[row.record_id,row]));
-    return withInlineEdits([...original.map(row=>overrides.get(row.record_id)||row),...imported.filter(row=>!original.some(source=>source.record_id===row.record_id))].filter(row=>includeExcluded||row.include!=='否'));
+    return withInlineEdits([...original.map(row=>overrides.get(row.record_id)||row),...imported.filter(row=>!original.some(source=>source.record_id===row.record_id))].filter(row=>includeExcluded||row.include!=='否')).map(applyDanceQuota);
   }
   function allAnnual(){return combinedRows(MODEL.annual_totals,'年度總計')}
   function youthOwner(year){
@@ -4773,6 +4801,9 @@ if(advanced){
     if(!MODEL.quota_detail)return;setupQuotaDetailControls();const records=quotaDetailRows(),summaryRows=quotaDetailRows({ignoreScope:true}),pivot=buildQuotaDetailPivot(records),internal=sum(summaryRows.filter(row=>row.scope==='總量內名額'),'quota'),external=sum(summaryRows.filter(row=>row.scope==='外加名額'),'quota'),units=new Set(summaryRows.map(row=>row.level+'｜'+row.department+'｜'+row.group));
     const cards=[{label:'招生名額總量',value:fmt(internal),detail:quotaDetailState.year+' 學年度總量內名額',tone:'good'},{label:'外加名額',value:fmt(external),detail:'原住民、境外生等外加管道',tone:'warn'},{label:'系所／組數',value:fmt(units.size),detail:'依目前學制與系所篩選',tone:'good'},{label:'招生管道欄',value:fmt(pivot.columns.length),detail:'依名額性質分組後的欄數',tone:'good'}];$('quotaDetailKpis').innerHTML=cards.map(card=>'<article class="quota-stat '+card.tone+'"><div class="label">'+esc(card.label)+'</div><div class="value">'+esc(card.value)+'</div><div class="detail">'+esc(card.detail)+'</div></article>').join('');
     $('quotaDetailContext').textContent=quotaDetailState.year+'學年度｜'+(quotaDetailState.level==='全部'?'全部學制':quotaDetailState.level)+(quotaDetailState.scope==='全部'?'':'｜'+quotaDetailState.scope)+(quotaDetailState.department==='全部'?'':'｜'+quotaDetailState.department)+(quotaDetailState.channel==='全部'?'':'｜'+quotaDetailState.channel);$('quotaDetailRowCount').textContent='共 '+pivot.rows.length+' 個系所／組｜'+pivot.columns.length+' 個管道欄';
+    if(Number(quotaDetailState.year)===116&&records.some(r=>r.department==='舞蹈學系七年一貫制(學士班)')){
+      $('quotaDetailContext').textContent+='。舞蹈學系學士班的 30 名為名額調查表原值。對外招生另計一年級男女各 15 名、四年級男女共用 4 名及原住民外加 2 名，請勿與原表相加。';
+    }
     if(!pivot.columns.length){$('quotaDetailHead').innerHTML='<tr><th class="quota-pivot-college">學院</th><th class="quota-pivot-department">系所</th><th class="quota-pivot-group">組別</th><th>目前沒有招生管道</th></tr>';$('quotaDetailBody').innerHTML='<tr><td colspan="4" class="quota-empty">目前篩選沒有招生名額明細。</td></tr>';renderQuotaDetailCards(pivot);applyViewModes();return}
     $('quotaDetailHead').innerHTML='<tr><th class="quota-pivot-college" rowspan="2">學院</th><th class="quota-pivot-department" rowspan="2">系所</th><th class="quota-pivot-group" rowspan="2">組別</th>'+pivot.scopes.map(group=>'<th class="quota-pivot-scope '+(group.scope==='總量內名額'?'total':'external')+'" colspan="'+group.channels.length+'" scope="colgroup">'+esc(group.scope)+'</th>').join('')+'</tr><tr>'+pivot.scopes.flatMap(group=>group.channels.map(channel=>'<th class="quota-pivot-channel '+(group.scope==='總量內名額'?'total':'external')+'" scope="col">'+esc(channel)+'</th>')).join('')+'</tr>';
     const collegeSpans=new Map(),departmentSpans=new Map();pivot.rows.forEach(row=>{const collegeKey=quotaDetailCollegeKey(row),departmentKey=collegeKey+'｜'+row.level+'｜'+row.department;collegeSpans.set(collegeKey,(collegeSpans.get(collegeKey)||0)+1);departmentSpans.set(departmentKey,(departmentSpans.get(departmentKey)||0)+1)});const seenColleges=new Set(),seenDepartments=new Set();
@@ -5591,9 +5622,10 @@ if(advanced){
     return Number(row.year)>=116&&workflow.closings?.some(e=>e.y===Number(row.year)&&e.items.some(i=>i.id===row.record_id));
   }
   function closingRows(y){
-    return alignYouth(withInlineEdits(customRows.filter(r=>Number(r.year)===y)));
+    return alignYouth(withInlineEdits(customRows.filter(r=>Number(r.year)===y)).map(applyDanceQuota));
   }
   window.annualRecords={
+    dance116,
     youthOwner,
     rows:closingRows,
     history:()=>workflow.closings||[],
