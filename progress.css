@@ -67,3 +67,11 @@ body:is([data-active-page=applications],[data-active-page=arrival]) #main .panel
 #ep-storage [role=status]{font-weight:600}
 #ep-storage a{color:inherit;text-decoration:underline}
 @media print{#ep-owner-panel{display:none!important}}
+dialog.ep-transfer{width:min(32rem,90vw);max-height:85vh;margin:auto;border:1px solid #bdd4ce;border-radius:16px;padding:24px;background:white;color:#153f3c;box-shadow:0 16px 60px #1234}
+dialog.ep-transfer::backdrop{background:#102b3866}
+dialog.ep-transfer input{display:block;max-width:100%;margin:12px 0}
+dialog.ep-transfer p{line-height:1.7;overflow-wrap:anywhere}
+dialog.ep-transfer button,.ep-share{margin:4px 6px 4px 0}
+dialog.ep-transfer button:disabled{opacity:.5}
+.ep header>div:last-child{display:flex;flex-wrap:wrap;gap:5px}
+@media print{.ep-transfer,.ep-share{display:none!important}}

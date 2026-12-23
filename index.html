@@ -2098,6 +2098,8 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
   }
   async function parseWorkbook(arrayBuffer,progressMatrix=false) {
     const index = zipIndex(arrayBuffer);
+    const named = typeof progressMatrix === 'string';
+    if(named && [...index.entries.values()].reduce((n,e)=>n+e.uncompressedSize,0)>32*1024*1024)throw Error('分享檔解壓後超過 32 MB。');
     const workbookDoc = parseXml(await readZipText(index, 'xl/workbook.xml'), 'workbook');
     const relsDoc = parseXml(await readZipText(index, 'xl/_rels/workbook.xml.rels'), 'workbook relationships');
     const relationTargets = new Map(elements(relsDoc, 'Relationship').map(node => [node.getAttribute('Id'), node.getAttribute('Target')]));
@@ -2106,13 +2108,17 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       id: node.getAttribute('r:id') || node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || '',
     }));
     if (!sheets.length) throw new Error('Excel 沒有可讀取的工作表。');
-    const selected = sheets.find(sheet => sheet.name === '填寫資料') || sheets.find(sheet => sheet.name === '精確資料明細') || sheets[0];
+    if(!progressMatrix && sheets.some(s=>s.name==='管道核對') && window.importProgressExcel)return {progress:true};
+    const selected = named ? sheets.find(s=>s.name===progressMatrix) : sheets.find(sheet => sheet.name === '填寫資料') || sheets.find(sheet => sheet.name === '精確資料明細') || sheets[0];
+    if(!selected && progressMatrix==='版本紀錄')return null;
+    if(!selected)throw Error('缺少「'+progressMatrix+'」工作表，請選取完整的校內分享 Excel。');
     const target = relationTargets.get(selected.id);
     if (!target) throw new Error('找不到「填寫資料」工作表內容。');
     const sharedText = await readZipText(index, 'xl/sharedStrings.xml', false);
     const sharedStrings = sharedText ? elements(parseXml(sharedText, 'shared strings'), 'si').map(si => elements(si, 't').map(t => t.textContent || '').join('')) : [];
     const sheetPath = resolvePath('xl', target);
     const sheetDoc = parseXml(await readZipText(index, sheetPath), selected.name);
+    if(named && elements(sheetDoc,'f').length)throw Error('分享檔不可含公式。');
     const matrix = new Map();
     for (const rowNode of elements(sheetDoc, 'row')) {
       const rowNumber = Number(rowNode.getAttribute('r')) || matrix.size + 1;
@@ -5445,7 +5451,9 @@ if(advanced){
     const file=event.target.files?.[0];if(!file)return;
     if(file.size>32*1024*1024){$('excelStatus').textContent='完整 Excel 備份超過 32 MB。';event.target.value='';return}
     $('chooseImport').disabled=true;$('excelStatus').textContent='正在讀取全部 Excel 資料：'+file.name+'…';$('importReview').hidden=true;
-    try{const parsed=await XLSX.parseWorkbook(await file.arrayBuffer());renderImportPreview(file.name,validateImportedRows(parsed.rows))}
+    try{const parsed=await XLSX.parseWorkbook(await file.arrayBuffer())
+      if(parsed.progress){pendingImport=null;event.target.value='';$('excelStatus').textContent='已辨識為招生進度分享檔。';window.importProgressExcel(file);return}
+      renderImportPreview(file.name,validateImportedRows(parsed.rows))}
     catch(error){pendingImport=null;$('importReview').hidden=true;$('excelStatus').textContent='Excel 匯入失敗：'+error.message;event.target.value=''}
     finally{$('chooseImport').disabled=false}
   });

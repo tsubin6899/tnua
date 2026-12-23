@@ -18,8 +18,150 @@ function goManage(){
  location.hash='data-detail'
  requestAnimationFrame(()=>{$('ep-owner').open=true;$('ep-owner').scrollIntoView({block:'start'})})
 }
+const sharedKey='tnua-progress-share-v1'
+const shared=()=>web()&&!localStorage.getItem(cacheName)&&!!localStorage.getItem(sharedKey)
+function shareButton(parent){
+ if(!web()||localStorage.getItem(cacheName)||valid())return
+ const button=document.createElement('button')
+ button.type='button';button.className='ep-share'
+ button.textContent=shared()?'更新校內分享 Excel':'匯入校內分享 Excel'
+ button.onclick=()=>openShare()
+ parent.prepend(button)
+}
+function snapshot(data,n){
+ const result=structuredClone(data)
+ result.rounds??={['116|'+grad]:result.arrival}
+ for(const e of events.slice(0,n))applyAdmissionBatch(result,e)
+ return result
+}
+function fullSheets(db){
+ const reports=db.reports
+ return [
+ {name:'管道核對',headers:['日期','年度','管道','系所','報名','已繳費','已編號','系組列數','查核'],rows:reports.map(r=>[db.timestamps?.['applications'+r.y+'|'+r.c]||db.date,r.y,r.c,'全校',...r.tot,r.rows.length,note(r.y,r.c,r.tot)])},
+ {name:'報名系組',headers:['日期','年度','管道','代碼','系所','組別或主修','報名','已繳費','已編號'],rows:reports.flatMap(r=>r.rows.map(row=>[db.timestamps?.['applications'+r.y+'|'+r.c]||db.date,r.y,r.c,...row]))},
+ {name:'正備取報到',headers:['日期','年度','管道','系所','組別或主修','錄取','總報到','缺額','正取報到','備取生人數','報到狀況','推算備取報到'],rows:Object.entries(db.rounds).flatMap(([k,list])=>list.map(row=>[db.timestamps?.['arrival'+k]||db.date,...k.split('|'),...row,row[3]-row[5]]))}
+ ]
+}
+function downloadShare(n,archive){
+ const data=snapshot(base,n),sheets=fullSheets(data)
+ if(archive&&!base.rounds){
+ const history=events.slice(0,n).map(({kind,y,c,date,rows,tot})=>({kind,y,c,date,rows,tot}))
+ const json=JSON.stringify({...base,history})
+ const rows=json.match(/[\s\S]{1,8000}/gu).map((s,i)=>[i+1,'校內分享 v1','@'+s+'@'])
+ sheets.push({name:'版本紀錄',headers:['段次','系所','版本資料（請勿編輯）'],rows})
+ }
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([ctx().xlsx(sheets)]))
+ a.download=(archive?'招生進度_校內分享_':'招生進度全表_')+'第'+n+'版.xlsx';a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function verify(ok){if(!ok)throw Error('資料不完整或內容不符，請重新匯出校內分享 Excel。')}
+const dateOK=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d)
+const countOK=v=>Number.isSafeInteger(v)&&v>=0&&v<10000000
+const keyOf=(y,c)=>y+'|'+c
+function checkRows(rows,reg){
+ const ids=new Set()
+ for(const row of rows){
+ const start=reg?2:3,id=JSON.stringify(row.slice(0,start))
+ verify(Array.isArray(row)&&row.length===(reg?8:6)&&!ids.has(id)&&row.slice(0,start).every(x=>typeof x==='string'&&x.length<250)&&row[start-2].trim()&&row.slice(start,reg?7:6).every(countOK))
+ if(reg)verify(row[3]>=row[5]&&row[3]+row[4]===row[2]&&typeof row[7]==='string'&&/^(正取|備取\d+|)$/.test(row[7]))
+ ids.add(id)
+ }
+}
+async function readShare(file){
+ if(!/\.xlsx$/i.test(file.name)||file.size>32*1024*1024)throw Error('請選擇 32 MB 以內的 .xlsx 檔。')
+ const bytes=await file.arrayBuffer()
+ const read=name=>TNUAXlsx.parseWorkbook(bytes,name)
+ const matrices=[]
+ for(const name of ['管道核對','報名系組','正備取報到'])matrices.push(await read(name))
+ const record=await read('版本紀錄')
+ const [channels,groups,arrival]=matrices.map(m=>m.slice(1))
+ const reports=[],lookup=new Map(),rounds={},timestamps={}
+ for(const [date,y,c,,...values] of channels){
+ const key=keyOf(y,c)
+ verify(dateOK(date)&&Number.isInteger(y)&&y>=96&&y<=116&&typeof c==='string'&&c.trim()&&c.length<250&&!c.includes('|')&&!lookup.has(key))
+ const r={y,c,tot:values.slice(0,3),rows:[]}
+ reports.push(r);lookup.set(key,r);timestamps['applications'+key]=date
+ }
+ verify(reports.length===190&&groups.length>=3840&&arrival.length>=17)
+ for(const [,y,c,...row] of groups){
+ const r=lookup.get(keyOf(y,c));verify(r);r.rows.push(row)
+ }
+ for(const [date,y,c,...row] of arrival){
+ const key=keyOf(y,c)
+ verify(dateOK(date)&&+y===116&&lookup.has(key))
+ ;(rounds[key]??=[]).push(row.slice(0,8));timestamps['arrival'+key]=date
+ }
+ for(const r of reports){
+ checkRows(r.rows,false)
+ verify(r.tot.every((v,i)=>countOK(v)&&sum(r.rows,i+3)===v))
+ }
+ for(const list of Object.values(rounds))checkRows(list,true)
+ const first=rounds['116|'+grad];verify(first?.length>=17)
+ let data={reports,rounds,arrival:first,date:Object.values(timestamps).sort()[0],timestamps,history:[]}
+ if(record){
+ const raw=JSON.parse(record.slice(1).map(([i,tag,chunk],j)=>{
+ verify(i===j+1&&tag==='校內分享 v1'&&chunk.startsWith('@')&&chunk.endsWith('@'));return chunk.slice(1,-1)
+ }).join(''))
+ verify(dateOK(raw.date)&&Array.isArray(raw.history)&&raw.history.length<=2000)
+ data={date:raw.date,reports:raw.reports,arrival:raw.arrival,history:raw.history}
+ const original=JSON.stringify([raw.date,raw.reports.map(r=>[r.y,r.c,r.tot,r.rows]),raw.arrival])
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(original))
+ verify(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')==='e8e68bdf52446cc012628a4df1867657f9a852c6cc4b1dc279d5318a399a7f30')
+ data.reports=raw.reports.map(({y,c,rows,tot})=>({y,c,rows,tot}))
+ data.history=raw.history.map(({kind,y,c,date,rows,tot})=>{verify(dateOK(date)&&typeof c==='string');return {kind,y,c,date,rows,tot}})
+ }
+ const probe=structuredClone(data)
+ probe.rounds??={['116|'+grad]:probe.arrival}
+ for(const e of data.history)applyAdmissionBatch(probe,e)
+ fullSheets(probe).forEach(({headers,rows},i)=>{
+ const matrix=matrices[i]
+ verify(matrix.length===rows.length+1&&[headers,...rows].every((row,j)=>row.length===matrix[j].length&&row.every((v,k)=>String(v)===String(matrix[j][k]))))
+ })
+ return {data,summary:'96–116 學年度，共 '+reports.length+' 個年度與管道組合、'+groups.length+' 筆報名系組、'+arrival.length+' 筆報到明細。最新資料日期 '+Object.values(timestamps).sort().pop()+'，含 '+data.history.length+' 次更新。'}
+}
+function openShare(file){
+ if(!web()||valid()||localStorage.getItem(cacheName)){alert('本機已有管理員資料或正在管理，請使用其他瀏覽器設定檔匯入。');return}
+ const old=localStorage.getItem(sharedKey)
+ const dialog=document.createElement('dialog')
+ dialog.className='ep ep-transfer'
+ dialog.setAttribute('aria-labelledby','ep-transfer-title')
+ dialog.innerHTML='<h2 id="ep-transfer-title">匯入校內分享 Excel</h2><p>一次載入「報名與繳費」和「正備取報到」。請只使用校內可信來源的檔案。資料留在此瀏覽器，共用設定檔的人可查看與匯出。</p><label>選取完整分享檔 <input type="file" accept=".xlsx"></label><p role="status"></p><button disabled>確認匯入本機</button> <button>取消</button>'
+ document.body.append(dialog)
+ const input=dialog.querySelector('input'),msg=dialog.querySelector('p[role]'),[save,cancel]=dialog.querySelectorAll('button')
+ dialog.onclose=()=>dialog.remove();cancel.onclick=()=>dialog.close()
+ function commit(value){
+ try{
+ if(!web()||valid()||localStorage.getItem(cacheName)||old!==localStorage.getItem(sharedKey))throw Error('本機狀態已變更，請重新整理。')
+ if(value)localStorage.setItem(sharedKey,value)
+ else localStorage.removeItem(sharedKey)
+ for(const page of pages)state[page]={year:116,channel:grad,detail:'組別'}
+ sort=-1;feedback=value?'已匯入校內分享檔。':'已清除校內分享資料。'
+ dialog.close();loadDevice();draw()
+ if(value&&!pages.includes(ctx().page))location.hash='applications'
+ }catch(e){msg.textContent=e.name==='QuotaExceededError'?'瀏覽器空間不足，未更新資料。':e.message}
+ }
+ if(old){
+ const clear=document.createElement('button');clear.textContent='清除本機分享資料'
+ clear.onclick=()=>{if(confirm('確定清除此瀏覽器的兩個招生進度分頁資料？'))commit(null)}
+ dialog.append(clear)
+ }
+ async function preview(f){
+ save.disabled=true;input.disabled=true;msg.textContent='正在核對工作表與系組總計…'
+ try{
+ const {data,summary}=await readShare(f)
+ msg.textContent=f.name+'　'+summary+(old?' 確認後將取代本機原有的分享資料。':'')
+ save.onclick=()=>commit(JSON.stringify(data));save.disabled=false
+ }catch(e){msg.textContent='未匯入。'+e.message}
+ finally{input.disabled=false;input.value=''}
+ }
+ input.onchange=()=>{if(input.files.length)preview(input.files[0])}
+ dialog.showModal();if(file)preview(file)
+}
+window.importProgressExcel=openShare
+
 function loadDevice(){
- const text=localStorage.getItem(cacheName)||''
+ const text=localStorage.getItem(cacheName)||localStorage.getItem(sharedKey)||''
  if(text===cached)return
  if(text)initialize(JSON.parse(text))
  else{db=base=null;events=[];revision=0}
@@ -58,6 +200,8 @@ function owner(){
  (db?'<p>已儲存 '+db.reports.length+' 組招生項目，'+events.length+' 次更新。 <a href="#applications">報名與繳費</a> · <a href="#arrival">正備取報到</a></p>':'<p>尚未儲存招生進度。</p>')+
  '<p role="status" id="ep-msg"></p>'
  const msg=$('ep-msg');msg.textContent=feedback
+ shareButton(root)
+ if(shared())return
  if(!valid()){
  const form=document.createElement('form');form.className='ep ep-auth'
  form.innerHTML='<h3>管理員登入</h3><p>僅供更新資料。請使用招生網站個人登入碼，勿輸入校務系統密碼。</p><label>帳號<input required autocomplete="username" name="username"></label><label>個人登入碼<input type="password" name="code" required autocomplete="current-password"></label><button>登入管理</button><p role="alert"></p>'
@@ -140,20 +284,18 @@ function owner(){
  root.append(clear)
  }
 }
-window.addEventListener('storage',e=>{if(web()&&(e.key===cacheName||e.key===null)){loadDevice();draw()}})
+window.addEventListener('storage',e=>{if(web()&&(e.key===cacheName||e.key===sharedKey||e.key===null)){loadDevice();draw()}})
 window.addEventListener('pagehide',()=>{if(webUser)lock()})
 document.addEventListener('visibilitychange',()=>{if(webUser&&!valid())lock()})
 
 
 function initialize(x){
  events=local?JSON.parse(localStorage.getItem('tnua-progress-20261223')||'[]'):x.history||[]
- base={reports:x.reports,arrival:x.arrival,date:x.date}
+ base={reports:x.reports,arrival:x.arrival,date:x.date,...(x.rounds?{rounds:x.rounds,timestamps:x.timestamps}:{})}
  rebuild(events.length)
 }
 function rebuild(n){
- db=structuredClone(base)
- db.rounds={['116|'+grad]:db.arrival}
- for(const e of events.slice(0,n))applyAdmissionBatch(db,e)
+ db=snapshot(base,n)
  revision=n
  draw()
 }
@@ -189,8 +331,8 @@ function draw(){
  for(const id of pages){$(id).replaceChildren();$(id).onclick=$(id).onchange=null}
  if(!db){
  if(pages.includes(page)&&web()){
- $(page).innerHTML='<div class="ep"><h2>這個瀏覽器尚無招生進度資料</h2><p>有本機資料即可直接查閱。請由管理員至「資料明細」底部更新。</p><button id="ep-go">前往資料明細</button></div>'
- $('ep-go').onclick=goManage;return
+ $(page).innerHTML='<div class="ep"><h2>這個瀏覽器尚無招生進度資料</h2><p>選取校內提供的完整 Excel，即可同時查看報名、繳費、准考證與正備取報到。免登入，資料只儲存在此瀏覽器。</p><button id="ep-go">前往資料明細</button></div>'
+ shareButton($(page).querySelector('.ep'));$('ep-go').onclick=goManage;return
  }
  if(pages.includes(page))$(page).textContent=err||(['file','editor','admin'].includes(role)?'讀取中…':'請使用本機版，或登入中央模式的管理員、編輯者帳號查看內部統計。')
  return
@@ -287,15 +429,18 @@ function draw(){
  const full=document.createElement('button')
  full.textContent='匯出歷年全表'
  $('ep-print').before(full)
- full.onclick=()=>{
- const sheets=[
- {name:'管道核對',headers:['日期','年度','管道','系所','報名','已繳費','已編號','系組列數','查核'],rows:reports.map(r=>[db.timestamps?.['applications'+r.y+'|'+r.c]||db.date,r.y,r.c,'全校',...r.tot,r.rows.length,note(r.y,r.c,r.tot)])},
- {name:'報名系組',headers:['日期','年度','管道','代碼','系所','組別或主修','報名','已繳費','已編號'],rows:reports.flatMap(r=>r.rows.map(row=>[db.timestamps?.['applications'+r.y+'|'+r.c]||db.date,r.y,r.c,...row]))},
- {name:'正備取報到',headers:['日期','年度','管道','系所','組別或主修','錄取','總報到','缺額','正取報到','備取生人數','報到狀況','推算備取報到'],rows:Object.entries(db.rounds).flatMap(([k,list])=>list.map(row=>[db.timestamps?.['arrival'+k]||db.date,...k.split('|'),...row,row[3]-row[5]]))}
- ]
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([xlsx(sheets)]));a.download='招生進度全表_第'+revision+'版.xlsx';a.click()
- setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ full.onclick=()=>downloadShare(revision,false)
+ $('ep-export').textContent='匯出目前篩選'
+ const share=document.createElement('button')
+ share.textContent='匯出校內分享 Excel'
+ share.title='包含兩個分頁的所有年度、管道及歷次版本，使用最新資料，不受篩選影響'
+ share.onclick=()=>downloadShare(events.length,true)
+ full.after(share)
+ shareButton(full.parentNode)
+ if(shared()){
+ const info=document.createElement('p')
+ info.textContent='校內分享資料已儲存在此瀏覽器。可切換分頁查看，或重新匯入新版檔案。'
+ root.querySelector('header').after(info)
  }
  root.onchange=e=>{const k=e.target.dataset.k;if(k){s[k]=e.target.value;sort=-1;draw();$('ep-'+k).focus()}}
  root.onclick=e=>{
@@ -321,7 +466,7 @@ function logoutButton(parent){
 
 function manage(root,s,kind,y,reg,stamp,xlsx){
  const c=s.channel
- const can=(local||role==='admin')&&revision===events.length&&c&&c!=='test'&&(!reg||y===116)
+ const can=!shared()&&(local||role==='admin')&&revision===events.length&&c&&c!=='test'&&(!reg||y===116)
  const names=reg?['系所','組別','錄取','總報到','缺額','正取報到','備取生人數','報到狀況']:['代碼','系所','組別','報名','已繳費','已編號']
  const src=reg?db.rounds[y+'|'+c]||[]:db.reports.find(r=>r.y===y&&r.c===c)?.rows||[]
  const offset=reg?2:3,count=reg?5:3
@@ -330,7 +475,7 @@ function manage(root,s,kind,y,reg,stamp,xlsx){
  const panel=document.createElement('details')
  panel.className='ep-management'
  panel.innerHTML='<summary>歷次快照與更新　·　第 '+revision+' 版</summary><label>回看版本 <select id="ep-rev">'+[db.date+' 原始 EIP',...events.map(e=>e.date+' '+e.y+' '+e.c+(e.kind==='arrival'?' 報到':' 報名'))].map((v,i)=>'<option value="'+i+'" '+(i===revision?'selected':'')+'>'+i+'　'+esc(v)+'</option>').join('')+'</select></label>'+
- (can?'<p>整個管道更新，不受系所篩選影響。保留原列，按 EIP 填入最新數字及末列總計。僅接受本頁範本。'+(webUser?'更新只保存在本瀏覽器，共用此設定檔者可查閱。':local?'更新只存在此瀏覽器。':'儲存後中央模式共用。')+'</p><button id="ep-form">下載更新範本</button> <label>快照日期 <input id="ep-date" type="date" min="'+stamp+'" value="'+stamp+'"></label> <input id="ep-file" aria-label="載入更新範本" type="file" accept=".xlsx"><p role="status" id="ep-preview"></p><button id="ep-commit" disabled>覆核並新增快照</button>':'<p>更新時請在最新版選擇單一管道，使用本機版或中央管理員帳號。</p>')
+ (can?'<p>整個管道更新，不受系所篩選影響。保留原列，按 EIP 填入最新數字及末列總計。僅接受本頁範本。'+(webUser?'更新只保存在本瀏覽器，共用此設定檔者可查閱。':local?'更新只存在此瀏覽器。':'儲存後中央模式共用。')+'</p><button id="ep-form">下載更新範本</button> <label>快照日期 <input id="ep-date" type="date" min="'+stamp+'" value="'+stamp+'"></label> <input id="ep-file" aria-label="載入更新範本" type="file" accept=".xlsx"><p role="status" id="ep-preview"></p><button id="ep-commit" disabled>覆核並新增快照</button>':shared()?'<p>請向管理員索取新版校內分享 Excel。</p>':'<p>更新時請在最新版選擇單一管道，使用本機版或中央管理員帳號。</p>')
  root.querySelector('.ep').append(panel)
  $('ep-rev').onchange=e=>{rebuild(+e.target.value);root.querySelector('.ep-management').open=true}
  if(!can)return
