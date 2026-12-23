@@ -160,6 +160,22 @@ dialog.ep-transfer button:disabled{opacity:.5}
 .tr-key span:last-child:before{background:#5888bd}
 #transfers .ep-kpi div{flex-basis:116px}
 #transfers .ep-controls label{flex-basis:180px}
+.tr-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+.tr-cards article{padding:16px 20px;border-radius:12px;background:#14374b;color:#fff;font-size:14px}
+.tr-cards article:nth-child(2){background:#155954}
+.tr-cards strong{display:block;font-size:24px;margin:6px 0;color:#f6d59b}
+.tr-lines,.tr-heat,.tr-grid{overflow:auto;margin:12px 0;max-height:380px}
+.tr-lines svg{min-width:680px;width:100%;max-height:360px;font-size:12px;fill:currentColor}
+.tr-heat>div{display:flex;width:max-content;align-items:center;gap:4px;margin:4px 0}
+.tr-heat b{width:60px}
+.ep .tr-heat button{width:64px;font-size:12px;line-height:1.6}
+.ep .tr-heat button.yes{background:#166960;color:white}
+.ep .tr-heat button.zero{background:#faebce;color:#684312}
+.ep .tr-heat button.off{background:#dee5eb;color:#283f55}
+.ep .tr-heat button.na{border-style:dashed}
+.ep .tr-heat button:hover{outline:2px solid #c38a37;outline-offset:-2px}
+#transfers .ep-scroll td:nth-child(5){color:#946622;font-weight:bold}
+@media print{.tr-lines,.tr-heat,.tr-grid{overflow:visible;max-height:none}.tr-heat>div{flex-wrap:wrap;width:auto}}
 #transfers th{position:sticky;top:0;background:var(--paper,#fff)}
 body.night #transfers th{background:#14273d;color:#fff}
 @media print{#transfers .ep-chart,#transfers .tr-key{display:none}#transfers th{position:static}}

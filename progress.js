@@ -64,18 +64,93 @@ function statisticalReports(reports){
  return rows.length?[{...r,rows,tot:[3,4,5].map(i=>sum(rows,i))}]:[]
  })
 }
-const transferHeaders=['學年度','系所','年級','組別／主修','代碼','報名','已繳費','已產出准考證號','原表組別','快照日期']
-function transferSheet(data){
+const oldTransferHeaders=['學年度','系所','年級','組別／主修','代碼','報名','已繳費','已產出准考證號','原表組別','快照日期']
+const transferHeaders=[...oldTransferHeaders,'實際招生年級','大學相當年級','學制','招生狀態','年級對應說明']
+transferHeaders[2]='原表年級'
+const trLevels=['大二','大三']
+function trGrade(y,dept,grade,a){
+ const dance=dept.startsWith('舞蹈學系')
+ const early=y>=101&&y<=103
+ const digit=grade.replace('2','二').replace('3','三').replace('5','五').replace('6','六')
+ const traditional=y===106&&dept==='傳統音樂學系'&&grade==='未註明'
+ const actual=early||traditional?'二年級':dance?({'二年級':'五年級','三年級':'六年級'}[digit]||digit):digit
+ const equivalent=({'二年級':'大二','三年級':'大三',...(dance?{'五年級':'大二','六年級':'大三'}:{})})[actual]||'待確認'
+ return [actual,equivalent,dance?'七年一貫制':'學士班',a?'有報名':'報名 0 人',early?'依 101–103 學年度招生規則':traditional?'依 106 學年度傳統音樂學系招生規則':equivalent==='待確認'?'原表年級待確認':dance?'七年一貫制'+actual+'相當於'+equivalent:'依原表年級']
+}
+const trNo=(yr,lv)=>yr>=101&&yr<=103&&lv==='大三'
+const trStats=list=>[5,6,7].map(i=>list.length?sum(list,i):null)
+const trFmt=n=>n==null?'—':typeof n==='number'?n.toLocaleString('zh-TW'):esc(n)
+function transferAnalysis(rows,pool,selected,channels,f){
+ const years=channels.map(r=>r.y),levels=f.eq?[f.eq]:[...trLevels,...(pool.some(r=>r[11]==='待確認')?['待確認']:[])]
+ const at=(yr,lv)=>pool.filter(r=>r[0]===yr&&(!lv||r[11]===lv))
+ const state=(yr,lv,list)=>trNo(yr,lv)?'未招生':!list.length?'待確認':sum(list,5)?'有報名':'報名 0 人'
+ const annual=[],changes=[],units=[]
+ const allYears=f.year?[+f.year]:years.slice().reverse()
+ for(const yr of years)for(const lv of levels){
+  const list=at(yr,lv),v=trStats(list),old=trStats(at(yr-1,lv))
+  annual.push([yr,lv,state(yr,lv,list),...v.map(x=>x??'—')])
+  if(!allYears.includes(yr))continue
+  for(let i=0;i<3;i++){
+   const diff=delta(v[i],old[i])
+   changes.push([yr,lv,compareNames[i],old[i]??'—',v[i]??'—',diff??'—',old[i]&&diff!=null?(100*diff/old[i]).toFixed(2)+'%':'—',state(yr,lv,list)])
+  }
+  for(const dept of uniq(list.map(r=>r[1]))){
+   const part=list.filter(r=>r[1]===dept)
+   const key=JSON.stringify([yr,dept,lv])
+   const full=part.length===rows.filter(r=>r[0]===yr&&r[1]===dept&&r[11]===lv).length&&lv!=='待確認'
+   const q=full?annualRecords.transferQuota(key):null
+   const counts=trStats(part)
+   units.push([yr,dept,lv,...counts,q??'—',q?(counts[0]/q).toFixed(2)+' 倍':'—',full?key:''])
+  }
+ }
+ const cards=levels.map(lv=>{
+  const list=selected.filter(r=>r[11]===lv)
+  const values=trStats(list)
+  const label=lv==='大二'?'大二 · 含舞蹈五年級':lv==='大三'?'大三 · 含舞蹈六年級':'年級待確認'
+  return '<article><b>'+label+'</b><strong>'+(list.length?trFmt(values[0])+' 人次':state(+f.year,lv,list))+'</strong>報名 ／ 繳費 ／ 產號　'+values.map(trFmt).join(' ／ ')+'</article>'
+ }).join('')
+ const colors=['#294e73','#128073','#ba7518','#857496']
+ const axis=['全部',...levels]
+ const data=years.map(yr=>axis.map((lv,i)=>trStats(at(yr,i?lv:null))[0]))
+ const max=Math.max(1,...data.map(t=>t[0]||0))
+ const x=i=>52+i*655/Math.max(1,years.length-1),h=v=>185-150*v/max
+ let svg='<svg viewBox="0 0 748 370" role="img" aria-label="歷年報名趨勢及相當年級分布">'
+ for(const n of [0,0.5,1])svg+='<path d="M46 '+h(max*n)+'H727" stroke="#dce6e5"/><text x="40" text-anchor="end" y="'+(h(max*n)+4)+'">'+Math.round(max*n)+'</text>'
+ axis.forEach((lv,j)=>{
+  data.forEach((t,i)=>{
+   const v=t[j],prev=data[i-1]?.[j]
+   if(v==null)return
+   if(prev!=null&&years[i-1]+1===years[i])svg+='<path fill="none" stroke="'+colors[j]+'" stroke-width="2" '+(!j?'stroke-dasharray="4 3"':'')+' d="M'+x(i-1)+' '+h(prev)+'L'+x(i)+' '+h(v)+'"/>'
+   const tip='<title>'+years[i]+' 年 '+lv+' 報名 '+v+'</title>'
+   svg+='<circle cx="'+x(i)+'" cy="'+h(v)+'" r="'+(j?3:5)+'" fill="'+colors[j]+'">'+tip+'</circle>'
+   if(j)svg+='<rect x="'+(x(i)-10)+'" y="'+(342-107*t.slice(1,j+1).reduce((a,b)=>a+b,0)/max)+'" width="20" height="'+107*v/max+'" fill="'+colors[j]+'">'+tip+'</rect>'
+  })
+ })
+ years.forEach((yr,i)=>{svg+='<text text-anchor="middle" x="'+x(i)+'" y="207">'+yr+'</text><text text-anchor="middle" x="'+x(i)+'" y="360">'+yr+'</text>'})
+ svg+='</svg>'
+ const heat=levels.map(lv=>'<div><b>'+lv+'</b>'+annual.filter(r=>r[1]===lv).map(([yr,,status,v])=>'<button type="button" data-tr-year="'+yr+'" title="'+yr+' '+lv+' '+status+'" class="'+(v==='—'?(status==='未招生'?'off':'na'):v?'yes':'zero')+'">'+yr+'<br>'+(v==='—'?status:v)+'</button>').join('')+'</div>').join('')
+ const sheets=[
+ {name:'相當年級統計',headers:['學年度','大學相當年級','招生狀態','報名','已繳費','已產出准考證號'],rows:annual},
+ {name:'前一學年度比較',headers:['學年度','大學相當年級','項目','前一年','本年','增減','增減率','本年狀態'],rows:changes},
+ {name:'系所倍率',headers:['學年度','系所','大學相當年級','報名','已繳費','已產出准考證號','名額','報名倍率'],rows:units.map(r=>r.slice(0,-1))}]
+ const grid=(s,editable)=>'<div class="tr-grid" tabindex="0"><table><thead><tr>'+s.headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map((r,i)=>'<tr>'+r.map((v,j)=>'<td>'+(editable&&j===6&&units[i][8]?'<button type="button" data-seat="'+i+'">'+(v==='—'?'填名額':v)+'</button>':trFmt(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+ const html='<div class="tr-cards">'+cards+'</div><section class="tr-stats"><h3>報名趨勢與年級分布</h3><p>'+axis.map((v,i)=>'<b style="color:'+colors[i]+'">● '+v+'</b>').join('　')+'　依目前篩選跨年度比較，缺資料不連線。</p><div class="tr-lines">'+svg+'</div><h3>歷年招生狀態</h3><p>綠色為報名人次，金色 0 表示快照中無人報名。未招生與資料待確認不計增減。</p><div class="tr-heat">'+heat+'</div><details open><summary>前一學年度比較</summary>'+grid(sheets[1])+'</details><details open><summary>系所比較與報名倍率</summary><p>依年度、系所和相當年級登錄轉學考名額。未填名額、僅篩選部分組別或年級未明時不計倍率。</p>'+grid(sheets[2],true)+'</details></section>'
+ return {html,sheets,units}
+}
+function transferSheet(data,legacy=false){
  const rows=data.reports.filter(isTransfer).sort((a,b)=>b.y-a.y).flatMap(({y,c,rows})=>{
  const stamp=data.timestamps?.['applications'+y+'|'+c]||data.date
  return rows.map(([code,dept,raw,...counts])=>{
  const match=raw.trim().match(/^(七年一貫制)?([一二三四五六七八九十0-9]+年級)(.*)$/)
  const grade=match?match[2]:'未註明'
  const group=(match?match[3]:raw).trim().replace(/^[（(]([^()（）]*)[）)]$/,'$1').replace(/\s+[（(]/g,'（').replace(/\)$/,'）')
- return [y,dept,grade,(match?.[1]||'')+(group||(!match?.[1]?'未分組':'')),code,...counts,raw,stamp]
+ const original=[y,dept,grade,(match?.[1]||'')+(group||(!match?.[1]?'未分組':'')),code,...counts,raw,stamp]
+ if(legacy)return original
+ original[3]=group||'未分組'
+ return [...original,...trGrade(y,dept,grade,counts[0])]
  })
  })
- return {name:transferName,headers:transferHeaders,rows}
+ return {name:transferName,headers:legacy?oldTransferHeaders:transferHeaders,rows}
 }
 let transferFilter={},transferSort=-1,transferDir=1
 function drawTransfers(){
@@ -85,9 +160,9 @@ function drawTransfers(){
  const years=channels.map(r=>String(r.y))
  if(!years.includes(f.year))f.year=''
  const select=(k,label,opts)=>'<label>'+label+'<select id="tr-'+k+'" data-filter="'+k+'"><option value="">全部</option>'+
- opts.map(v=>'<option '+(f[k]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'
+ opts.map(v=>'<option value="'+esc(v)+'" '+(f[k]===v?'selected':'')+'>'+esc(k==='eq'&&v==='大二'?'大二（含舞蹈五年級）':k==='eq'&&v==='大三'?'大三（含舞蹈六年級）':v)+'</option>').join('')+'</select></label>'
  let controls=select('year','學年度',years.slice().reverse()),pool=rows
- for(const [i,k] of [[1,'dept'],[2,'grade'],[3,'group']]){
+ for(const [i,k] of [[11,'eq'],[1,'dept'],[10,'grade'],[3,'group']]){
  const opts=uniq(pool.map(r=>r[i])).sort((a,b)=>a.localeCompare(b,'zh-TW',{numeric:true}))
  if(!opts.includes(f[k]))f[k]=''
  controls+=select(k,transferHeaders[i],opts)
@@ -107,28 +182,36 @@ function drawTransfers(){
  const metrics=[['報名人次',a],['已繳費',b],['已產出准考證號',z],['繳費率',pct(b,a)],['准考證號產出率',pct(z,a)]]
  const table=selected.slice()
  if(transferSort>=0)table.sort((r,s)=>transferDir*String(r[transferSort]).localeCompare(String(s[transferSort]),'zh-TW',{numeric:true}))
- const th=transferHeaders.map((h,i)=>'<th scope="col" aria-sort="'+(i!==transferSort?'none':transferDir>0?'ascending':'descending')+'"><button data-tr-sort="'+i+'">'+h+(i===transferSort?(transferDir>0?' ↑':' ↓'):'')+'</button></th>').join('')
+ const analysis=transferAnalysis(rows,pool,selected,channels,f)
+ const order=[0,1,10,11,12,3,4,5,6,7,13,2,8,14,9]
+ const th=order.map(i=>'<th scope="col" aria-sort="'+(i!==transferSort?'none':transferDir>0?'ascending':'descending')+'"><button data-tr-sort="'+i+'">'+transferHeaders[i]+(i===transferSort?(transferDir>0?' ↑':' ↓'):'')+'</button></th>').join('')
  const missing=channels.filter(r=>!r.rows.length).map(r=>r.y)
  const title=(f.year?f.year+' 學年度':'歷年')+'轉學考'
  root.innerHTML='<div class="ep"><header><div><small>R009　／　獨立統計 · 不計入新生招生及年度結算</small><h2>'+title+'</h2></div><div><button id="tr-reset">重設</button><button id="tr-export" '+(!table.length?'disabled':'')+'>匯出目前篩選</button><button id="tr-print">列印</button></div></header>'+
  '<div class="ep-controls">'+controls+'</div>'+
  (selected.length?'<div class="ep-kpi">'+metrics.map(([k,v])=>'<div>'+k+'<strong>'+v.toLocaleString()+'</strong></div>').join('')+'</div>':'<p class="ep-warn">此條件沒有系組明細，無法計算人數。</p>')+
- '<p>'+(missing.length?missing.join('、')+' 學年度原表無系組明細。':'')+'年級依原表拆分，未註明時保留原組別。全零資料僅反映快照當時的進度。</p>'+
+ '<p>'+(missing.length?missing.join('、')+' 學年度原表無系組明細。':'')+'101–103 學年度僅招大二。106 學年度傳統音樂學系未標年級的 5 筆列入大二。舞蹈五、六年級分別相當於大二、大三。原表年級及組別另列。</p>'+analysis.html+
  '<h3>歷年趨勢</h3><p>依系所、年級及組別篩選。點選年度查看明細，再按一次回到歷年。</p><div class="ep-chart">'+chart+'</div>'+
  '<div class="tr-key"><span>報名</span><span>已繳費</span><span>已產出准考證號</span></div>'+
- '<h3>系組明細 · '+table.length+' 筆</h3><div class="ep-scroll" tabindex="0" aria-label="轉學考系組明細"><table><thead><tr>'+th+'</tr></thead><tbody>'+table.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
+ '<h3>系組明細 · '+table.length+' 筆</h3><div class="ep-scroll" tabindex="0" aria-label="轉學考系組明細"><table><thead><tr>'+th+'</tr></thead><tbody>'+table.map(r=>'<tr>'+order.map(i=>'<td>'+esc(r[i])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
  const render=id=>{drawTransfers();$(id)?.focus({preventScroll:true})}
  root.onchange=e=>{const k=e.target.dataset.filter;if(k){f[k]=e.target.value;render(e.target.id)}}
  root.onclick=e=>{
  const t=e.target.closest('button');if(!t)return
  const {trYear,trSort}=t.dataset
+ if(t.dataset.seat!==undefined){
+ const unit=analysis.units[+t.dataset.seat]
+ const value=prompt(unit.slice(0,3).join(' · ')+' 轉學考名額（留白清除）',unit[6]==='—'?'':String(unit[6]))
+ if(value==null)return
+ try{annualRecords.saveTransferQuota(unit[8],value.trim()?Number(value):null);drawTransfers()}catch(err){alert(err.message)}
+ }
  if(trYear){f.year=f.year===trYear?'':trYear;render('tr-year')}
  if(trSort!==undefined){transferDir=transferSort===+trSort?-transferDir:1;transferSort=+trSort;drawTransfers();root.querySelector('[data-tr-sort="'+trSort+'"]').focus({preventScroll:true})}
  if(t.id==='tr-reset'){transferFilter={};transferSort=-1;render('tr-reset')}
  if(t.id==='tr-print')window.print()
  if(t.id==='tr-export'){
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([ctx().xlsx([{name:'轉學考篩選',headers:transferHeaders,rows:table}])]))
+ a.href=URL.createObjectURL(new Blob([ctx().xlsx([{name:'轉學考篩選',headers:transferHeaders,rows:table},...analysis.sheets])]))
  a.download=title+'明細.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  }
@@ -240,7 +323,8 @@ async function readShare(file){
  })
  const detail=transferSheet(probe)
  if(transfer){
- const expected=[detail.headers,...detail.rows]
+ const format=transfer[0]?.length===oldTransferHeaders.length?transferSheet(probe,true):detail
+ const expected=[format.headers,...format.rows]
  if(transfer.length!==expected.length||expected.some((r,i)=>r.length!==transfer[i].length||r.some((v,j)=>String(v)!==String(transfer[i][j]))))throw Error('轉學考工作表與報名系組不一致，未匯入。')
  }
  return {data,summary:'含轉學考 '+detail.rows.length+' 筆（獨立統計）。96–'+Math.max(...reports.map(r=>r.y))+' 學年度，共 '+reports.length+' 個年度與管道組合、'+groups.length+' 筆報名系組、'+arrival.length+' 筆報到明細。最新資料日期 '+Object.values(timestamps).sort().pop()+'，含 '+data.history.length+' 次更新。'}

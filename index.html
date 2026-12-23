@@ -1697,8 +1697,11 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
         const row = index+1;
         return `<row r="${row}">${cells.map((value, col) => inlineCell(columnName(col)+row, value, index===0?4:5)).join('')}</row>`;
       }).join('');
-      const departmentColumn = sheet.headers.indexOf('系所')+1;
-      files.push({name:`xl/worksheets/sheet${offset+i+1}.xml`,data:`<worksheet xmlns="${main}"><cols><col min="1" max="${departmentColumn-1}" width="19" customWidth="1"/><col min="${departmentColumn}" max="${departmentColumn}" width="38" customWidth="1"/><col min="${departmentColumn+1}" max="${sheet.headers.length}" width="13" customWidth="1"/></cols><sheetData>${rows}</sheetData></worksheet>`});
+      const cols=sheet.headers.map((h,j)=>{
+        const width=h==='系所'||h==='年級對應說明'?38:h==='原表組別'||h==='組別／主修'?28:Math.max(15,h.length*2+5);
+        return `<col min="${j+1}" max="${j+1}" width="${width}" customWidth="1"/>`;
+      }).join('');
+      files.push({name:`xl/worksheets/sheet${offset+i+1}.xml`,data:`<worksheet xmlns="${main}"><cols>${cols}</cols><sheetData>${rows}</sheetData></worksheet>`});
     });
   }
   function createDetailWorkbook(rows, systemRows = [], progress = []) {
@@ -5626,6 +5629,18 @@ if(advanced){
     return alignYouth(withInlineEdits(customRows.filter(r=>Number(r.year)===y)).map(applyDanceQuota));
   }
   window.annualRecords={
+    transferQuota(key){
+      const value=workflow.transferQuotas?.[key];
+      return Number.isSafeInteger(value)&&value>0?value:null;
+    },
+    saveTransferQuota(key,value){
+      if(!canManage()||closingStale)throw Error('目前唯讀或其他分頁已更新，請重新整理。');
+      const next=workflowPayload(),quotas={...next.transferQuotas};
+      if(value===null)delete quotas[key];
+      else if(Number.isSafeInteger(value)&&value>0&&value<=9999)quotas[key]=value;
+      else throw Error('名額須為正整數。');
+      saveWorkflow({...next,transferQuotas:quotas});
+    },
     quotaRows:()=>MODEL.quota_detail?.records||[],
     dance116,
     youthOwner,
