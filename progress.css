@@ -1,4 +1,19 @@
 #applications,#arrival,#transfers,#eipSummary{grid-column:1/-1;min-width:0;max-width:100%}
+#arrival .ep-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:520px){#arrival .ep-kpi{gap:12px;padding:12px}#arrival .ep-kpi div{font-size:12px}body #arrival .ep-kpi strong{font-size:16px}}
+#arrival .ep-kpi strong{display:block;color:#fff;font-size:22px}
+#arrival #ar-export{background:#f6ebd4;color:#674718;border-color:#ccb074;font-weight:700}
+.ar-row{display:grid;grid-template-columns:minmax(100px,34%) 1fr minmax(88px,auto);align-items:center;gap:12px;font-size:13px;padding:8px 0;border-bottom:1px solid #e4eeee}
+.ar-row b{text-align:right}
+.ar-stack{display:flex;background:#e7edef;height:14px;border-radius:5px;overflow:hidden}
+.ar-stack i{height:100%}
+.ar .ia-map{margin:40px 20px 28px}
+.ar .ia-map small{pointer-events:none}
+.ar .ia-map button{outline-offset:2px}
+.ar form{align-items:end;margin:12px 0}
+.ar form label{font-size:14px}
+@media(max-width:640px){.ar-row{grid-template-columns:1fr auto}.ar-row span:nth-child(2){grid-column:1/-1;grid-row:2}.ar .ia-map{margin-inline:10px}}
+@media print{#arrival .ep-kpi strong{color:black}.ar form{display:none}}
 .ep .ia{margin:20px 0;background:#f4f8f8;color:#193746;border:1px solid #d4e3e2;border-radius:16px;overflow:hidden;padding:0 18px 18px;font-variant-numeric:tabular-nums}
 .ep .ia header{background:linear-gradient(110deg,#112e40,#175755);color:white;margin:0 -18px 14px;padding:15px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
 .ep .ia h3,.ep .ia h4{color:inherit;margin:0;font-size:17px}

@@ -1058,6 +1058,160 @@ function compareSheet(rows,headers,y,scope,stamp,metric,hint){
  })
  return '<worksheet xmlns="'+compareNS+'"><sheetPr><tabColor rgb="FF1B5959"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+[13,58,18,18,16,19].map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>'
 }
+// REC250 snapshots are numbered by channel in import order, including same-day revisions.
+function arrivalRounds(y,c){
+ const key=y+'|'+c
+ const first=base.rounds?.[key]??(y===116&&c===grad?base.arrival:null)
+ const list=first?.length?[{date:base.timestamps?.['arrival'+key]||base.date,rows:first,version:0}]:[]
+ events.slice(0,revision).forEach((e,i)=>{
+  if(e.kind==='arrival'&&e.y===y&&e.c===c)list.push({...e,version:i+1})
+ })
+ return list.map((e,i)=>({...e,label:'第 '+(i+1)+' 次 · '+e.date}))
+}
+const arKey='tnua-arrival-thresholds-v1'
+let arLimits=[70,80,2]
+try{
+ const v=JSON.parse(localStorage.getItem(arKey))
+ if(Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&n>0&&n<=100))arLimits=v
+}catch{}
+function arTotal(rows){
+ const [offers,reported,gap,direct,reserve]=[4,5,6,7,8].map(i=>sum(rows,i))
+ return {offers,reported,gap,direct,reserve,added:reported-direct,rate:rate(direct,offers),fill:rate(reported,offers)}
+}
+function arModel(raw,all,sources,y,s,college,rounds,active,status){
+ const key=r=>JSON.stringify([r[1],r[2]])
+ const selected=new Set(raw.map(key))
+ const split=rows=>rows.map(([d,g,...v])=>[s.channel,d,g,'',...v])
+ const series=rounds.map(e=>{
+  const part=split(e.rows).filter(r=>selected.has(key(r)))
+  return {...e,part,...(part.length===raw.length?arTotal(part):{})}
+ })
+ const clean=d=>d.replace(/\([甲乙]\)$/,'')
+ const admission=[...(insightSeries(sources,y,s,[]).get(y)?.values()||[])]
+ const units=uniq(raw.map(r=>clean(r[1]))).map(name=>{
+  const part=raw.filter(r=>clean(r[1])===name)
+  const complete=part.length===all.filter(r=>clean(r[1])===name).length
+  const apps=admission.filter(t=>clean(t.d)===name)
+  const sums=k=>complete&&apps.length&&apps.every(t=>t[k]!=null)?apps.reduce((n,t)=>n+t[k],0):null
+  const q=sums('q'),z=sums('z'),pending=apps.some(t=>t.wait)
+  const total=arTotal(part)
+  return {...total,name,college:college(name),part,q,z,a:sums('a'),b:sums('b'),pending,
+   ratio:q&&!pending&&z!=null?z/q:null,reach:rate(total.reported,q),diff:q==null?null:q-total.offers}
+ })
+ const totals=(list,name)=>{
+  const value=k=>list.every(t=>t[k]!=null)?list.reduce((n,t)=>n+t[k],0):null
+  const q=value('q'),total=arTotal(list.flatMap(t=>t.part))
+  return {...total,name,q,a:value('a'),b:value('b'),z:value('z'),reach:rate(total.reported,q),diff:q==null?null:q-total.offers}
+ }
+ const colleges=uniq(units.map(t=>t.college)).map(c=>totals(units.filter(t=>t.college===c),c))
+ const total=totals(units,'合計')
+ const ranks=units.slice().sort((a,b)=>(b.rate??-1)-(a.rate??-1))
+ const depth=raw.map(r=>{
+  const match=/^備取(\d+)$/.exec(r[9])
+  const position=match?Number(match[1]):r[9]==='正取'?0:null
+  const remaining=position!=null&&position<=r[8]?r[8]-position:null
+  return {r,name:r[1]+' '+(r[2]||''),position,remaining,use:remaining==null?null:rate(position,r[8]),state:status(r)}
+ }).sort((a,b)=>(b.position??-1)-(a.position??-1))
+ const warnings=[]
+ for(const t of units){
+  if(t.diff)warnings.push([t.name,'名額差異待確認','原名額 '+t.q+'，錄取 '+t.offers+'。請核對流用或不足額錄取'])
+  if(t.offers>=arLimits[2]&&t.rate<arLimits[0])warnings.push([t.name,'正取報到率偏低',pct(t.direct,t.offers)])
+ }
+ for(const {r,name,remaining,use,position} of depth){
+  if(r[6])warnings.push([name,remaining===0||!r[8]?'備取名單已用盡或未列備取':remaining!=null&&remaining<r[6]?'備取可能不足':'尚有缺額','缺 '+r[6]+' 名'])
+  if(use!=null&&use>=arLimits[1])warnings.push([name,'備取順位使用率偏高',r[9]+' ／ 名單 '+r[8]+' 人'])
+  if(position!=null&&(position>r[8]||position<r[5]-r[7]))warnings.push([name,'順位待核對','請確認原表順位與備取名單'])
+ }
+ return {total,units,colleges,ranks,depth,warnings,series,raw,active}
+}
+function arrivalWorkbook(m,scope){
+ const {total:t,units,colleges,ranks,depth,warnings,series,raw}=m
+ const tab=(name,headers,body)=>analysisSheet(name,scope,headers.split(' '),body)
+ const summary=v=>[v.name,v.q,v.offers,v.direct,v.added,v.reported,v.gap,pct(v.direct,v.offers),pct(v.reported,v.offers),pct(v.reported,v.q)]
+ const heads='名稱 原名額 錄取 正取報到 備取報到 總報到 缺額 正取報到率 報到完成率 名額達成率'
+ const timeline=series.flatMap((e,i)=>{
+  const before=series[i-1]
+  return [[e.label,'合計','',e.offers,e.direct,e.added,e.reported,e.gap,delta(e.reported,before?.reported),''],
+   ...e.part.map(r=>[e.label,r[1],r[2],r[4],r[7],r[5]-r[7],r[5],r[6],delta(r[5],before?.part.find(p=>p[1]===r[1]&&p[2]===r[2])?.[5]),r[9]])]
+ })
+ const sheets=[
+  tab('01 報到分析總覽','指標 數值 說明',[
+   ['原招生名額',t.q,'部分組別無獨立名額時留空'],['錄取人數',t.offers,'報到表錄取名額'],['正取報到',t.direct,pct(t.direct,t.offers)],['備取遞補報到',t.added,'總報到減正取報到'],['總報到',t.reported,'不等同註冊人數'],['尚有缺額',t.gap,'錄取減總報到'],['報到完成率',pct(t.reported,t.offers),'總報到 ÷ 錄取'],['原名額達成率',pct(t.reported,t.q),'總報到 ÷ 原名額'],['原名額與報到差額',delta(t.q,t.reported),'含名額差異，非全數報到流失'],['提醒項目',warnings.length,'詳見第 10 表']]),
+  tab('02 正備取報到明細','系所 組別 錄取 總報到 缺額 正取報到 備取名單 原表狀態 備取報到',raw.map(r=>[r[1],r[2],...r.slice(4),r[5]-r[7]])),
+  tab('03 學院統計',heads,colleges.map(summary)),
+  tab('04 系所統計',heads,units.map(summary)),
+  tab('05 正取報到率排行','名次 系所 錄取 正取報到 正取報到率',ranks.map((v,i)=>[v.rate==null?'—':i+1,v.name,v.offers,v.direct,pct(v.direct,v.offers)])),
+  tab('06 備取遞補分析','系所及組別 原表順位 備取名單 備取報到 順位使用率 名單餘額估計 狀態',depth.map(v=>[v.name,v.r[9],v.r[8],v.r[5]-v.r[7],num(v.use,'%'),v.remaining,v.state])),
+  tab('07 各輪報到變化','快照 系所 組別 錄取 正取報到 備取報到 總報到 缺額 報到淨增減 原表狀態',timeline),
+  tab('08 招生轉換分析','系所 報名 繳費 產號 競爭倍率 錄取 正取報到 備取報到 總報到 正取報到率',units.map(v=>[v.name,v.a,v.b,v.z,num(v.ratio,' 倍'),v.offers,v.direct,v.added,v.reported,pct(v.direct,v.offers)])),
+  tab('09 名額差異','系所 原名額 錄取 原名額減錄取 總報到 錄取後缺額 原名額減報到 名額達成率',units.map(v=>[v.name,v.q,v.offers,v.diff,v.reported,v.gap,delta(v.q,v.reported),pct(v.reported,v.q)])),
+  tab('10 異常預警','系所及組別 提醒 觀察值',warnings.length?warnings:[['—','無符合目前門檻的項目','—']])
+ ]
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([ctx().xlsx(sheets,compareStyles())],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
+ a.download=scope.split(' ／ ').slice(0,3).join('_')+'_正備取報到分析.xlsx'
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function roundPlot(series){
+ const max=Math.max(1,...series.map(t=>t.offers||0))
+ const x=i=>series.length===1?350:50+605*i/(series.length-1),y=v=>166-143*v/max
+ const colors=['#156e65','#b2721c','#274d81','#bc493d']
+ const labels=['正取報到','備取報到','總報到','缺額']
+ let svg='<svg viewBox="0 0 700 198" role="img" aria-label="各次快照報到變化">'
+ for(const n of [0,0.5,1]){
+  const value=Math.round(n*max)
+  svg+='<path stroke="#dce6e6" d="M38 '+y(value)+'H680"/><text x="30" y="'+(y(value)+4)+'" text-anchor="end">'+value+'</text>'
+ }
+ for(const [j,key] of ['direct','added','reported','gap'].entries()){
+  series.forEach((t,i)=>{
+   if(t[key]==null)return
+   if(i&&series[i-1][key]!=null)svg+='<path stroke="'+colors[j]+'" stroke-width="2" d="M'+x(i-1)+' '+y(series[i-1][key])+'L'+x(i)+' '+y(t[key])+'"/>'
+   svg+='<circle cx="'+x(i)+'" cy="'+y(t[key])+'" r="4" fill="'+colors[j]+'"><title>'+esc(t.label)+' '+labels[j]+t[key]+'</title></circle>'
+  })
+ }
+ series.forEach((t,i)=>{if(i%Math.ceil(series.length/15)===0)svg+='<text x="'+x(i)+'" text-anchor="middle" y="188">第 '+(i+1)+' 次</text>'})
+ return '<div class="ia-trend">'+svg+'</svg></div>'+labels.map((v,i)=>'<b style="color:'+colors[i]+'">● '+v+'</b>').join('　')
+}
+function showArrival(root,m,scope){
+ const {total:t,units,colleges,ranks,depth,warnings,series,raw,active}=m
+ const host=document.createElement('section')
+ host.className='ia ar'
+ root.querySelector('.ep-kpi').after(host)
+ const section=(title,content)=>'<details open><summary>'+title+'</summary>'+content+'</details>'
+ const grid=(heads,body)=>'<div class="ia-grid" tabindex="0"><table><thead><tr>'+heads.split(' ').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body.map(line=>'<tr>'+line.map(v=>'<td>'+esc(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+ const bar=(n,max,color)=>'<span class="ia-track"><i style="width:'+(100*n/Math.max(1,max))+'%;background:'+color+'"></i></span>'
+ const composition=items=>items.map(v=>'<div class="ar-row"><span>'+esc(v.name)+'</span><span class="ar-stack">'+[v.direct,v.added,v.gap].map((n,i)=>'<i style="width:'+(100*n/Math.max(v.offers,1))+'%;background:'+['#156e65','#c08830','#bc493d'][i]+'"></i>').join('')+'</span><b>'+[v.direct,v.added,v.gap].join(' ／ ')+'</b></div>').join('')
+ const steps=[['報名',t.a],['繳費',t.b],['已產出准考證號',t.z],['錄取',t.offers],['正取報到',t.direct]]
+ const funnel=steps.map(([title,v],i)=>'<div class="ia-line"><span>'+title+'</span><b>'+num(v)+'</b>'+bar(v,Math.max(t.a,t.offers),i<3?'#285d89':'#08796f')+'<small>'+pct(v,t.a)+'</small></div>').join('')
+ const timeline=series.map((r,i)=>[r.label,r.direct,r.added,r.reported,r.gap,num(delta(r.reported,series[i-1]?.reported),'',true)])
+ const dots=units.filter(u=>u.ratio!=null&&u.rate!=null)
+ const mean=dots.length?dots.reduce((a,b)=>a+b.ratio,0)/dots.length:0
+ const max=Math.max(1,...dots.map(u=>Math.abs(u.ratio-mean)))
+ const scatter=dots.map(u=>{
+  const size=9+22*Math.sqrt(u.q/Math.max(...dots.map(v=>v.q)))
+  const label=esc(u.name+'　'+num(u.ratio,' 倍')+'　正取報到率 '+pct(u.direct,u.offers))
+  return '<button type="button" title="'+label+'" aria-label="'+label+'" data-point="'+units.indexOf(u)+'" style="left:'+(50+45*(u.ratio-mean)/max)+'%;top:'+(100-u.rate)+'%;width:'+size+'px;height:'+size+'px;background:'+(u.rate>=arLimits[0]?'#13776b':'#c45b3b')+'"></button>'
+ }).join('')
+ const flags=warnings.length?grid('系所或組別 觀察項目 說明',warnings):'<p>目前沒有符合門檻的項目。</p>'
+ const ranking=ranks.map(u=>'<div class="ar-row"><span>'+esc(u.name)+'</span>'+bar(u.rate,100,u.rate<arLimits[0]?'#b45845':'#17776a')+'<b>'+pct(u.direct,u.offers)+'</b></div>').join('')
+ const mix=depth.map(({name,r,remaining,use,state})=>[name,r[9]||'—',r[8],r[5]-r[7],num(use,'%'),remaining,state])
+ host.innerHTML='<header><h3>報到與遞補分析</h3><button type="button" id="ar-export">下載完整正備取分析 Excel（10 張）</button></header>'+
+ '<p>'+esc(scope)+'</p><p>正取報到與備取報到合計為總報到。原名額與錄取差額 '+num(t.diff)+' 名，請另核對流用或不足額錄取。未取得完整系所名額時不推算達成率。</p>'+
+ '<div class="ia-duo"><article><h4>報到組成</h4><p>正取 ／ 備取 ／ 缺額</p>'+composition([t,...colleges])+'</article><article><h4>招生轉換漏斗</h4>'+funnel+'<p>正取 '+t.direct+' ＋ 備取 '+t.added+' ＝ 總報到 '+t.reported+'。百分比以報名人數為基準。</p></article></div>'+
+ section('各輪報到變化',roundPlot(series)+'<p>'+(series.length===1?'僅有一次快照，後續匯入後可比較。':'')+'依匯入順序編號，同一批系組逐次比較。淨變化無法區分新增報到與放棄人數。</p>'+grid('快照 正取 備取 總報到 缺額 淨增減',timeline))+
+ section('預警與待核對事項 · '+warnings.length+' 項',flags+'<form id="ar-settings">'+['正取報到率下限 %','備取順位使用率上限 %','正取率提醒最低錄取人數'].map((name,i)=>'<label>'+name+' <input required type="number" min="1" max="100" value="'+arLimits[i]+'"></label>').join('')+'<button>套用本機門檻</button></form>')+
+ section('系所正取報到率排行',ranking+'<p>正取報到人數 ÷ 錄取名額。無錄取名額者不計比率。</p>'+composition(units))+
+ section('備取遞補深度排行','<p>原表順位和實際遞補報到人數分列。名單餘額以名單人數減最後順位估算，未扣除其他放棄或失去資格者。</p>'+grid('系所與組別 原表順位 備取名單 備取報到 順位使用率 名單餘額估計 狀態',mix))+
+ section('招生報到健康度四象限',dots.length?'<p>橫軸為產號人數 ÷ 原名額，中央為系所平均 '+num(mean,' 倍')+'。縱軸為正取報到率，分界 '+arLimits[0]+'%。圓點大小代表原名額。</p><div class="ia-map" style="--split:'+(100-arLimits[0])+'%"><small>低競爭 · 高報到</small><small>高競爭 · 高報到</small><small>低競爭 · 低報到</small><small>高競爭 · 低報到</small>'+scatter+'</div><p id="ar-point" aria-live="polite">點選圓點查看系所。</p>'+grid('系所 原名額 競爭倍率 正取報到率 名額達成率',dots.map(u=>[u.name,u.q,num(u.ratio,' 倍'),pct(u.direct,u.offers),pct(u.reported,u.q)])):'<p>尚無可核對完整名額、產號及錄取的系所。</p>')
+ host.querySelectorAll('[data-point]').forEach(b=>b.onclick=()=>{host.querySelector('#ar-point').textContent=b.title})
+ host.querySelector('#ar-export').onclick=()=>arrivalWorkbook(m,scope)
+ host.querySelector('form').onsubmit=e=>{
+  e.preventDefault()
+  arLimits=Array.from(e.target.querySelectorAll('input'),el=>+el.value)
+  try{localStorage.setItem(arKey,JSON.stringify(arLimits))}catch{}
+  draw();$('ar-settings').querySelector('button').focus()
+ }
+}
 function draw(){
  const {page,model,xlsx}=ctx(),summary=$('eipSummary')
  const year=(['checkup','warnings','strategy'].includes(page)&&$('stYear').value)||ctx().year
@@ -1106,6 +1260,7 @@ function draw(){
  }
  const root=$(page),s=state[page],reg=page==='arrival',y=+s.year
  const lookup=new Map(model.map(x=>[x.department,x.college]))
+ if(reg)for(const r of annualRecords.rows(y))if(r.record_type==='系所明細'&&r.college)lookup.set(r.department,r.college)
  const college=d=>lookup.get(d)||lookup.get(d.replace(/\([甲乙]\)$/,''))||(/^(音樂與影像)/.test(d)?'跨域學程':/音樂|管絃/.test(d)?'音樂學院':/電影|新媒體|動畫|科技藝術/.test(d)?'電影與新媒體學院':/舞蹈/.test(d)?'舞蹈學院':/美術|藝術跨域/.test(d)?'美術學院':/戲劇|劇場|劇本/.test(d)?'戲劇學院':/文學/.test(d)?'人文學院':/博物館|文化|古蹟|藝術行政|藝術與人文|藝術創意|傳統藝術/.test(d)?'文化資源學院':'未對照')
  const level=(d,c)=>c.includes('七年')?'七年一貫制':d.includes('博士')?'博士班':d.includes('在職')?'碩士在職專班':/研究所|碩士/.test(d)?'碩士班':d.includes('學士後')?'學士後':'學士班'
  const select=(k,label,a,all=true)=>{
@@ -1121,7 +1276,14 @@ function draw(){
  else controls+=select('channel','招生項目',chosen.map(r=>r.c))
  const sources=chosen.filter(r=>!s.channel||r.c===s.channel)
  const youthNote=!reg&&sources.find(r=>r.youthNote)?.youthNote
- let raw=reg?(y===116?(db.rounds[y+"|"+s.channel]||[]).map(([d,g,...v])=>[s.channel,d,g,'',...v]):[]):sources.flatMap(r=>r.rows.map(([id,d,g,...v])=>[r.c,d,g,id,...v]))
+ const snapshots=reg?arrivalRounds(y,s.channel):[]
+ const active=snapshots.find(e=>e.label===s.round)||snapshots.at(-1)
+ if(active){
+  if(!snapshots.some(e=>e.label===s.round))s.round='最新快照'
+  controls+=select('round','報到快照',['最新快照',...snapshots.map(e=>e.label)],false)
+ }
+ const allArrival=active?active.rows.map(([d,g,...v])=>[s.channel,d,g,'',...v]):[]
+ let raw=reg?allArrival:sources.flatMap(r=>r.rows.map(([id,d,g,...v])=>[r.c,d,g,id,...v]))
  const tests=[]
  for(const [k,label,get] of [['level','學制',r=>level(r[1],r[0])],['college','學院',r=>college(r[1])],['department','系所',r=>r[1]],['group','組別／主修',r=>r[2]||'未分組']]){
  controls+=select(k,label,raw.map(get))
@@ -1147,7 +1309,10 @@ function draw(){
  const nums=[4,5,6,7].map(i=>sum(raw,i)),[a,b,c,d]=nums
  const waitingChannels=pendingChannels(reports,y)
  const waits=!reg&&raw.some(r=>waitingChannels.has(r[0]))
- const metrics=reg?[['錄取',a],['正取報到',d],['推算備取',b-d],['總報到',b],['缺額',c],['正取率',pct(d,a)],['含遞補',pct(b,a)]]:[['報名',a],['已繳費',b],['已產出准考證號',c],['繳費率',pct(b,a)],['產號率（占繳費）',waits?'待產號':pct(c,b)]]
+ const linkedSources=active&&active!==snapshots.at(-1)
+  ?statisticalReports(snapshot(base,active.version).reports.filter(r=>r.y===y&&r.c===s.channel)):sources
+ const ar=reg&&raw.length?arModel(raw,allArrival,linkedSources,y,s,college,snapshots,active,status):null
+ const metrics=reg?[['原招生名額',ar?.total.q??'—'],['錄取',a],['正取報到',d],['備取報到',b-d],['總報到',b],['缺額',c],['正取報到率',pct(d,a)],['報到完成率',pct(b,a)],['原名額達成率',pct(b,ar?.total.q)]]:[['報名',a],['已繳費',b],['已產出准考證號',c],['繳費率',pct(b,a)],['產號率（占繳費）',waits?'待產號':pct(c,b)]]
  const heads=['招生項目','系所','組別／主修','代碼'].slice(0,n).concat(reg?['錄取','正取報到','備取報到¹','總報到','缺額','正取率','含遞補','備取名單人數','名額情形','狀態']:['報名','已繳費','已產出准考證號','報名−繳費','繳費−已產出准考證號','繳費率','註記'])
  const departmentStatus=r=>{
  const groups=raw.filter(v=>v[1]===r[1])
@@ -1159,7 +1324,7 @@ function draw(){
  return r.slice(0,n).concat(reg?[a,d,b-d,b,c,pct(d,a),pct(b,a),k,status(r),n===4?z:departmentStatus(r)]:[a,b,c,a-b,b-c,pct(b,a),waitingChannels.has(r[0])?'待產號':note(y,r[0],sources.find(v=>v.c===r[0]).tot)||(c>b||b>a?'數值待查':'')])
  })
  if(sort>=0)table.sort((a,b)=>dir*(typeof a[sort]==='number'?a[sort]-b[sort]:String(a[sort]).localeCompare(String(b[sort]),'zh-TW',{numeric:true})))
- const stamp=db.timestamps?.[page+y+'|'+s.channel]||(!s.channel&&revision?'各管道分批更新':db.date)
+ const stamp=active?.date||db.timestamps?.[page+y+'|'+s.channel]||(!s.channel&&revision?'各管道分批更新':db.date)
  const label=y+' 學年度 · '+(s.channel||'全部管道')+' · '+s.detail
  let chart='',history=[]
  if(!reg){
@@ -1180,11 +1345,11 @@ function draw(){
  }).join('　')+'　｜　僅供參考，非同日進度</p>'+chart
  }
  if(reg&&y===116&&raw.length){
- const rounds=[{date:db.date,c:grad,kind:'arrival',rows:base.arrival},...events.slice(0,revision)].filter(e=>e.kind==='arrival'&&e.c===s.channel)
- if(rounds.length>1)chart+='<details open><summary>各輪報到變化 · 整個管道</summary>'+rounds.map(e=>'<p>'+e.date+'　正取 '+sum(e.rows,5)+'　推算備取 '+(sum(e.rows,3)-sum(e.rows,5))+'　缺額 '+sum(e.rows,4)+'</p>').join('')+'</details>'
+ const rounds=snapshots
+ chart='<p>目前查看 '+esc(active.label)+'，共 '+rounds.length+' 次報到快照。</p>'
  }
  const empty=reg?(y!==116?'REC250 僅提供 116 學年度，其他年度未提供。':!db.rounds[y+'|'+s.channel]?'EIP 查無此管道報到資料，不計為零。':'所選條件無符合組別。'):'來源無系組明細，保留原始零總計。'
- const flags=reg?'初始快照中僅研究所甄試有資料。其他兩項查無報到資料。':sources.filter(r=>note(y,r.c,r.tot)).map(r=>r.c+' · '+note(y,r.c,r.tot)).join('　')
+ const flags=reg?'':sources.filter(r=>note(y,r.c,r.tot)).map(r=>r.c+' · '+note(y,r.c,r.tot)).join('　')
  root.innerHTML='<div class="ep"><header><div><small>招生進度　／　'+(reg?'REC250':'R009')+'　·　'+stamp+' 快照</small><h2>'+esc(label)+'</h2></div><div><button id="ep-reset">重設</button> <button id="ep-export">匯出 Excel</button> <button id="ep-print">列印</button></div></header><div class="ep-controls">'+controls+'</div>'+
  (raw.length?'<div class="ep-kpi">'+metrics.map(([k,v])=>'<div>'+k+'<strong>'+v.toLocaleString()+'</strong></div>').join('')+'</div>':'<p>'+empty+'</p>')+
  (reg?'':'<p>含跨考人次　｜　已產出准考證號不代表列印或到考。差額僅供查核。學制依名稱推定，學院按同名系所及名稱推定，僅供篩選。</p>')+
@@ -1201,10 +1366,11 @@ function draw(){
  root.querySelector('header').after(link)
  }
  if(!reg)renderComparison(root,reports,y,s,tests,stamp)
+ if(ar)showArrival(root,ar,[y+'學年度',s.channel,active.label,s.level,s.college,s.department,s.group,s.status].filter(Boolean).join(' ／ '))
  manage(root,s,page,y,reg,stamp,xlsx)
 
  $('ep-export').textContent='匯出目前篩選'
- root.onchange=e=>{const k=e.target.dataset.k;if(k){s[k]=e.target.value;sort=-1;draw();$('ep-'+k).focus()}}
+ root.onchange=e=>{const k=e.target.dataset.k;if(k){if(reg&&['year','channel'].includes(k))s.round='' ;s[k]=e.target.value;sort=-1;draw();$('ep-'+k).focus()}}
  root.onclick=e=>{
  const t=e.target.closest('button');if(!t)return
  if(t.dataset.sort){let i=+t.dataset.sort;dir=i===sort?-dir:-1;sort=i;draw();root.querySelector('[data-sort="'+i+'"]').focus()}
@@ -1229,7 +1395,7 @@ function logoutButton(parent){
 
 function manage(root,s,kind,y,reg,stamp,xlsx){
  const c=s.channel
- const can=(c!==transferName||db.reports.some(r=>r.y===y&&isTransfer(r)&&r.rows.length))&&!shared()&&(local||role==='admin')&&revision===events.length&&c&&c!=='test'&&(!reg||y===116)
+ const can=(!reg||!s.round||s.round==='最新快照')&&(c!==transferName||db.reports.some(r=>r.y===y&&isTransfer(r)&&r.rows.length))&&!shared()&&(local||role==='admin')&&revision===events.length&&c&&c!=='test'&&(!reg||y===116)
  const names=reg?['系所','組別','錄取','總報到','缺額','正取報到','備取生人數','報到狀況']:['代碼','系所','組別','報名','已繳費','已產出准考證號']
  const src=reg?db.rounds[y+'|'+c]||[]:db.reports.find(r=>r.y===y&&r.c===c)?.rows||[]
  const offset=reg?2:3,count=reg?5:3
@@ -1240,7 +1406,7 @@ function manage(root,s,kind,y,reg,stamp,xlsx){
  panel.innerHTML='<summary>歷次快照與更新　·　第 '+revision+' 版</summary><label>回看版本 <select id="ep-rev">'+[db.date+' 原始 EIP',...events.map(e=>e.date+' '+e.y+' '+e.c+(e.kind==='arrival'?' 報到':' 報名'))].map((v,i)=>'<option value="'+i+'" '+(i===revision?'selected':'')+'>'+i+'　'+esc(v)+'</option>').join('')+'</select></label>'+
  (can?'<p>整個管道更新，不受系所篩選影響。保留原列，按 EIP 填入最新數字及末列總計。僅接受本頁範本。'+(webUser?'更新只保存在本瀏覽器，共用此設定檔者可查閱。':local?'更新只存在此瀏覽器。':'儲存後中央模式共用。')+'</p><button id="ep-form">下載更新範本</button> <label>快照日期 <input id="ep-date" type="date" min="'+stamp+'" value="'+stamp+'"></label> <input id="ep-file" aria-label="載入更新範本" type="file" accept=".xlsx"><p role="status" id="ep-preview"></p><button id="ep-commit" disabled>覆核並新增快照</button>':shared()?'<p>請至資料明細匯入新版完整 Excel。</p>':'<p>更新時請在最新版選擇單一管道，使用本機版或中央管理員帳號。</p>')
  root.querySelector('.ep').append(panel)
- $('ep-rev').onchange=e=>{rebuild(+e.target.value);root.querySelector('.ep-management').open=true}
+ $('ep-rev').onchange=e=>{if(reg)s.round='';rebuild(+e.target.value);root.querySelector('.ep-management').open=true}
  if(!can)return
  const preview=$('ep-preview'),commit=$('ep-commit'),file=$('ep-file'),date=$('ep-date')
  let draft
