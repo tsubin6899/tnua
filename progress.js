@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),ctx=window.eipContext,local=location.protocol==='file:'
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const uniq=a=>[...new Set(a)],pct=(a,b)=>b?(100*a/b).toFixed(2)+'%':'—',sum=(a,i)=>a.reduce((s,r)=>s+r[i],0)
-const grad='研究所碩博士班甄試', pages=['applications','arrival']
+const grad='研究所碩博士班甄試', pages=['applications','arrival','transfers']
 let base,events=[],revision=0
 
 const cacheName='tnua-progress-device-v2',legacy='tnua-private-rounds:tsubin6899'
@@ -27,6 +27,82 @@ function snapshot(data,n){
  return result
 }
 const normalizeHeader=value=>value==='已編號'?'已產出准考證號':value
+const transferName='轉學考'
+const isTransfer=r=>r.c===transferName
+const transferHeaders=['學年度','系所','年級','組別／主修','代碼','報名','已繳費','已產出准考證號','原表組別','快照日期']
+function transferSheet(data){
+ const rows=data.reports.filter(isTransfer).sort((a,b)=>b.y-a.y).flatMap(({y,c,rows})=>{
+ const stamp=data.timestamps?.['applications'+y+'|'+c]||data.date
+ return rows.map(([code,dept,raw,...counts])=>{
+ const match=raw.trim().match(/^(七年一貫制)?([一二三四五六七八九十0-9]+年級)(.*)$/)
+ const grade=match?match[2]:'未註明'
+ const group=(match?match[3]:raw).trim().replace(/^[（(]([^()（）]*)[）)]$/,'$1').replace(/\s+[（(]/g,'（').replace(/\)$/,'）')
+ return [y,dept,grade,(match?.[1]||'')+(group||(!match?.[1]?'未分組':'')),code,...counts,raw,stamp]
+ })
+ })
+ return {name:transferName,headers:transferHeaders,rows}
+}
+let transferFilter={},transferSort=-1,transferDir=1
+function drawTransfers(){
+ const root=$('transfers'),f=transferFilter
+ const {rows}=transferSheet(db)
+ const channels=db.reports.filter(isTransfer).sort((a,b)=>a.y-b.y)
+ const years=channels.map(r=>String(r.y))
+ if(!years.includes(f.year))f.year=''
+ const select=(k,label,opts)=>'<label>'+label+'<select id="tr-'+k+'" data-filter="'+k+'"><option value="">全部</option>'+
+ opts.map(v=>'<option '+(f[k]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'
+ let controls=select('year','學年度',years.slice().reverse()),pool=rows
+ for(const [i,k] of [[1,'dept'],[2,'grade'],[3,'group']]){
+ const opts=uniq(pool.map(r=>r[i])).sort((a,b)=>a.localeCompare(b,'zh-TW',{numeric:true}))
+ if(!opts.includes(f[k]))f[k]=''
+ controls+=select(k,transferHeaders[i],opts)
+ if(f[k])pool=pool.filter(r=>r[i]===f[k])
+ }
+ const selected=pool.filter(r=>!f.year||r[0]===+f.year)
+ const trend=channels.map(r=>{
+ const list=pool.filter(row=>row[0]===r.y)
+ return [r.y,list.length,...[5,6,7].map(i=>sum(list,i))]
+ })
+ const max=Math.max(1,...trend.map(t=>t[2]))
+ const chart=trend.map(([y,n,a,b,z])=>{
+ const label=y+' 學年度 '+(n?'報名 '+a+'、已繳費 '+b+'、已產出准考證號 '+z:'無符合明細')
+ return '<button data-tr-year="'+y+'" aria-pressed="'+(y===+f.year)+'" title="'+label+'" aria-label="'+label+'"><span>'+(n?a:'—')+'</span><div>'+[a,b,z].map(v=>'<i style="height:'+100*v/max+'%"></i>').join('')+'</div>'+y+'</button>'
+ }).join('')
+ const [a,b,z]=[5,6,7].map(i=>sum(selected,i))
+ const metrics=[['報名人次',a],['已繳費',b],['已產出准考證號',z],['繳費率',pct(b,a)],['准考證號產出率',pct(z,a)]]
+ const table=selected.slice()
+ if(transferSort>=0)table.sort((r,s)=>transferDir*String(r[transferSort]).localeCompare(String(s[transferSort]),'zh-TW',{numeric:true}))
+ const th=transferHeaders.map((h,i)=>'<th scope="col" aria-sort="'+(i!==transferSort?'none':transferDir>0?'ascending':'descending')+'"><button data-tr-sort="'+i+'">'+h+(i===transferSort?(transferDir>0?' ↑':' ↓'):'')+'</button></th>').join('')
+ const missing=channels.filter(r=>!r.rows.length).map(r=>r.y)
+ const title=(f.year?f.year+' 學年度':'歷年')+'轉學考'
+ root.innerHTML='<div class="ep"><header><div><small>R009　／　獨立統計 · 不計入新生招生及年度結算</small><h2>'+title+'</h2></div><div><button id="tr-reset">重設</button><button id="tr-export" '+(!table.length?'disabled':'')+'>匯出目前篩選</button><button id="tr-print">列印</button></div></header>'+
+ '<div class="ep-controls">'+controls+'</div>'+
+ (selected.length?'<div class="ep-kpi">'+metrics.map(([k,v])=>'<div>'+k+'<strong>'+v.toLocaleString()+'</strong></div>').join('')+'</div>':'<p class="ep-warn">此條件沒有系組明細，無法計算人數。</p>')+
+ '<p>'+(missing.length?missing.join('、')+' 學年度原表無系組明細。':'')+'年級依原表拆分，未註明時保留原組別。全零資料僅反映快照當時的進度。</p>'+
+ '<h3>歷年趨勢</h3><p>依系所、年級及組別篩選。點選年度查看明細，再按一次回到歷年。</p><div class="ep-chart">'+chart+'</div>'+
+ '<div class="tr-key"><span>報名</span><span>已繳費</span><span>已產出准考證號</span></div>'+
+ '<h3>系組明細 · '+table.length+' 筆</h3><div class="ep-scroll" tabindex="0" aria-label="轉學考系組明細"><table><thead><tr>'+th+'</tr></thead><tbody>'+table.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
+ const render=id=>{drawTransfers();$(id)?.focus({preventScroll:true})}
+ root.onchange=e=>{const k=e.target.dataset.filter;if(k){f[k]=e.target.value;render(e.target.id)}}
+ root.onclick=e=>{
+ const t=e.target.closest('button');if(!t)return
+ const {trYear,trSort}=t.dataset
+ if(trYear){f.year=f.year===trYear?'':trYear;render('tr-year')}
+ if(trSort!==undefined){transferDir=transferSort===+trSort?-transferDir:1;transferSort=+trSort;drawTransfers();root.querySelector('[data-tr-sort="'+trSort+'"]').focus({preventScroll:true})}
+ if(t.id==='tr-reset'){transferFilter={};transferSort=-1;render('tr-reset')}
+ if(t.id==='tr-print')window.print()
+ if(t.id==='tr-export'){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([ctx().xlsx([{name:'轉學考篩選',headers:transferHeaders,rows:table}])]))
+ a.download=title+'明細.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ }
+ }
+ if(f.year){
+ const stamp=db.timestamps?.['applications'+f.year+'|'+transferName]||db.date
+ manage(root,{channel:transferName},'applications',+f.year,false,stamp,ctx().xlsx)
+ }
+}
+
 function fullSheets(db){
  const reports=db.reports
  return [
@@ -40,6 +116,7 @@ function backupSheets(){
  if(!db)return []
  const n=events.length
  const data=snapshot(base,n),sheets=fullSheets(data)
+ sheets.push(transferSheet(data))
  if(!base.rounds){
  const history=events.slice(0,n).map(({kind,y,c,date,rows,tot})=>({kind,y,c,date,rows,tot}))
  const json=JSON.stringify({...base,history})
@@ -80,6 +157,7 @@ async function readShare(file){
  const matrices=[]
  for(const name of ['管道核對','報名系組','正備取報到'])matrices.push(await read(name))
  const record=await read('版本紀錄')
+ const transfer=await read('轉學考')
  const [channels,groups,arrival]=matrices.map(m=>m.slice(1))
  const reports=[],lookup=new Map(),rounds={},timestamps={}
  for(const [date,y,c,,...values] of channels){
@@ -125,7 +203,12 @@ async function readShare(file){
  if(i===0)for(const row of matrix)if(row[8]==='編號進度待查')row[8]='准考證號產出進度待查'
  verify(matrix.length===rows.length+1&&[headers,...rows].every((row,j)=>row.length===matrix[j].length&&row.every((v,k)=>String(v)===String(matrix[j][k]))))
  })
- return {data,summary:'96–116 學年度，共 '+reports.length+' 個年度與管道組合、'+groups.length+' 筆報名系組、'+arrival.length+' 筆報到明細。最新資料日期 '+Object.values(timestamps).sort().pop()+'，含 '+data.history.length+' 次更新。'}
+ const detail=transferSheet(probe)
+ if(transfer){
+ const expected=[detail.headers,...detail.rows]
+ if(transfer.length!==expected.length||expected.some((r,i)=>r.length!==transfer[i].length||r.some((v,j)=>String(v)!==String(transfer[i][j]))))throw Error('轉學考工作表與報名系組不一致，未匯入。')
+ }
+ return {data,summary:'含轉學考 '+detail.rows.length+' 筆（獨立統計）。96–'+Math.max(...reports.map(r=>r.y))+' 學年度，共 '+reports.length+' 個年度與管道組合、'+groups.length+' 筆報名系組、'+arrival.length+' 筆報到明細。最新資料日期 '+Object.values(timestamps).sort().pop()+'，含 '+data.history.length+' 次更新。'}
 }
 function openShare(file){
  if(!web()||valid()||localStorage.getItem(cacheName)){alert('本機已有管理員資料或正在管理，請使用其他瀏覽器設定檔匯入。');return}
@@ -133,7 +216,7 @@ function openShare(file){
  const dialog=document.createElement('dialog')
  dialog.className='ep ep-transfer'
  dialog.setAttribute('aria-labelledby','ep-transfer-title')
- dialog.innerHTML='<h2 id="ep-transfer-title">匯入校內分享 Excel</h2><p>一次載入「報名與繳費」和「正備取報到」。請只使用校內可信來源的檔案。資料留在此瀏覽器，共用設定檔的人可查看與匯出。</p><label>選取完整分享檔 <input type="file" accept=".xlsx"></label><p role="status"></p><button disabled>確認匯入本機</button> <button>取消</button>'
+ dialog.innerHTML='<h2 id="ep-transfer-title">匯入校內分享 Excel</h2><p>一次載入「報名與繳費」、「正備取報到」和「轉學考」。請只使用校內可信來源的檔案。資料留在此瀏覽器，共用設定檔的人可查看與匯出。</p><label>選取完整分享檔 <input type="file" accept=".xlsx"></label><p role="status"></p><button disabled>確認匯入本機</button> <button>取消</button>'
  document.body.append(dialog)
  const input=dialog.querySelector('input'),msg=dialog.querySelector('p[role]'),[save,cancel]=dialog.querySelectorAll('button')
  dialog.onclose=()=>dialog.remove();cancel.onclick=()=>dialog.close()
@@ -150,7 +233,7 @@ function openShare(file){
  }
  if(old){
  const clear=document.createElement('button');clear.textContent='清除本機分享資料'
- clear.onclick=()=>{if(confirm('確定清除此瀏覽器的兩個招生進度分頁資料？'))commit(null)}
+ clear.onclick=()=>{if(confirm('確定清除此瀏覽器的招生進度及轉學考資料？'))commit(null)}
  dialog.append(clear)
  }
  async function preview(f){
@@ -280,9 +363,9 @@ function closingPanel(){
  const panel=$('annual-close'),box=$('close-body')
  panel.hidden=!web()||!db||ctx().page!=='data-detail'
  if(panel.hidden)return
- const years=uniq(db.reports.map(r=>r.y).filter(y=>y>=116)).sort((a,b)=>b-a)
+ const years=uniq(db.reports.filter(r=>!isTransfer(r)).map(r=>r.y).filter(y=>y>=116)).sort((a,b)=>b-a)
  if(!years.includes(closeYear))closeYear=years[0]
- const reports=db.reports.filter(r=>r.y===closeYear)
+ const reports=db.reports.filter(r=>r.y===closeYear&&!isTransfer(r))
  const report=reports.find(r=>r.c===closeChannel)||reports.find(r=>r.c===grad)||reports[0]
  if(!report){box.textContent='尚無 116 學年度以後的資料。';return}
  closeChannel=report.c
@@ -326,13 +409,13 @@ function owner(){
  root.replaceChildren()
  if(panel.hidden)return
  root.innerHTML='<p>資料只儲存在這個瀏覽器設定檔。共用此設定檔的人都能查看與匯出，登出不會清除報表。請在可信任的電腦使用。</p>'+
- (db?'<p>已儲存 '+db.reports.length+' 組招生項目，'+events.length+' 次更新。 <a href="#applications">報名與繳費</a> · <a href="#arrival">正備取報到</a></p>':'<p>尚未儲存招生進度。</p>')+
+ (db?'<p>已儲存 '+db.reports.length+' 組招生項目，'+events.length+' 次更新。 <a href="#applications">報名與繳費</a> · <a href="#arrival">正備取報到</a> · <a href="#transfers">轉學考</a></p>':'<p>尚未儲存招生進度。</p>')+
  '<p role="status" id="ep-msg"></p>'
  const msg=$('ep-msg');msg.textContent=feedback
  if(shared()&&!valid()){
  const clear=document.createElement('button')
  clear.textContent='清除本機招生進度副本'
- clear.onclick=()=>{if(confirm('清除此瀏覽器的兩頁招生進度副本？')){localStorage.removeItem(sharedKey);loadDevice();draw()}}
+ clear.onclick=()=>{if(confirm('清除此瀏覽器的招生進度與轉學考副本？')){localStorage.removeItem(sharedKey);loadDevice();draw()}}
  root.append(clear)
  }
 
@@ -471,13 +554,14 @@ function draw(){
  for(const id of pages){$(id).replaceChildren();$(id).onclick=$(id).onchange=null}
  if(!db){
  if(pages.includes(page)&&web()){
- $(page).innerHTML='<div class="ep"><h2>這個瀏覽器尚無招生進度資料</h2><p>請至「資料明細」匯入全部 Excel，即可同時查看報名、繳費、准考證與正備取報到。</p><button id="ep-go">前往資料明細</button></div>'
+ $(page).innerHTML='<div class="ep"><h2>這個瀏覽器尚無招生進度資料</h2><p>請至「資料明細」匯入全部 Excel，即可同時查看報名、繳費、准考證、正備取報到與轉學考。</p><button id="ep-go">前往資料明細</button></div>'
  $('ep-go').onclick=()=>{location.hash='data-detail';$('editor').open=true;requestAnimationFrame(()=>$('importDetailXlsx').focus())};return
  }
  if(pages.includes(page))$(page).textContent=err||(['file','editor','admin'].includes(role)?'讀取中…':'請使用本機版，或登入中央模式的管理員、編輯者帳號查看內部統計。')
  return
  }
- const {reports}=db
+ if(page==='transfers'){drawTransfers();return}
+ const reports=db.reports.filter(r=>!isTransfer(r))
  const reminder=$('close-reminder'),due=julyYear()
  if(reminder){
  reminder.hidden=!web()||!due||due<116||!['overview','data-detail','applications'].includes(page)
@@ -517,6 +601,7 @@ function draw(){
  if(all&&!options.includes(s[k]))s[k]=''
  return '<label>'+label+'<select id="ep-'+k+'" data-k="'+k+'">'+(all?'<option value="">全部</option>':'')+options.map(v=>'<option '+(String(v)===String(s[k])?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'
  }
+ if(!reg&&s.channel===transferName)s.channel=''
  const chosen=reports.filter(r=>r.y===y)
  let controls=select('year','學年度',uniq(reports.map(r=>r.y)).reverse(),false)
  if(reg){if(![grad,'特殊選才','單獨招生'].includes(s.channel))s.channel=grad;controls+=select('channel','報到招生別',[grad,'特殊選才','單獨招生'],false)}
@@ -612,7 +697,7 @@ function logoutButton(parent){
 
 function manage(root,s,kind,y,reg,stamp,xlsx){
  const c=s.channel
- const can=!shared()&&(local||role==='admin')&&revision===events.length&&c&&c!=='test'&&(!reg||y===116)
+ const can=(c!==transferName||db.reports.some(r=>r.y===y&&isTransfer(r)&&r.rows.length))&&!shared()&&(local||role==='admin')&&revision===events.length&&c&&c!=='test'&&(!reg||y===116)
  const names=reg?['系所','組別','錄取','總報到','缺額','正取報到','備取生人數','報到狀況']:['代碼','系所','組別','報名','已繳費','已產出准考證號']
  const src=reg?db.rounds[y+'|'+c]||[]:db.reports.find(r=>r.y===y&&r.c===c)?.rows||[]
  const offset=reg?2:3,count=reg?5:3

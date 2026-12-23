@@ -873,7 +873,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
 </header>
 <div class="page-tabs">
   <div class="page-tabs-inner">
-    <nav class="brand-nav" aria-label="主要分頁"><a class="active" data-page-link="overview" href="#overview" aria-current="page"><span class="nav-icon" aria-hidden="true">●</span>總覽</a><a data-page-link="applications" href="#applications"><span class="nav-icon"></span>報名與繳費</a><a data-page-link="arrival" href="#arrival"><span class="nav-icon"></span>正備取報到</a><a data-page-link="report" href="#report"><span class="nav-icon" aria-hidden="true">▤</span>決策報告</a><a data-page-link="trends" href="#trends"><span class="nav-icon" aria-hidden="true">↗</span>趨勢</a><a data-page-link="strategy" href="#strategy"><span class="nav-icon" aria-hidden="true"></span>策略分析</a><a data-page-link="warnings" href="#warnings"><span class="nav-icon" aria-hidden="true"></span>招生預警</a><a data-page-link="checkup" href="#checkup"><span class="nav-icon" aria-hidden="true"></span>系所體檢</a><a data-page-link="toolkit" href="#toolkit"><span class="nav-icon" aria-hidden="true">◆</span>分析工具</a><a data-page-link="quota-adjustments" href="#quota-adjustments"><span class="nav-icon" aria-hidden="true">±</span>名額調整</a><a data-page-link="quota-archive" href="#quota-archive"><span class="nav-icon" aria-hidden="true">▣</span>名額資料</a><a data-page-link="data-detail" href="#data-detail"><span class="nav-icon" aria-hidden="true">▦</span>資料明細</a><a data-page-link="downloads" href="#downloads"><span class="nav-icon" aria-hidden="true">↓</span>表單下載</a><a data-page-link="features" href="#features"><span class="nav-icon" aria-hidden="true">✦</span>招生特色</a></nav>
+    <nav class="brand-nav" aria-label="主要分頁"><a class="active" data-page-link="overview" href="#overview" aria-current="page"><span class="nav-icon" aria-hidden="true">●</span>總覽</a><a data-page-link="applications" href="#applications"><span class="nav-icon"></span>報名與繳費</a><a data-page-link="arrival" href="#arrival"><span class="nav-icon"></span>正備取報到</a><a data-page-link="transfers" href="#transfers"><span class="nav-icon"></span>轉學考</a><a data-page-link="report" href="#report"><span class="nav-icon" aria-hidden="true">▤</span>決策報告</a><a data-page-link="trends" href="#trends"><span class="nav-icon" aria-hidden="true">↗</span>趨勢</a><a data-page-link="strategy" href="#strategy"><span class="nav-icon" aria-hidden="true"></span>策略分析</a><a data-page-link="warnings" href="#warnings"><span class="nav-icon" aria-hidden="true"></span>招生預警</a><a data-page-link="checkup" href="#checkup"><span class="nav-icon" aria-hidden="true"></span>系所體檢</a><a data-page-link="toolkit" href="#toolkit"><span class="nav-icon" aria-hidden="true">◆</span>分析工具</a><a data-page-link="quota-adjustments" href="#quota-adjustments"><span class="nav-icon" aria-hidden="true">±</span>名額調整</a><a data-page-link="quota-archive" href="#quota-archive"><span class="nav-icon" aria-hidden="true">▣</span>名額資料</a><a data-page-link="data-detail" href="#data-detail"><span class="nav-icon" aria-hidden="true">▦</span>資料明細</a><a data-page-link="downloads" href="#downloads"><span class="nav-icon" aria-hidden="true">↓</span>表單下載</a><a data-page-link="features" href="#features"><span class="nav-icon" aria-hidden="true">✦</span>招生特色</a></nav>
   </div>
 </div>
 </div>
@@ -882,7 +882,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
   <select id="slidePage" aria-label="簡報頁面" class="showOnly"><option value="overview">招生總覽</option><option value="strategy">策略分析</option><option value="warnings">招生預警</option><option value="checkup">系所體檢</option><option value="report">決策報告</option><option value="trends">趨勢分析</option><option value="quota-adjustments">名額調整</option><option value="quota-archive">名額資料</option></select>
   <button id="nightMode" aria-pressed="false">深色典藏</button><button class="showOnly" id="bigScreen">全螢幕</button><button id="showMode" aria-pressed="false" title="簡報中可用方向鍵換頁，Esc 結束">主管簡報</button></div></div>
   <!--strategy-top-->
-<button type="button" class="btn secondary" id="close-reminder" hidden></button><section class="dashboard-page panel" id="applications" data-page="applications" hidden></section><section class="dashboard-page panel" id="arrival" data-page="arrival" hidden></section><aside id="eipSummary" hidden></aside><section id="strategy" class="dashboard-page" data-page="strategy" hidden>
+<button type="button" class="btn secondary" id="close-reminder" hidden></button><section class="dashboard-page panel" id="applications" data-page="applications" hidden></section><section class="dashboard-page panel" id="arrival" data-page="arrival" hidden></section><section class="dashboard-page panel" id="transfers" data-page="transfers" hidden></section><aside id="eipSummary" hidden></aside><section id="strategy" class="dashboard-page" data-page="strategy" hidden>
  <div class="st-tools">
  <label>學年度<select id="stYear"></select></label><label>學制<select id="stLevel"></select></label>
  <label>核心分析依據<select id="stBasis"><option>系所明細</option><option>總量內管道</option><option>年度總計</option></select></label>
@@ -1058,7 +1058,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       <p class="report-note" id="quotaAllocationStatus" role="status"></p>
     </article>
     <article class="panel wide dashboard-page" id="data-detail" data-page="data-detail">
-      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；完整 Excel 與 CSV 含所有年度、學制、管道、個人偏好及本機快照。完整 Excel 另含本機已有的報名與繳費、正備取報到，限校內授權人員使用。每次產生完整備份時自動建立快照，最多保留 8 份，優先汰換最舊的自動快照。分享前請留意歷史資料。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailXlsx" type="button">匯入全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
+      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；完整 Excel 與 CSV 含所有年度、學制、管道、個人偏好及本機快照。完整 Excel 另含本機已有的報名與繳費、正備取報到、轉學考，限校內授權人員使用。每次產生完整備份時自動建立快照，最多保留 8 份，優先汰換最舊的自動快照。分享前請留意歷史資料。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailXlsx" type="button">匯入全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
       <div class="deskSearch"><input id="detailQuery" type="search" aria-label="搜尋明細" placeholder="搜尋學院、系所或招生管道"><button id="openNew" type="button">新增與匯入</button><small>搜尋僅篩選畫面，匯出包含全部資料</small><details class="manageArea"><summary style="cursor:pointer;color:#984354">資料管理</summary><button class="btn small secondary" id="clearAllData" type="button" title="永久清除目前瀏覽器的資料、備份與快照" style="color:#a32626;border-color:#a32626">清除所有資料</button><button class="btn small secondary" id="resetInlineEdits" type="button">還原編輯數值</button></details></div><div class="detail-legend" aria-label="明細表顏色說明"><span class="legend-key"><i class="legend-swatch total" aria-hidden="true"></i>年度總計／全校層級</span><span class="legend-key"><i class="legend-swatch" aria-hidden="true"></i>系所與招生管道明細</span><span class="legend-key"><i class="legend-swatch editable" aria-hidden="true"></i>框線欄位與備註可直接編輯；數字 0 下方可切換「實際 0／暫填 0」</span><span class="legend-key">—／待補＝資料未知，不當成 0</span></div>
       <div class="table-wrap detail-scroll"><table class="detail-table"><thead id="detailHead"></thead><tbody id="detailBody"></tbody></table></div>
       <div class="data-card-grid" id="detailCards" aria-live="polite"></div>
@@ -1069,7 +1069,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
           <p>新增與匯入資料只保存在這台裝置的瀏覽器中，不會改寫原始官方 Excel。若選「年度總計」，會更新 KPI 與趨勢；選「系所明細」，會更新排名與明細表。</p>
           <section class="excel-card" aria-labelledby="excelToolsTitle">
             <div class="excel-head">
-              <div><h3 id="excelToolsTitle" class="title-with-icon"><span class="mini-title-icon" aria-hidden="true">▣</span><span>Excel 完整資料庫維護</span></h3><p>一次匯出／匯入全部學年度、學制、招生管道、名額調整、名額明細與本機招生進度（報名與繳費、正備取報到）。選檔後會先檢查整份檔案，不會立即覆蓋。</p></div>
+              <div><h3 id="excelToolsTitle" class="title-with-icon"><span class="mini-title-icon" aria-hidden="true">▣</span><span>Excel 完整資料庫維護</span></h3><p>一次匯出／匯入全部學年度、學制、招生管道、名額調整、名額明細與本機招生進度（報名與繳費、正備取報到、轉學考）。選檔後會先檢查整份檔案，不會立即覆蓋。</p></div>
               <div class="excel-actions">
                 <button class="btn secondary" id="downloadTemplate" type="button">下載全量 Excel 空白範本</button>
                 <button class="btn" id="exportXlsx" type="button">匯出全部 Excel</button>
@@ -2132,7 +2132,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     const hasProgress=sheets.some(s=>['管道核對','報名系組','正備取報到','版本紀錄'].includes(s.name));
     if(!progressMatrix && hasProgress && !sheets.some(s=>s.name==='精確資料明細'))return {progress:true};
     const selected = named ? sheets.find(s=>s.name===progressMatrix) : sheets.find(sheet => sheet.name === '填寫資料') || sheets.find(sheet => sheet.name === '精確資料明細') || sheets[0];
-    if(!selected && progressMatrix==='版本紀錄')return null;
+    if(!selected && ['版本紀錄','轉學考'].includes(progressMatrix))return null;
     if(!selected)throw Error('缺少「'+progressMatrix+'」工作表，請選取完整的校內分享 Excel。');
     const target = relationTargets.get(selected.id);
     if (!target) throw new Error('找不到「填寫資料」工作表內容。');
@@ -2255,10 +2255,10 @@ THE SOFTWARE.
   const XLSX = window.TNUAXlsx;
   if(document.querySelector){document.querySelector('[data-page-link="data-detail"]').insertAdjacentHTML('beforebegin','<a data-page-link="rewards" href="#rewards"><span class="nav-icon" aria-hidden="true">★</span>招生獎勵</a>');document.querySelector('#analysisPages').insertAdjacentHTML('afterbegin','<article class="panel wide dashboard-page" id="rewards" data-page="rewards"><div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">★</span><span>招生獎勵統計</span></h2><p>本頁可獨立切換資料狀態；學士班僅納入單獨招生與申請入學，碩博士班合併甄試入學與一般考試，且僅採總量內名額。</p></div><div class="viz-control"><label for="rewardYear">學年度</label><select id="rewardYear"></select></div></div><div class="report-snapshot" id="rewardSnapshot"></div><div class="table-wrap"><table class="report-table"><thead><tr><th>學制</th><th>系所名稱</th><th>資料狀態</th><th class="num">前一學年度報名</th><th class="num">本學年度報名</th><th class="num">報名成長率</th><th class="num">招生名額</th><th class="num">錄取人數</th><th class="num">註冊人數</th><th class="num">註冊報到率</th></tr></thead><tbody id="rewardBody"></tbody></table></div><p class="report-note" id="rewardNote"></p></article>')}
   if(document.querySelector)document.querySelector('#rewards .panel-head').insertAdjacentHTML('beforeend','<div class="viz-control"><label for="rewardLevel">學制</label><select id="rewardLevel"><option value="全部">全部學制</option><option value="七年一貫制">七年一貫制</option><option value="學士班">學士班</option><option value="碩士班">碩士班</option><option value="碩士在職專班">碩士在職專班</option><option value="博士班">博士班</option></select></div><div class="viz-control"><label for="rewardStatus">資料狀態</label><select id="rewardStatus"><option value="all">全部狀態</option><option value="completed">已完成（完成註冊報到）</option><option value="ongoing">進行中（尚未完成註冊）</option></select></div><button class="btn small secondary" type="button" id="exportRewards">下載 Excel</button>');
-  const PAGE_IDS = ['applications','arrival','warnings','checkup','strategy','overview','report','trends','toolkit','quota-adjustments','quota-archive','rewards','data-detail','downloads','features'];
-  const PAGE_TITLES = {applications:'報名與繳費',arrival:'正備取報到',warnings:'招生預警',checkup:'系所體檢',strategy:'策略分析',overview:'總覽',report:'決策報告',trends:'趨勢',toolkit:'分析工具','quota-adjustments':'名額調整','quota-archive':'名額資料',rewards:'招生獎勵','data-detail':'資料明細',downloads:'表單下載',features:'招生特色'};
+  const PAGE_IDS = ['applications','arrival','transfers','warnings','checkup','strategy','overview','report','trends','toolkit','quota-adjustments','quota-archive','rewards','data-detail','downloads','features'];
+  const PAGE_TITLES = {applications:'報名與繳費',arrival:'正備取報到',transfers:'轉學考',warnings:'招生預警',checkup:'系所體檢',strategy:'策略分析',overview:'總覽',report:'決策報告',trends:'趨勢',toolkit:'分析工具','quota-adjustments':'名額調整','quota-archive':'名額資料',rewards:'招生獎勵','data-detail':'資料明細',downloads:'表單下載',features:'招生特色'};
   const sections={overview:'招生分析','quota-adjustments':'名額管理','data-detail':'資料與填報'};
-  const glyphs={applications:'M4 20V10h4v10zM10 20V4h4v16zM16 20V7h4v13z',arrival:'M3 12l6 6L21 5',warnings:'M12 3L2 21h20L12 3ZM12 9v5M12 17v1',checkup:'M2 12h5l3-8 4 16 3-8h5',strategy:'M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5',
+  const glyphs={applications:'M4 20V10h4v10zM10 20V4h4v16zM16 20V7h4v13z',arrival:'M3 12l6 6L21 5',transfers:'M3 7h17l-4-4M21 17H4l4 4',warnings:'M12 3L2 21h20L12 3ZM12 9v5M12 17v1',checkup:'M2 12h5l3-8 4 16 3-8h5',strategy:'M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5',
     overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     report:'M5 2h10l4 4v16H5z M9 10h6M9 14h6M9 18h4',
     trends:'M3 18l7-8 4 4 7-9M15 5h6v6',toolkit:'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M7 16v4',
@@ -2386,7 +2386,7 @@ THE SOFTWARE.
   const hasExplicitEntryFilter=preserveEntryFilter&&entryFilterKeys.some(key=>params.has(key));
   const entrySaved=saved||{};
   const entryParam=key=>hasExplicitEntryFilter?params.get(key):null;
-  if(!preserveEntryFilter&&!['data-detail','applications','arrival','downloads','features','strategy','warnings','checkup'].includes(activePage))activePage='overview';
+  if(!preserveEntryFilter&&!['data-detail','applications','arrival','transfers','downloads','features','strategy','warnings','checkup'].includes(activePage))activePage='overview';
   const state = {
     year: Number(entryParam('year') || entrySaved.year || NaN),
     level: normalizeLevel(entryParam('level') || entrySaved.level || '學士班'),
@@ -3177,7 +3177,7 @@ if(advanced){
     $('editionSub').textContent=({overview:'ADMISSIONS OVERVIEW',report:'DECISION REPORT',trends:'ADMISSIONS TRENDS',warnings:'ADMISSIONS WATCH',checkup:'DEPARTMENT REVIEW'})[activePage]||activePage.replace('-',' ').toUpperCase();
     document.querySelectorAll('[data-page]').forEach(element=>{element.hidden=element.dataset.page!==activePage});
     $('analysisPages').hidden=!['trends','rewards','data-detail','downloads','features'].includes(activePage);
-    const quotaView=['applications','arrival','strategy','warnings','checkup','quota-adjustments','quota-archive','toolkit','rewards','downloads','features'].includes(activePage);$('dashboardFilters').hidden=quotaView;$('dashboardStatus').hidden=quotaView;
+    const quotaView=['applications','arrival','transfers','strategy','warnings','checkup','quota-adjustments','quota-archive','toolkit','rewards','downloads','features'].includes(activePage);$('dashboardFilters').hidden=quotaView;$('dashboardStatus').hidden=quotaView;
     $('dashboardFooter').hidden=activePage==='quota-archive';
     stopStrategy();
     $('strategy').hidden=!strategyPages.includes(activePage);
@@ -3743,7 +3743,7 @@ if(advanced){
         throw error;
       }
       if(stored){versionHistory=versions;renderVersionHistory()}
-      status.textContent=(progress.length?'已包含報名與繳費、正備取報到。':'未包含招生進度。')+'已產生完整 '+format+'（含個人設定及 '+versions.length+' 份快照）。'+
+      status.textContent=(progress.length?'已包含報名與繳費、正備取報到、轉學考。':'未包含招生進度。')+'已產生完整 '+format+'（含個人設定及 '+versions.length+' 份快照）。'+
         (stored?'已建立本機自動快照。':'本機空間不足，新快照僅存於備份檔。')+
         '招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。';
     }catch(error){status.textContent=format+' 匯出失敗：'+error.message}
@@ -3851,7 +3851,7 @@ if(advanced){
     if(validation.systemData)$('importNote').textContent+=validation.systemData.alertThresholds
       ?' 合併或取代時，將一併還原 9 項招生預警門檻與情境設定。'
       :' 備份未含有效的預警設定，將保留本機門檻。';
-    $('importNote').textContent+=validation.progress?' 招生進度｜'+validation.progress.summary+(validation.progress.protected?' 保留管理員原始資料。':' 合併或取代都會同步更新兩頁的本機副本。'):' 未包含招生進度，保留現有資料。';
+    $('importNote').textContent+=validation.progress?' 招生進度｜'+validation.progress.summary+(validation.progress.protected?' 保留管理員原始資料。':' 合併或取代都會同步更新招生進度與轉學考的本機副本。'):' 未包含招生進度，保留現有資料。';
     $('excelStatus').textContent='已讀取 '+fileName+'；請確認下方匯入預覽。';
   }
   function resetImportInputs(){$('importFile').value='';$('detailCsvFile').value=''}
@@ -3897,7 +3897,7 @@ if(advanced){
     }catch(error){$('excelStatus').textContent='匯入未完成：'+error.message;return}
     if(!preferences&&!backup.customRows.length&&!backup.systemData.quota_detail.records.length)applyLatestUndergraduateEntry(true);
     const systemMessage=pendingImport.systemData?'；名額調整 '+pendingImport.quotaAdjustmentEvents+' 筆、名額明細 '+pendingImport.quotaDetailRecords+' 筆已恢復':'；此舊版檔案未更新名額資料';
-    const message=(progress?(progress.protected?'已保留管理員招生進度。':'已同步更新兩頁招生進度。'):'')+'完整批次'+(mode==='replace'?'取代':'合併')+'完成：招生統計 '+customRows.length+' 筆'+systemMessage+(preferences?'；已套用個人設定':'')+(snapshots?'；合併後共 '+versionHistory.length+' 份快照':'')+(pendingImport.systemData?.alertThresholds?'；已還原 9 項招生預警與情境設定':'')+'。匯入前版本可用「還原上次匯入前」復原。';
+    const message=(progress?(progress.protected?'已保留管理員招生進度。':'已同步更新招生進度與轉學考。'):'')+'完整批次'+(mode==='replace'?'取代':'合併')+'完成：招生統計 '+customRows.length+' 筆'+systemMessage+(preferences?'；已套用個人設定':'')+(snapshots?'；合併後共 '+versionHistory.length+' 份快照':'')+(pendingImport.systemData?.alertThresholds?'；已還原 9 項招生預警與情境設定':'')+'。匯入前版本可用「還原上次匯入前」復原。';
     pendingImport=null;$('importReview').hidden=true;resetImportInputs();setupQuotaControls();setupControls();renderAll();$('excelStatus').textContent=message;
   }
   function downloadBytes(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),700)}
