@@ -35,10 +35,31 @@ const legacy116=new Map([
  ['學校推薦甄試入學',new Set(['431'])],
  ['學士後學士學位學程',new Set(['993','994'])]
 ])
+// 僅調整統計用副本，原始代碼、名稱與人數仍可由完整 Excel 追溯。
+function youthReport(r){
+ if(r.y<116||r.c!=='大學申請入學')return r
+ const owner=annualRecords.youthOwner(r.y)
+ const candidates=r.rows.filter(([id,,group])=>/青年儲蓄帳戶|青年生涯領航|領航計畫/.test(group)||(r.y===116&&String(id)==='821'))
+ if(!owner)return {...r,youthNote:'青年生涯領航計畫名額歸屬不明，請核對年度名額表。'}
+ const label='青年生涯領航計畫 · '+owner.department+' '+owner.quota+' 名'+(owner.planned?'（依輪值暫列）':'')
+ const current=candidates.filter(row=>row[1]===owner.department)
+ const chosen=current.length===1?current[0]:candidates.length===1?candidates[0]:null
+ if(!chosen)return {...r,youthNote:label+'。請核對 EIP 組別與代碼，暫保留來源資料。'}
+ const rows=r.rows.filter(row=>row===chosen||!candidates.includes(row)).map(row=>{
+ if(row!==chosen)return row
+ const copy=row.slice()
+ copy[1]=owner.department
+ return copy
+ })
+ const other=candidates.filter(row=>row!==chosen)
+ const youthNote=label+'。EIP '+chosen[0]+(chosen[1]!==owner.department?' 原列於'+chosen[1]+'，依年度名額對應。':'。')+
+ (other.length?'僅採計現行組別，請核對未計入的原始代碼 '+other.map(row=>row[0]).join('、')+'。':'')
+ return {...r,rows,youthNote,tot:other.length?[3,4,5].map(i=>sum(rows,i)):r.tot}
+}
 function statisticalReports(reports){
  return reports.filter(r=>!isTransfer(r)).flatMap(r=>{
  const codes=r.y===116&&legacy116.get(r.c)
- if(!codes)return [r]
+ if(!codes)return [youthReport(r)]
  const rows=r.rows.filter(row=>!codes.has(String(row[0])))
  return rows.length?[{...r,rows,tot:[3,4,5].map(i=>sum(rows,i))}]:[]
  })
@@ -618,11 +639,12 @@ function draw(){
  }
  if(!reg&&s.channel===transferName)s.channel=''
  const chosen=reports.filter(r=>r.y===y)
- const omitted=!reg&&y===116?db.reports.filter(r=>r.y===y&&!isTransfer(r)).reduce((n,r)=>n+r.rows.length,0)-chosen.reduce((n,r)=>n+r.rows.length,0):0
+ const omitted=!reg&&y===116?db.reports.filter(r=>r.y===y&&legacy116.has(r.c)).reduce((n,r)=>n+r.rows.filter(row=>legacy116.get(r.c).has(String(row[0]))).length,0):0
  let controls=select('year','學年度',uniq(reports.map(r=>r.y)).reverse(),false)
  if(reg){if(![grad,'特殊選才','單獨招生'].includes(s.channel))s.channel=grad;controls+=select('channel','報到招生別',[grad,'特殊選才','單獨招生'],false)}
  else controls+=select('channel','招生項目',chosen.map(r=>r.c))
  const sources=chosen.filter(r=>!s.channel||r.c===s.channel)
+ const youthNote=!reg&&sources.find(r=>r.youthNote)?.youthNote
  let raw=reg?(y===116?(db.rounds[y+"|"+s.channel]||[]).map(([d,g,...v])=>[s.channel,d,g,'',...v]):[]):sources.flatMap(r=>r.rows.map(([id,d,g,...v])=>[r.c,d,g,id,...v]))
  const tests=[]
  for(const [k,label,get] of [['level','學制',r=>level(r[1],r[0])],['college','學院',r=>college(r[1])],['department','系所',r=>r[1]],['group','組別／主修',r=>r[2]||'未分組']]){
@@ -678,6 +700,7 @@ function draw(){
  (raw.length?'<div class="ep-kpi">'+metrics.map(([k,v])=>'<div>'+k+'<strong>'+v.toLocaleString()+'</strong></div>').join('')+'</div>':'<p>'+empty+'</p>')+
  (reg?'':'<p>含跨考人次　｜　已產出准考證號不代表列印或到考。差額僅供查核。學制依名稱推定，學院按同名系所及名稱推定，僅供篩選。</p>')+
  (omitted?'<details><summary>116 學年度全校統計已排除 '+omitted+' 筆舊制系組</summary>音樂與美術在職專班採現行研究所管道，音樂專業師資教育只計 761。戲劇 C10、舞蹈 431、學士後 993、994 不列入本年度統計。完整 Excel 仍保留原始紀錄。</details>':'')+
+ (youthNote?'<p class="ep-warn">'+esc(youthNote)+'</p>':'')+
  (flags?'<details class="ep-warn"><summary>資料範圍與待查項目</summary>'+esc(flags)+'</details>':'')+chart+
  '<h3>明細　'+table.length+' 筆</h3><div class="ep-scroll"><table><thead><tr>'+heads.map((h,i)=>'<th><button data-sort="'+i+'">'+h+(i===sort?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+table.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
  if(!reg&&web()&&y>=116){

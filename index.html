@@ -3991,12 +3991,12 @@ if(advanced){
       if(!source.length)throw Error('來源年度沒有可結轉的招生資料。');
       if(rows.some(r=>Number(r.year)===year)||featuresByYear[year]?.length||MODEL.registrarForms.some(s=>s.name===year+'學年度'))throw Error(year+' 學年度已有招生、特色或國倫資料，已停止以免覆寫。');
       if(new Set(source.map(naturalKey)).size!==source.length||new Set(source.map(r=>r.record_id)).size!==source.length)throw Error('來源資料重複，請先檢核。');
-      const ids=new Map(),fresh=source.map((r,i)=>{
+      const ids=new Map(),fresh=alignYouth(source.map((r,i)=>{
         const record_id='ROLL-'+year+'-'+(i+1);
         ids.set(r.record_id,record_id);
         const {record_type,level,channel_group,channel,college,department}=r;
         return {record_id,record_type,year,level,channel_group,channel,college,department,status:'進行中',include:'是',source:'年度結轉',applicants:null,quota:null,admitted:null,adopted:null,retained_enrollment:null};
-      });
+      }));
       if(rows.some(r=>fresh.some(n=>n.record_id===r.record_id)))throw Error('資料 ID 已存在。');
       const features=(featuresByYear[from]||[]).map(r=>({...r,survey:'尚未確認'}));
       const payload=currentVersionPayload(),system=payload.systemData;
@@ -4232,7 +4232,27 @@ if(advanced){
     return withInlineEdits([...original.map(row=>overrides.get(row.record_id)||row),...imported.filter(row=>!original.some(source=>source.record_id===row.record_id))].filter(row=>includeExcluded||row.include!=='否'));
   }
   function allAnnual(){return combinedRows(MODEL.annual_totals,'年度總計')}
-  function rawChannelDetails(includeExcluded=false){return combinedRows(MODEL.channel_details||[],'招生管道明細',includeExcluded)}
+  function youthOwner(year){
+    if(year<116)return null;
+    const records=(MODEL.quota_detail?.records||[]).filter(r=>Number(r.year)===year&&r.level==='學士班'&&r.channel==='申請入學青年生涯領航計畫');
+    const active=records.filter(r=>Number(r.quota)>0);
+    if(records.length)return active.length===1?active[0]:null;
+    // 僅在尚未匯入該年度名額時，使用已確認的輪值。
+    if(year===116)return {college:'音樂與影像跨域學士學位學程',department:'音樂與影像跨域學士學位學程',quota:1,planned:true};
+    if(year===117)return {college:'戲劇學院',department:'劇場設計學系',quota:1,planned:true};
+    return null;
+  }
+  function alignYouth(rows){
+    const target=r=>r.year>=116&&r.level==='學士班'&&r.record_type==='招生管道明細'&&r.channel==='申請入學領航計畫'&&r.include!=='否';
+    const candidates=rows.filter(target);
+    if(!candidates.length)return rows;
+    return rows.map(r=>{
+      if(!target(r)||r.status!=='進行中'||candidates.filter(x=>x.year===r.year).length!==1)return r;
+      const owner=youthOwner(Number(r.year));
+      return owner?{...r,department:owner.department,college:owner.college,quota:Number(owner.quota)}:r;
+    });
+  }
+  function rawChannelDetails(includeExcluded=false){return alignYouth(combinedRows(MODEL.channel_details||[],'招生管道明細',includeExcluded))}
   function legacyUndergraduateReportingRow(row,channelRows){
     const year=Number(row.year),edits=inlineEdits[row.record_id]||{};if(row.level!=='學士班'||year<97||year>100||Object.hasOwn(edits,'quota')||Object.hasOwn(edits,'admitted'))return row;
     const department=canonicalDepartment(row.department),sources=channelRows.filter(source=>Number(source.year)===year&&source.level==='學士班'&&canonicalDepartment(source.department)===department),standalone=sources.filter(source=>source.channel==='單獨招生'),stars=sources.filter(source=>source.channel==='繁星推薦');if(!standalone.length)return row;
@@ -5571,9 +5591,10 @@ if(advanced){
     return Number(row.year)>=116&&workflow.closings?.some(e=>e.y===Number(row.year)&&e.items.some(i=>i.id===row.record_id));
   }
   function closingRows(y){
-    return withInlineEdits(customRows.filter(r=>Number(r.year)===y));
+    return alignYouth(withInlineEdits(customRows.filter(r=>Number(r.year)===y)));
   }
   window.annualRecords={
+    youthOwner,
     rows:closingRows,
     history:()=>workflow.closings||[],
     commit(entry){
