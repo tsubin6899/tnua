@@ -1116,6 +1116,11 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
         </div>
       </details>
     </article>
+    <article class="panel wide dashboard-page" data-page="data-detail" id="ep-owner-panel" hidden>
+      <details id="ep-owner"><summary>招生進度｜本機資料與管理員更新</summary>
+        <div id="ep-storage"></div>
+      </details>
+    </article>
   </section>
   <section class="panel quota-adjustments-page dashboard-page" id="quota-adjustments" data-page="quota-adjustments" aria-labelledby="quotaAdjustmentTitle" hidden>
     <div class="panel-head"><div class="quota-intro"><h2 id="quotaAdjustmentTitle" class="title-with-icon"><span class="title-icon" aria-hidden="true">±</span><span>招生名額詳細調整變化</span></h2><p>以全校總量趨勢掌握結構變化，以事件年表閱讀調整原因，並保留原始系所年度矩陣供逐格查核。</p></div><span class="report-head-note">98–116 學年度</span></div>
@@ -2355,7 +2360,7 @@ THE SOFTWARE.
   const hasExplicitEntryFilter=preserveEntryFilter&&entryFilterKeys.some(key=>params.has(key));
   const entrySaved=saved||{};
   const entryParam=key=>hasExplicitEntryFilter?params.get(key):null;
-  if(!preserveEntryFilter&&!['applications','arrival','downloads','features','strategy','warnings','checkup'].includes(activePage))activePage='overview';
+  if(!preserveEntryFilter&&!['data-detail','applications','arrival','downloads','features','strategy','warnings','checkup'].includes(activePage))activePage='overview';
   const state = {
     year: Number(entryParam('year') || entrySaved.year || NaN),
     level: normalizeLevel(entryParam('level') || entrySaved.level || '學士班'),
@@ -5493,7 +5498,7 @@ if(advanced){
     systemDataSummary:()=>({stored:!!systemData,quotaAdjustmentEvents:MODEL.quota_adjustments?.events?.length||0,quotaDetailRecords:MODEL.quota_detail?.records?.length||0,quotaYears:MODEL.quota_adjustments?.years?.length||0,quotaDetailYears:MODEL.quota_detail?.years?.length||0}),
     roundTrip:async()=>{const sample={record_id:'TEST-001',record_type:'系所明細',year:116,level:'學士班',college:'音樂學院',department:'音樂學系',applicants:210,quota:38,admitted:45,online_final:36,registered:null,status:'進行中',include:'是',note:'round-trip test'};const data=XLSX.createWorkbook([sample]);const parsed=await XLSX.parseWorkbook(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength));const validation=validateImportedRows(parsed.rows);const csv=parseCsvText('資料ID,資料層級,學年度,學制,學院,系所,報名人數,招生名額,錄取人數,註冊報到人數,資料狀態,是否納入,備註'+String.fromCharCode(10)+'CSV-001,系所明細,116,學士班,音樂學院,音樂學系,210,38,45,36,進行中,是,"換行'+String.fromCharCode(10)+'備註"');const csvValidation=validateImportedRows(csv.rows);return {bytes:data.length,parsedRows:parsed.rows.length,validRows:validation.rows.length,invalidRows:validation.invalidRows,errors:validation.errors,parsedFirst:parsed.rows[0],department:validation.rows[0]?.department,csvRows:csv.rows.length,csvValidRows:csvValidation.rows.length,csvNote:csvValidation.rows[0]?.note}}
   };
-  window.eipContext=()=>({central:centralState.available,user:centralState.authenticated?centralState.role:null,page:activePage,model:MODEL.department_details,year:state.year,dept:state.department,xlsx:XLSX.createRegistrarWorkbook});
+  window.eipContext=()=>({manage:params.get('manage'),central:centralState.available,user:centralState.authenticated?centralState.role:null,page:activePage,model:MODEL.department_details,year:state.year,dept:state.department,xlsx:XLSX.createRegistrarWorkbook});
   showPage(activePage);setupQuotaControls();setupControls();renderAll();updateCentralUi();initCentralMode();
   if(params.get('editor')==='1'){document.body.classList.add('editor-preview');$('editor').open=true}
   if(params.get('selftest')==='1'){

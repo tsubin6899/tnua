@@ -57,3 +57,13 @@ body:is([data-active-page=applications],[data-active-page=arrival]) #main .panel
 .ep-auth button,#eipSummary button{background:#104f4b;color:white;padding:10px 18px;border:0;border-radius:6px;cursor:pointer}
 .ep-auth [role=alert]{color:#b34222}
 @media print{.ep-auth{display:none!important}}
+#ep-owner{padding:20px;scroll-margin-top:90px}
+#ep-owner summary{font-size:18px;font-weight:650;cursor:pointer}
+#ep-storage p{line-height:1.8}
+#ep-storage button{border:1px solid #739897;border-radius:8px;padding:9px 13px;cursor:pointer;margin:5px;color:inherit;background:transparent}
+#ep-storage button:disabled{opacity:.45;cursor:default}
+#ep-storage .ep-auth button,#ep-storage #ep-save{background:#114f4b;color:white}
+#ep-storage .ep-auth{margin:6px 0;padding:0}
+#ep-storage [role=status]{font-weight:600}
+#ep-storage a{color:inherit;text-decoration:underline}
+@media print{#ep-owner-panel{display:none!important}}

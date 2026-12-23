@@ -4,56 +4,147 @@ const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const uniq=a=>[...new Set(a)],pct=(a,b)=>b?(100*a/b).toFixed(2)+'%':'—',sum=(a,i)=>a.reduce((s,r)=>s+r[i],0)
 const grad='研究所碩博士班甄試', pages=['applications','arrival']
 let base,events=[],revision=0
-let webUser='',webKey,expires=0,timer
-const scope=()=> 'tnua-private-rounds:'+webUser
+
+const cacheName='tnua-progress-device-v2',legacy='tnua-private-rounds:tsubin6899'
+const web=()=>!local&&!ctx().central
+let webUser='',proof='',expires=0,timer,cached='',legacyHistory=[],feedback=''
+const valid=()=>webUser==='tsubin6899'&&Date.now()<expires
 function lock(){
- clearTimeout(timer)
- webUser='';webKey=null;expires=0;version++
- role=undefined;db=base=null;events=[];revision=0
- for(const id of pages){
-   sessionStorage.removeItem('progress-'+id)
-   state[id]={year:116,channel:grad,detail:'組別'}
-   $(id).onclick=$(id).onchange=null
- }
- window.eipRefresh()
+ clearTimeout(timer);version++;webUser=proof='';legacyHistory=[];expires=0
+ feedback='已結束管理。'
+ if(web()){role='reader';draw()}
 }
-function login(root){
- root.innerHTML='<form class="ep ep-auth"><h2>校內招生進度</h2><p>限授權人員登入。登入後 15 分鐘自動鎖定，重新整理後須再登入。</p><label>帳號<input required name="username" autocomplete="username"></label><label>個人登入碼<input required name="code" type="password" autocomplete="current-password"></label><button type="submit">登入查看</button><p role="alert"></p></form>'
- const form=root.querySelector('form')
+function goManage(){
+ location.hash='data-detail'
+ requestAnimationFrame(()=>{$('ep-owner').open=true;$('ep-owner').scrollIntoView({block:'start'})})
+}
+function loadDevice(){
+ const text=localStorage.getItem(cacheName)||''
+ if(text===cached)return
+ if(text)initialize(JSON.parse(text))
+ else{db=base=null;events=[];revision=0}
+ cached=text
+}
+function storeDevice(payload,history){
+ if(!valid())throw Error('管理已逾時，請重新登入。')
+ const probe=structuredClone(payload)
+ for(const entry of history)applyAdmissionBatch(probe,entry)
+ if((localStorage.getItem(cacheName)||'')!==cached)throw Error('其他分頁已更新，請重新整理。')
+ const text=JSON.stringify({...payload,history})
+ localStorage.setItem(cacheName,text)
+}
+function requestLocal(action){
+ const id=crypto.randomUUID()
+ return new Promise((resolve,reject)=>{
+ const stop=()=>{clearTimeout(timeout);window.removeEventListener('message',receive)}
+ const receive=e=>{
+ if(e.source!==window||e.origin!==location.origin||e.data?.type!=='tnua-result-v2'||e.data.id!==id)return
+ stop()
+ const r=e.data.result
+ if(!r||r.error)reject(Error(r?.error||'本機工具未回應'))
+ else resolve(r)
+ }
+ const timeout=setTimeout(()=>{stop();reject(Error('請確認已載入 EIP-Bridge 本機擴充功能，並重新整理本頁。'))},action==='applications'?65000:4500)
+ window.addEventListener('message',receive)
+ window.postMessage({type:'tnua-read-v2',id,action,proof},location.origin)
+ })
+}
+function owner(){
+ const panel=$('ep-owner-panel'),root=$('ep-storage')
+ panel.hidden=!web()||ctx().page!=='data-detail'
+ root.replaceChildren()
+ if(panel.hidden)return
+ root.innerHTML='<p>資料只儲存在這個瀏覽器設定檔。共用此設定檔的人都能查看與匯出，登出不會清除報表。請在可信任的電腦使用。</p>'+
+ (db?'<p>已儲存 '+db.reports.length+' 組招生項目，'+events.length+' 次更新。 <a href="#applications">報名與繳費</a> · <a href="#arrival">正備取報到</a></p>':'<p>尚未儲存招生進度。</p>')+
+ '<p role="status" id="ep-msg"></p>'
+ const msg=$('ep-msg');msg.textContent=feedback
+ if(!valid()){
+ const form=document.createElement('form');form.className='ep ep-auth'
+ form.innerHTML='<h3>管理員登入</h3><p>僅供更新資料。請使用招生網站個人登入碼，勿輸入校務系統密碼。</p><label>帳號<input required autocomplete="username" name="username"></label><label>個人登入碼<input type="password" name="code" required autocomplete="current-password"></label><button>登入管理</button><p role="alert"></p>'
+ root.append(form)
  form.onsubmit=async e=>{
-   e.preventDefault()
-   const button=form.querySelector('button'),message=form.querySelector('[role=alert]')
-   const username=form.elements.username.value.trim(),code=form.elements.code.value.trim()
-   form.elements.code.value='';button.disabled=true
-   const token=++version
-   try{
-     const response=await fetch('/api/progress',{method:'POST',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,code})})
-     if(!response.ok)throw Error(response.status===401?'帳號或登入碼不符，或尚未授權。':'目前無法連接登入服務。')
-     const {role:access,payload}=await response.json()
-     const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'HKDF',false,['deriveKey'])
-     const key=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode(username),info:new TextEncoder().encode('tnua-browser-rounds')},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
-     const stored=localStorage.getItem('tnua-private-rounds:'+username)
-     if(stored){
-       const bytes=Uint8Array.from(atob(stored),c=>c.charCodeAt(0))
-       payload.history=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))))
-     }
-     if(token!==version||!form.isConnected)return
-     webUser=username;webKey=key;role=access;expires=Date.now()+900000
-     timer=setTimeout(lock,900000);initialize(payload)
-   }catch(error){
-     if(webUser)lock()
-     message.textContent=error.message
-   }finally{button.disabled=false}
+ e.preventDefault()
+ const username=form.elements.username.value.trim(),code=form.elements.code.value.trim()
+ form.elements.code.value='';form.querySelector('button').disabled=true
+ const token=++version
+ try{
+ const response=await fetch('/api/progress',{method:'POST',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,code})})
+ if(!response.ok)throw Error(response.status===401?'帳號或登入碼不符。':'登入服務暫時無法使用。')
+ const auth=await response.json()
+ if(auth.role!=='admin'||!auth.proof)throw Error('權限不足。')
+ const old=!db&&localStorage.getItem(legacy)
+ let rounds=[]
+ if(old){
+ const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'HKDF',false,['deriveKey'])
+ const key=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode(username),info:new TextEncoder().encode('tnua-browser-rounds')},material,{name:'AES-GCM',length:256},false,['decrypt'])
+ const bytes=Uint8Array.from(atob(old),c=>c.charCodeAt(0))
+ rounds=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))))
+ }
+ if(token!==version||!form.isConnected)return
+ webUser=username;role='admin';proof=auth.proof;legacyHistory=rounds;expires=Date.now()+900000
+ timer=setTimeout(lock,900000);feedback='管理員已登入，15 分鐘後結束管理權限。';draw()
+ }catch(error){form.querySelector('[role=alert]').textContent=error.message}
+ finally{form.querySelector('button').disabled=false}
+ }
+ return
+ }
+ logoutButton(root)
+ const box=document.createElement('div')
+ box.innerHTML='<p>請在同一個 Edge 設定檔開啟 <a target="_blank" rel="noopener noreferrer" href="https://eip3.tnua.edu.tw/">學校 EIP</a>，選定招生項目，開啟「各系報名人數統計表」或「正備取報到一覽表」。讀取前請確認頁面已載入完成。需要本機 EIP-Bridge。</p>'+
+ (!db?'<button data-read="baseline">載入本機歷年資料</button> <label>或選取本機 progress.json <input id="ep-import-base" type="file" accept=".json"></label>':'')+
+ ' <button data-read="applications">讀取目前報名管道</button> <button data-read="arrival">讀取目前報到一覽表</button><p id="ep-review" role="status"></p><button id="ep-save" disabled>確認儲存在本機</button>'
+ root.append(box)
+ const review=$('ep-review'),save=$('ep-save')
+ let pending=null
+ const preview=async(action,file)=>{
+ const token=++version
+ pending=null;save.disabled=true;review.textContent='正在讀取本機資料…'
+ try{
+ let source=base,history=db?[...events]:[...legacyHistory]
+ if(!source){
+ if(file){
+ const bytes=await file.arrayBuffer()
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
+ if(digest!=='e517780e9f5caf31ba806f29871a40d20ae40575f040dfdb4d905fcedfed1adf')throw Error('請選取原始 EIP-work/progress.json。')
+ source=JSON.parse(new TextDecoder().decode(bytes))
+ }else source=(await requestLocal('baseline')).baseline
+ }
+ if(!valid()||version!==token||!save.isConnected)return
+ let info='歷年 '+source.reports.length+' 組，'+source.reports.flatMap(r=>r.rows).length+' 筆系組，報到 '+source.arrival.length+' 筆。'
+ if(action!=='baseline'){
+ const {batch}=await requestLocal(action)
+ if(!valid()||version!==token||!save.isConnected)return
+ const test=structuredClone(source)
+ for(const entry of history)applyAdmissionBatch(test,entry)
+ try{applyAdmissionBatch(test,batch);history.push(batch)}
+ catch(e){if(!e.message.includes('資料相同'))throw e;info+='與現有數字相同，不新增版本。'}
+ info+=' '+batch.y+' '+batch.c+' · '+batch.date+' · '+batch.rows.length+' 筆　'+(action==='applications'?'報名／繳費／已編號':'錄取／總報到／缺額／正取報到／備取名單')+' '+batch.tot.join('／')
+ }
+ pending={source,history};review.textContent=info;save.disabled=false
+ }catch(e){if(token===version)review.textContent=e.message}
+ }
+ for(const b of box.querySelectorAll('[data-read]'))b.onclick=()=>preview(b.dataset.read)
+ const input=$('ep-import-base')
+ if(input)input.onchange=()=>{if(input.files.length)preview('baseline',input.files[0])}
+ save.onclick=()=>{
+ try{
+ storeDevice(pending.source,pending.history);feedback='已儲存在這個瀏覽器。';loadDevice();draw()
+ }catch(e){review.textContent=e.message}
+ }
+ if(db){
+ const clear=document.createElement('button');clear.textContent='清除此瀏覽器的招生進度'
+ clear.onclick=()=>{
+ if(valid()&&confirm('將清除本瀏覽器的招生進度及歷次更新。若有需要請先匯出備份。原有自行填報資料與外部檔案會保留。')){
+ localStorage.removeItem(cacheName);localStorage.removeItem(legacy);loadDevice();lock()
+ }}
+ root.append(clear)
  }
 }
-async function saveLocalRounds(rounds){
- const iv=crypto.getRandomValues(new Uint8Array(12)),user=webUser
- const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},webKey,new TextEncoder().encode(JSON.stringify(rounds))))
- if(!user||webUser!==user||Date.now()>=expires)throw Error('請重新登入')
- localStorage.setItem(scope(),btoa(Array.from([...iv,...encrypted],v=>String.fromCharCode(v)).join('')))
-}
+window.addEventListener('storage',e=>{if(web()&&(e.key===cacheName||e.key===null)){loadDevice();draw()}})
 window.addEventListener('pagehide',()=>{if(webUser)lock()})
-document.addEventListener('visibilitychange',()=>{if(webUser&&Date.now()>=expires)lock()})
+document.addEventListener('visibilitychange',()=>{if(webUser&&!valid())lock()})
+
+
 function initialize(x){
  events=local?JSON.parse(localStorage.getItem('tnua-progress-20261223')||'[]'):x.history||[]
  base={reports:x.reports,arrival:x.arrival,date:x.date}
@@ -70,7 +161,7 @@ let db,role,err='',sort=-1,dir=-1,version=0
 const state=Object.fromEntries(pages.map(k=>[k,JSON.parse(sessionStorage.getItem('progress-'+k)||'null')||{year:116,channel:grad,detail:'組別'}]))
 const note=(y,c,t)=>c==='test'?'測試項目':!t[0]?'全零待查':t[2]>t[1]||t[1]>t[0]||y===112&&c==='大學申請入學'?'數值待查':y===116&&!t[2]?'編號進度待查':''
 function load(){
- if(webUser)return
+ if(web()){role=valid()?'admin':'reader';loadDevice();return}
  const key=local?'file':ctx().user
  if(role===key)return
  role=key;db=null;base=null;events=[];revision=0;err=''
@@ -94,10 +185,13 @@ function aggregate(rows,n,indices){
 function draw(){
  const {page,model,xlsx}=ctx(),summary=$('eipSummary')
  const year=(['checkup','warnings','strategy'].includes(page)&&$('stYear').value)||ctx().year
- summary.hidden=true;summary.replaceChildren()
- for(const id of pages)$(id).replaceChildren()
+ summary.hidden=true;summary.replaceChildren();owner()
+ for(const id of pages){$(id).replaceChildren();$(id).onclick=$(id).onchange=null}
  if(!db){
- if(pages.includes(page)&&!local&&!ctx().central){login($(page));return}
+ if(pages.includes(page)&&web()){
+ $(page).innerHTML='<div class="ep"><h2>這個瀏覽器尚無招生進度資料</h2><p>有本機資料即可直接查閱。請由管理員至「資料明細」底部更新。</p><button id="ep-go">前往資料明細</button></div>'
+ $('ep-go').onclick=goManage;return
+ }
  if(pages.includes(page))$(page).textContent=err||(['file','editor','admin'].includes(role)?'讀取中…':'請使用本機版，或登入中央模式的管理員、編輯者帳號查看內部統計。')
  return
  }
@@ -119,7 +213,7 @@ function draw(){
  if(page==='warnings'&&issues.length)summary.innerHTML+='<details><summary>全校資料查核 '+issues.length+' 項，未計入招生風險</summary>'+issues.map(r=>esc(r.c)+' · '+note(r.y,r.c,r.tot)).join('　')+'</details>'
  summary.querySelector('a').onclick=()=>{if(ys.length)state.applications={year:+year,department:narrowed&&scope.length?unit:'',detail:'管道'}}
  summary.querySelector('a:last-of-type').onclick=()=>{state.arrival={year:116,channel:grad,detail:'系所'}}
- if(webUser)logoutButton(summary)
+
  }
  return
  }
@@ -189,7 +283,7 @@ function draw(){
  (flags?'<details class="ep-warn"><summary>資料範圍與待查項目</summary>'+esc(flags)+'</details>':'')+chart+
  '<h3>明細　'+table.length+' 筆</h3><div class="ep-scroll"><table><thead><tr>'+heads.map((h,i)=>'<th><button data-sort="'+i+'">'+h+(i===sort?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+table.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
  manage(root,s,page,y,reg,stamp,xlsx)
- if(webUser)logoutButton(root.querySelector('header>div:last-child'))
+
  const full=document.createElement('button')
  full.textContent='匯出歷年全表'
  $('ep-print').before(full)
@@ -218,11 +312,11 @@ function draw(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([xlsx(sheets)]));a.download=label+'_'+stamp+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  }
- if(!webUser)sessionStorage.setItem('progress-'+page,JSON.stringify(s))
+ if(!web())sessionStorage.setItem('progress-'+page,JSON.stringify(s))
 }
 function logoutButton(parent){
  const el=document.createElement('button')
- el.textContent='登出招生進度';el.onclick=lock;parent.append(el)
+ el.textContent='登出管理';el.onclick=lock;parent.append(el)
 }
 
 function manage(root,s,kind,y,reg,stamp,xlsx){
@@ -236,7 +330,7 @@ function manage(root,s,kind,y,reg,stamp,xlsx){
  const panel=document.createElement('details')
  panel.className='ep-management'
  panel.innerHTML='<summary>歷次快照與更新　·　第 '+revision+' 版</summary><label>回看版本 <select id="ep-rev">'+[db.date+' 原始 EIP',...events.map(e=>e.date+' '+e.y+' '+e.c+(e.kind==='arrival'?' 報到':' 報名'))].map((v,i)=>'<option value="'+i+'" '+(i===revision?'selected':'')+'>'+i+'　'+esc(v)+'</option>').join('')+'</select></label>'+
- (can?'<p>整個管道更新，不受系所篩選影響。保留原列，按 EIP 填入最新數字及末列總計。僅接受本頁範本。'+(webUser?'更新僅加密保存在本瀏覽器，不會同步到其他裝置。':local?'更新只存在此瀏覽器。':'儲存後中央模式共用。')+'</p><button id="ep-form">下載更新範本</button> <label>快照日期 <input id="ep-date" type="date" min="'+stamp+'" value="'+stamp+'"></label> <input id="ep-file" aria-label="載入更新範本" type="file" accept=".xlsx"><p role="status" id="ep-preview"></p><button id="ep-commit" disabled>覆核並新增快照</button>':'<p>更新時請在最新版選擇單一管道，使用本機版或中央管理員帳號。</p>')
+ (can?'<p>整個管道更新，不受系所篩選影響。保留原列，按 EIP 填入最新數字及末列總計。僅接受本頁範本。'+(webUser?'更新只保存在本瀏覽器，共用此設定檔者可查閱。':local?'更新只存在此瀏覽器。':'儲存後中央模式共用。')+'</p><button id="ep-form">下載更新範本</button> <label>快照日期 <input id="ep-date" type="date" min="'+stamp+'" value="'+stamp+'"></label> <input id="ep-file" aria-label="載入更新範本" type="file" accept=".xlsx"><p role="status" id="ep-preview"></p><button id="ep-commit" disabled>覆核並新增快照</button>':'<p>更新時請在最新版選擇單一管道，使用本機版或中央管理員帳號。</p>')
  root.querySelector('.ep').append(panel)
  $('ep-rev').onchange=e=>{rebuild(+e.target.value);root.querySelector('.ep-management').open=true}
  if(!can)return
@@ -271,7 +365,7 @@ function manage(root,s,kind,y,reg,stamp,xlsx){
  commit.onclick=async()=>{
  commit.disabled=true
  try{
- if(webUser)await saveLocalRounds([...events,draft])
+ if(web()){storeDevice(base,[...events,draft]);loadDevice();return}
  else if(local)localStorage.setItem('tnua-progress-20261223',JSON.stringify([...events,draft]))
  else{
  const r=await fetch('/api/progress',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({batch:draft,revision})})
@@ -284,4 +378,5 @@ function manage(root,s,kind,y,reg,stamp,xlsx){
 
 document.addEventListener('change',e=>{if(['advDept','stYear','stLevel'].includes(e.target.id))draw()})
 window.eipRefresh=()=>{load();draw()};window.eipRefresh()
+if(web()&&ctx().manage==='progress'&&ctx().page==='data-detail')goManage()
 })()
