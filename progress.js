@@ -584,6 +584,249 @@ function aggregate(rows,n,indices){
  }
  return [...m.values()]
 }
+// Analytics are read-only projections of the selected local revision.
+function pendingChannels(reports,y){
+ return new Set(reports.filter(r=>r.y===y&&r.tot[1]>0&&r.tot[2]===0).map(r=>r.c))
+}
+const insightUI={years:5,rank:0,heat:0}
+const processSteps=['依快照判讀','尚未開放','報名中','繳費中','資格審查','產號作業中','考試完成']
+function stageKey(r){return 'tnua-progress-label-v1:'+r.y+'|'+r.c}
+function processStage(r){
+ try{return processSteps[Number(localStorage.getItem(stageKey(r)))]||processSteps[0]}catch{return processSteps[0]}
+}
+const thresholdLabels=['最少報名人數','衰退 %','大幅衰退 %','繳費率下限 %','繳費率下降百分點','成長 %','產號率下限 %']
+const thresholdKey='tnua-insight-limits-v1'
+let limits=[10,10,20,85,5,20,90]
+try{
+ const saved=JSON.parse(localStorage.getItem(thresholdKey))
+ if(Array.isArray(saved)&&saved.length===7&&saved.every(v=>Number.isFinite(v)&&v>0&&v<=100))limits=saved
+}catch{}
+const rate=(a,b)=>b>0&&a!=null?100*a/b:null
+const delta=(a,b)=>a==null||b==null?null:a-b
+const num=(v,end='',signed=false)=>v==null?'—':typeof v==='string'?esc(v):(signed&&v>0?'+':'')+v.toLocaleString('zh-TW',{maximumFractionDigits:2})+end
+function seatKey(y,c,row){
+ const [id,d,g]=row
+ const dance=y===116&&d.startsWith('舞蹈學系')&&annualRecords.dance116(c,id)
+ if(dance)return [dance.label,dance.quota]
+ const name=d.replace(/\([甲乙]\)$/,'').replace('舞蹈學系七年一貫制(四年級)','舞蹈學系七年一貫制(學士班)')
+ const channel=c===grad?'甄試入學':c===exam?'一般考試':c.startsWith('新住民')?'新住民':c==='大學申請入學'?(/青年|領航/.test(g)||y===116&&id==='821'?'申請入學青年生涯領航計畫':'申請入學'):c==='單獨招生'&&/原住民/.test(g)?'單獨招生原住民':c
+ const part=channel==='單獨招生'&&['電影創作學系','美術學系'].includes(name)?String(g).match(/[甲乙]類/)?.[0]||'':''
+ return [JSON.stringify([name,channel,part]),null,name,channel,part]
+}
+function insightSeries(reports,y,s,tests){
+ const quotas=new Map()
+ for(const q of annualRecords.quotaRows()){
+  const key=JSON.stringify([+q.year,q.department,q.channel,q.channel==='單獨招生'?q.group||'':''])
+  if(q.quota>0)quotas.set(key,(quotas.get(key)||0)+Number(q.quota))
+ }
+ const byYear=new Map(),closed=new Set(annualRecords.history().map(e=>e.y+'|'+e.c))
+ for(const r of reports){
+  if(r.y>y||r.c==='test'||s.channel&&s.channel!==r.c)continue
+  const base=new Map()
+  const step=processStage(r)
+  for(const row of r.rows){
+   const [id,d,g,a,b,z]=row
+   const [key,fixed,name,ch,part]=seatKey(r.y,r.c,row)
+   const seat=base.get(key)||{quota:fixed??quotas.get(JSON.stringify([r.y,name,ch,part])),count:0}
+   base.set(key,seat);seat.count++
+   if(!tests.every(fn=>fn([r.c,d,g,id,a,b,z])))continue
+   if(!byYear.has(r.y))byYear.set(r.y,new Map())
+   const pool=byYear.get(r.y),k=JSON.stringify([r.c,d,key])
+   const entry=pool.get(k)||{k,step,c:r.c,d,category:fixed?key:ch+(part?" "+part:""),seat,rows:[],a:0,b:0,z:0,wait:r.tot[1]>0&&r.tot[2]===0,closed:closed.has(r.y+'|'+r.c)}
+   entry.rows.push(row);entry.a+=a;entry.b+=b;entry.z+=z;pool.set(k,entry)
+  }
+ }
+ for(const [yr,pool] of byYear)for(const t of pool.values()){
+  t.q=t.rows.length===t.seat.count?t.seat.quota:null
+  t.pay=rate(t.b,t.a)
+  t.issue=t.wait?null:rate(t.z,t.b)
+  t.effective=t.wait?null:rate(t.z,t.a)
+  t.ratios=[t.a,t.b,t.wait?null:t.z].map(v=>v!=null&&t.q?v/t.q:null)
+  const last=byYear.get(yr-1)?.get(t.k)
+  t.last=last
+  t.changes=[delta(t.a,last?.a),delta(t.b,last?.b),rate(delta(t.a,last?.a),last?.a),rate(delta(t.b,last?.b),last?.b),t.wait||last?.wait?null:rate(delta(t.z,last?.z),last?.z),delta(t.pay,last?.pay)]
+  t.label=t.d+' · '+t.category
+  t.stage=t.closed?'已結算':t.wait?'待產號':!t.a?'尚無報名':!t.b?'待繳費':!t.z?'待核對':t.z<t.b?'已有產號 · 差額待核':'已產號'
+  if(!t.closed&&t.step!==processSteps[0])t.stage=t.step+(t.wait?' · 待產號':'')
+  t.incomplete=!t.closed&&processSteps.slice(1,6).includes(t.step)
+ }
+ return byYear
+}
+function insightAlerts(t){
+ const [min,fall,severe,low,drop,rise,issue]=limits
+ const flags=[],diff=t.changes[2]
+ if(t.incomplete||t.wait||!t.b||!t.a)return flags
+ if(t.a>=min&&t.pay<low)flags.push('繳費率偏低')
+ if(t.last?.a>=min&&t.a>=min){
+  if(diff<=-severe)flags.push('報名大幅衰退')
+  else if(diff<=-fall)flags.push('報名下降')
+  if(diff>=rise)flags.push('報名成長')
+  if(t.changes[5]!=null&&t.changes[5]<=-drop)flags.push('繳費率下降')
+ }
+ if((t.closed||t.step===processSteps[6])&&t.q&&t.z<t.q)flags.push('產號人數低於名額')
+ if((t.closed||t.step===processSteps[6])&&t.b>=min&&t.issue<issue)flags.push('產號率偏低')
+ return flags
+}
+function insightTotal(pool){
+ if(!pool?.size)return null
+ const rows=[...pool.values()]
+ const total=k=>rows.reduce((n,t)=>n+t[k],0)
+ return {a:total('a'),b:total('b'),z:total('z'),wait:rows.some(t=>t.wait),pay:rate(total('b'),total('a'))}
+}
+const countKeys=['a','b','z'],inks=['#285d89','#08796f','#bc791b']
+const rankingNames=['報名增減人數','繳費增減人數','報名增減率','繳費增減率','產號增減率','繳費率增減（百分點）']
+function insightTrend(history,y){
+ const points=history.filter(([yr])=>yr>y-insightUI.years)
+ if(!points.length)return '無歷年資料'
+ const max=Math.max(1,...points.flatMap(([,v])=>[v.a,v.b,v.z]))
+ const x=yr=>55+680*(yr-points[0][0])/Math.max(1,y-points[0][0]),h=v=>195-165*v/max
+ let svg='<svg viewBox="0 0 770 229" role="img" aria-label="報名、繳費、產號歷年折線圖">'
+ for(let i=0;i<=4;i++){
+  const val=Math.round(max*i/4)
+  svg+='<path stroke="#dce5e6" d="M50 '+h(val)+'H745"/><text x="44" text-anchor="end" y="'+(h(val)+4)+'">'+num(val)+'</text>'
+ }
+ for(const [yr] of points)svg+='<text x="'+x(yr)+'" text-anchor="middle" y="217">'+yr+'</text>'
+ const prior=history.filter(([yr])=>yr>=y-5&&yr<y)
+ const avg=prior.length===5?prior.reduce((a,[,v])=>a+v.a,0)/5:null
+ if(avg!=null&&avg<=max)svg+='<path stroke="#865d79" stroke-dasharray="6 4" d="M50 '+h(avg)+'H745"/>'
+ countKeys.forEach((k,i)=>{
+  let prev
+  for(const [yr,v] of points){
+   if(k==='z'&&v.wait){prev=null;continue}
+   const a=x(yr),b=h(v[k])
+   if(prev&&prev.yr===yr-1)svg+='<path stroke="'+inks[i]+'" fill="none" stroke-width="2.5" d="M'+prev.a+' '+prev.b+'L'+a+' '+b+'"/>'
+   svg+='<circle cx="'+a+'" cy="'+b+'" r="4" fill="'+inks[i]+'"><title>'+yr+' 年 '+compareNames[i]+' '+v[k]+'</title></circle>'
+   prev={yr,a,b}
+  }
+ })
+ return svg+'</svg><p>'+compareNames.map((v,i)=>'<b style="color:'+inks[i]+'">● '+v+'</b>').join('　')+'　前五年平均報名 '+num(avg)+'　與平均差 '+num(delta(history.find(([yr])=>yr===y)?.[1].a,avg),'',true)+'</p>'
+}
+function renderInsights(box,reports,y,s,tests,stamp,scope,comparisons,waiting){
+ const series=insightSeries(reports,y,s,tests)
+ const history=[...series].sort(([a],[b])=>a-b).map(([yr,pool])=>[yr,insightTotal(pool)])
+ const current=insightTotal(series.get(y)),prior=insightTotal(series.get(y-1))
+ if(!current)return
+ const rows=[...series.get(y).values()]
+ const stage=t=>t.stage
+ const host=document.createElement('section')
+ host.className='ia'
+ host.setAttribute('aria-label','招生進度分析')
+ box.before(host)
+ const opts=(labels,index)=>labels.map((v,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+v+'</option>').join('')
+ const meter=(v,max,color)=>'<span class="ia-track"><i style="background:'+color+';width:'+Math.max(0,100*v/Math.max(1,max))+'%"></i></span>'
+ const drill=t=>'<button type="button" class="ia-drill" data-unit="'+rows.indexOf(t)+'">'+esc(t.label)+'</button>'
+ const grid=(heads,body)=>'<div class="ia-grid" tabindex="0"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body.map(line=>'<tr>'+line.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+ const ratio=v=>num(v,' 倍')
+ const panel=(title,content)=>'<details open><summary>'+title+'</summary>'+content+'</details>'
+ const categories=uniq(rows.map(t=>t.c))
+ const single=s.channel&&reports.find(r=>r.y===y&&r.c===s.channel)
+ const manual=single&&!rows.some(t=>t.closed)?'<label>作業階段 <select id="ia-step">'+opts(processSteps,processSteps.indexOf(rows[0].step))+'</select>　僅標記於本機，不執行結算</label>':''
+ const stages=categories.map(c=>{
+  const source=rows.filter(t=>t.c===c)
+  return '<span>'+esc(c)+'　<b>'+uniq(source.map(stage)).join('／')+'</b></span>'
+ }).join('')
+ const summary=countKeys.map((k,i)=>{
+  const v=current[k],old=prior?.[k],pending=k==='z'&&(current.wait||prior?.wait)
+  return '<div class="ia-line"><span>'+compareNames[i]+'</span><b>'+num(v)+'</b>'+meter(v,current.a,inks[i])+'<small>'+(pending?'待產號':num(rate(v,current.a),'%'))+'</small></div>'
+ }).join('')
+ const bars=countKeys.map((k,i)=>{
+  const v=current[k],old=prior?.[k],max=Math.max(v,old||0),wait=k==='z'&&(current.wait||prior?.wait)
+  return '<div class="ia-pair"><b>'+compareNames[i]+'</b><strong>'+(wait?'待產號':num(delta(v,old),'',true)+' ／ '+num(rate(delta(v,old),old),'%',true))+'</strong></div>'+[[y-1,old,'#b7c8d0'],[y,v,inks[i]]].map(([yr,n,color])=>'<div class="ia-bar">'+yr+meter(n||0,max,color)+num(n)+'</div>').join('')
+ }).join('')
+ function paint(){
+  const flags=rows.flatMap(t=>insightAlerts(t).map(f=>[t,f]))
+  const metric=insightUI.rank,sorted=rows.filter(t=>t.changes[metric]!=null).sort((a,b)=>b.changes[metric]-a.changes[metric])
+  const maximum=Math.max(1,...sorted.map(t=>Math.abs(t.changes[metric])))
+  const rank=sorted.map(t=>{
+   const val=t.changes[metric]
+   return '<div class="ia-rank">'+drill(t)+'<span><i style="width:'+Math.abs(val)*50/maximum+'%;'+(val<0?'right:50%;background:#b95346':'left:50%;background:#167b72')+'"></i></span><b>'+num(val,metric===5?' 點':metric>=2?'%':'',true)+'</b></div>'
+  }).join('')
+  const dots=rows.filter(t=>t.changes[2]!=null&&t.pay!=null)
+  const range=Math.max(1,...dots.map(t=>Math.abs(t.changes[2])))
+  const scatter='<div class="ia-map" style="--split:'+(100-limits[3])+'%"><small>下降 · 高繳費率</small><small>成長 · 高繳費率</small><small>下降 · 低繳費率</small><small>成長 · 低繳費率</small>'+dots.map(t=>{
+   const size=9+21*Math.sqrt(t.a/current.a),color=t.changes[2]>=0?t.pay>=limits[3]?'#08796f':'#b98025':t.pay>=limits[3]?'#386899':'#b95346'
+   const label=esc(t.label+'　報名 '+t.a+'　增減 '+num(t.changes[2],'%')+'　繳費率 '+num(t.pay,'%'))
+   return '<button type="button" data-unit="'+rows.indexOf(t)+'" title="'+label+'" aria-label="'+label+'" style="background:'+color+';width:'+size+'px;height:'+size+'px;left:'+(50+46*t.changes[2]/range)+'%;top:'+(100-t.pay)+'%"></button>'
+  }).join('')+'</div>'
+  const years=history.map(v=>v[0]).filter(yr=>yr>y-insightUI.years)
+  const heatNames=['報名人數','繳費率','產號率','報名競爭倍率','報名增減率']
+  const hm=insightUI.heat
+  const values=rows.map(t=>years.map(yr=>{
+   const u=series.get(yr)?.get(t.k)
+   return u?[u.a,u.pay,u.issue,u.ratios[0],u.changes[2]][hm]:null
+  }))
+  const peak=Math.max(1,...values.flat().map(v=>Math.abs(v||0)))
+  const heat=grid(['系所與管道',...years],rows.map((t,i)=>[drill(t),...values[i].map(v=>'<span class="ia-tile" style="background:rgba('+(v<0?'185,83,70':'12,134,119')+','+(v==null?0:.05+.4*Math.abs(v)/peak)+')">'+num(v,['','%','%',' 倍','%'][hm])+'</span>')]))
+  host.innerHTML='<header><h3>招生進度分析　'+y+' 學年度</h3><button type="button" id="ia-export">下載完整招生分析報表 · 10 張</button></header><div class="ia-stage">'+stages+'</div>'+manual+'<p>依所選快照判讀，尚未結算的數字僅供進度參考。報名、繳費、審查與考試是否截止，須以校方公告為準。</p>'+
+   '<div class="ia-duo"><article><h4>招生轉換漏斗</h4>'+summary+'<p>未繳費 '+num(current.a-current.b)+' 人（'+num(rate(current.a-current.b,current.a),'%')+'）<br>繳費後尚未產號 '+(current.wait?'待產號，暫不計流失':num(current.b-current.z)+' 人')+'　有效報名率 '+(current.wait?'—':num(rate(current.z,current.a),'%'))+'</p></article><article><h4>與前一學年度比較</h4>'+bars+'<p>繳費率變化 '+num(delta(current.pay,prior?.pay),' 個百分點',true)+'</p></article></div>'+
+   panel('歷年趨勢','<label>趨勢與熱力圖期間 <select id="ia-years">'+[3,5,10,1000].map(n=>'<option value="'+n+'" '+(insightUI.years===n?'selected':'')+'>'+(n===1000?'全部年度':'近 '+n+' 年')+'</option>').join('')+'</select></label><div class="ia-trend">'+insightTrend(history,y)+'</div><p>缺少資料的年份不連線。含待產號的年度不繪製產號點。</p>')+
+   panel('招生預警與重點觀察 · '+flags.length+' 項','<p>待產號、尚無繳費及小樣本暫不列入一般預警。名額不足與產號率僅在標記考試完成或結算後檢查。快照日期可能不同。</p><details><summary>調整本機提醒門檻</summary><form id="ia-settings">'+thresholdLabels.map((label,i)=>'<label>'+label+' <input type="number" required min="1" max="100" value="'+limits[i]+'"></label>').join('')+'<button>套用門檻</button></form></details>'+(flags.length?grid(['系所與管道','觀察項目','報名增減','繳費率'],flags.map(([t,f])=>[drill(t),f,num(t.changes[2],'%',true),num(t.pay,'%')])):'<p>目前沒有符合門檻的項目。</p>'))+
+   panel('名額與競爭倍率','<p>每個名額對應的報考人次。名額未明或僅選取共用名額中的部分組別時，不推算倍率。</p>'+grid(['系所與管道','名額','報名','繳費','已產號','報名倍率','繳費倍率','產號倍率','狀態'],rows.map(t=>[drill(t),num(t.q),t.a,t.b,t.z,...t.ratios.map(ratio),stage(t)])))+
+   panel('系所增減排行','<select aria-label="排行指標" id="ia-rank">'+opts(rankingNames,metric)+'</select><div class="ia-list">'+(rank||'沒有可比較的系所')+'</div>')+
+   panel('招生健康度四象限','<p>橫軸為報名增減率，中央為 0%。縱軸為繳費率，分界為 '+limits[3]+'%。圓點大小代表報名人數，點選可查看組別。</p>'+(dots.length?scatter:'沒有可比較的系所'))+
+   panel('歷年熱力圖','<select id="ia-heat" aria-label="熱力圖指標">'+opts(heatNames,hm)+'</select><p>以本年度系所為準，顏色越深代表數值絕對值越大，紅色表示負值。</p>'+heat)
+  for(const k of ['rank','heat','years'])host.querySelector('#ia-'+k).onchange=e=>{
+   insightUI[k]=+e.target.value;paint();host.querySelector('#ia-'+k).focus({preventScroll:true})
+  }
+  if(manual)host.querySelector('#ia-step').onchange=e=>{
+   try{localStorage.setItem(stageKey(single),e.target.value)}catch{alert('無法儲存本機階段');return}
+   draw()
+  }
+  host.querySelector('form').onsubmit=e=>{
+   e.preventDefault()
+   const next=Array.from(e.target.querySelectorAll('input'),v=>+v.value)
+   if(next[2]<next[1]){alert('大幅衰退門檻須大於或等於衰退門檻');return}
+   limits=next
+   try{localStorage.setItem(thresholdKey,JSON.stringify(limits))}catch{}
+   paint()
+  }
+  host.querySelector('#ia-export').onclick=()=>downloadAnalysis({y,scope,stamp,comparisons,rows,history,current,prior,flags,sorted,metric,reports,tests,s})
+ }
+ const dialog=document.createElement('dialog')
+ dialog.className='ia-modal'
+ box.before(dialog)
+ host.onclick=e=>{
+  const target=e.target.closest('[data-unit]')
+  if(!target)return
+  const t=rows[+target.dataset.unit]
+  dialog.innerHTML='<form method="dialog"><button>關閉</button></form><h3>'+esc(t.label)+'</h3><p>'+esc(t.c)+' · '+stage(t)+'</p>'+grid(['代碼','系所','組別','報名','繳費','產號'],t.rows.map(r=>r.map(v=>esc(v??'—'))))
+  dialog.showModal()
+ }
+ paint()
+}
+function analysisSheet(name,scope,heads,body){
+ const cols='ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+ const widths=heads.map((h,j)=>Math.min(46,Math.max(16,h.length*2+6,...body.map(row=>typeof row[j]==='string'?row[j].length*2+4:0))))
+ const cell=(v,i,j,style)=>'<c r="'+cols[j]+i+'" s="'+style+'"'+(Number.isFinite(v)?'><v>'+v+'</v>':' t="inlineStr"><is><t>'+esc(v??'—')+'</t></is>')+'</c>'
+ const line=(r,i,h,style)=>'<row r="'+i+'" ht="'+h+'" customHeight="1">'+r.map((v,j)=>cell(v,i,j,style??((i%2?10:5)+(typeof v==='number'?2:1)))).join('')+'</row>'
+ const last=cols[heads.length-1]
+ const xml='<worksheet xmlns="'+compareNS+'"><sheetPr><tabColor rgb="FF165D59"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+line([name],1,36,1)+line([scope],2,48,2)+line(heads,3,34,3)+body.map((r,i)=>line(r,i+4,46)).join('')+'</sheetData><autoFilter ref="A3:'+last+(3+body.length)+'"/><mergeCells count="2"><mergeCell ref="A1:'+last+'1"/><mergeCell ref="A2:'+last+'2"/></mergeCells><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>'
+ return {name,xml}
+}
+function downloadAnalysis({y,scope,stamp,comparisons,rows,history,current,prior,flags,sorted,metric,reports,tests,s}){
+ const title=y+' 學年度　'+scope+'　｜　'+stamp+'　｜　進度快照，非同日比較'
+ const tab=(name,headers,body)=>analysisSheet(name,title,headers.split(' '),body)
+ const overview=countKeys.map((k,i)=>{
+  const wait=i===2&&(current.wait||prior?.wait)
+  return [compareNames[i],prior?.[k],current[k],wait?'待產號':delta(current[k],prior?.[k]),wait?'待產號':num(rate(delta(current[k],prior?.[k]),prior?.[k]),'%'),'■'.repeat(Math.round(14*current[k]/Math.max(1,current.a)))]
+ })
+ overview.push(['繳費率',num(prior?.pay,'%'),num(current.pay,'%'),num(delta(current.pay,prior?.pay),' 個百分點'),'—',''],['預警及觀察項目','—',flags.length,'—','—','詳見第 9 表'])
+ const raw=db.reports.filter(r=>r.y===y&&(!s.channel||r.c===s.channel)&&r.c!=='test'&&!isTransfer(r)).flatMap(r=>r.rows.filter(([id])=>rows.some(t=>t.c===r.c&&t.rows.some(row=>row[0]===id))).map(([id,d,g,...v])=>[r.c,d,g,id,...v]))
+ const sheets=[
+  tab('01 招生分析總覽','指標 '+(y-1)+'學年度 '+y+'學年度 增減 增減率 占本年報名',overview),
+  ...comparisons().map((sheet,i)=>({...sheet,name:'0'+(i+2)+' '+sheet.name+'比較'})),
+  tab('05 招生轉換分析','招生管道 系所與類別 報名 繳費 已產號 未繳費 繳費率 繳費後未產號 產號率 有效報名率 進度',rows.map(t=>[t.c,t.label,t.a,t.b,t.z,t.a-t.b,num(t.pay,'%'),t.wait?'待產號':t.b-t.z,t.wait?'待產號':num(t.issue,'%'),num(t.effective,'%'),t.stage])),
+  tab('06 招生競爭倍率','管道 系所與類別 名額 報名倍率 繳費倍率 產號倍率 進度',rows.map(t=>[t.c,t.label,t.q,...t.ratios.map(v=>num(v,' 倍')),t.stage])),
+  tab('07 系所增減排行','名次 管道 系所與類別 '+rankingNames.join(' '),sorted.map((t,i)=>[i+1,t.c,t.label,...t.changes.map((v,j)=>j===4&&t.wait?'待產號':j<2?v:num(v,j===5?' 點':'%'))])),
+  tab('08 歷年趨勢','學年度 報名 繳費 已產號 繳費率 產號率',history.map(([yr,t])=>[yr,t.a,t.b,t.z,num(t.pay,'%'),t.wait?'待產號':num(rate(t.z,t.b),'%')])),
+  tab('09 異常預警','管道 系所與類別 觀察項目 報名增減 繳費率',flags.length?flags.map(([t,f])=>[t.c,t.label,f,num(t.changes[2],'%'),num(t.pay,'%')]):[['—','—','目前沒有符合門檻的項目','—','—']]),
+  tab('10 系組原始資料','管道 系所 組別 代碼 報名 繳費 已產號',raw)
+ ]
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([ctx().xlsx(sheets,compareStyles())],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
+ a.download=y+'學年度_'+(s.channel||'全部管道')+'_完整招生分析.xlsx'
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
 const compareNames=['報名人數','已繳費人數','已產出准考證號人數']
 let compareIndex=0,compareOpen=true
 const comparisonHint='依本機 EIP 快照統計，兩年進度可能不同。— 表示缺少對應資料或前一年為零而無法計算百分比。'
@@ -605,16 +848,17 @@ function comparisonData(reports,y,s,tests){
  }
  return Array.from(groups.values(),g=>({...g,items:Array.from(g.items.values())}))
 }
-function comparisonRows(groups,index,all){
+function comparisonRows(groups,index,all,pending){
  const rows=[],totals=[]
  const add=(code,name,prev,now,kind='',start=0)=>{
   const change=prev==null||now==null?null:now-prev
-  const row={kind,start,values:[code,name,prev,now,change,prev&&change!=null?change/prev:null]}
+  const wait=index===2&&now!=null&&(kind==='total'?totals.some(r=>r.values[5]==='待產號'):pending.has(channel))
+  const row={kind,start,values:[code,name,prev,now,wait?'待產號':change,wait?'待產號':prev&&change!=null?change/prev:null]}
   rows.push(row)
   return row
  }
  const count=(list,i)=>list.some(r=>r.values[i]!=null)?list.reduce((n,r)=>n+(r.values[i]??0),0):null
- let channel
+ let channel=all?null:groups[0]?.channel
  for(const group of groups){
   if(all&&channel!==group.channel){
    channel=group.channel
@@ -628,6 +872,7 @@ function comparisonRows(groups,index,all){
  return rows
 }
 function comparisonCell(v,i){
+ if(typeof v==='string')return esc(v)
  if(v==null)return '—'
  if(i<2)return esc(v)
  const sign=i>=4&&v>0?'+':''
@@ -642,9 +887,10 @@ function renderComparison(root,reports,y,s,tests,stamp){
  const title=(s.channel||'全部招生管道')+' · '+(s.department||'全部系所')
  const scope=[title,s.level,s.college,s.group].filter(Boolean).join(' ／ ')
  const headers=['代碼','主修名稱',y-1+' 學年度',y+' 學年度','增減人數','增減百分比']
- const data=compareNames.map((_,i)=>comparisonRows(groups,i,!s.channel))
- const pending=data[1].at(-1)?.values[3]>0&&data[2].at(-1)?.values[3]===0
- const hint=i=>i===2&&pending?'本期已有繳費，快照中產號為 0，請確認作業進度。 '+comparisonHint:comparisonHint
+ const waiting=pendingChannels(reports,y)
+ const data=compareNames.map((_,i)=>comparisonRows(groups,i,!s.channel,waiting))
+ const pending=data[2].at(-1)?.values[5]==='待產號'
+ const hint=i=>i===2&&pending?'含待產號管道，保留快照數值，暫不計算相關增減。 '+comparisonHint:comparisonHint
  box.innerHTML='<summary>前一學年度比較　'+(y-1)+' → '+y+'</summary><div class="yc-tools"><div>'+compareNames.map((name,i)=>'<button type="button" data-metric="'+i+'">'+name+'</button>').join('')+'</div><button type="button" id="yc-download" '+(!groups.length?'disabled':'')+'>下載比較 Excel（3 張工作表）</button></div><p>'+esc(scope)+'　·　'+esc(stamp)+'</p><div class="yc-result" aria-live="polite"></div><p>'+comparisonHint+'</p>'
  const result=box.querySelector('.yc-result')
  function show(){
@@ -652,12 +898,13 @@ function renderComparison(root,reports,y,s,tests,stamp){
   box.querySelectorAll('[data-metric]').forEach(btn=>btn.setAttribute('aria-pressed',String(+btn.dataset.metric===compareIndex)))
   const rows=data[compareIndex]
   if(!rows.length){result.textContent='這兩個學年度沒有符合條件的系組。';return}
-  const line=({kind,values})=>kind==='channel'?'<tr class="channel"><th colspan="6">'+esc(values[1])+'</th></tr>':'<tr class="'+kind+'">'+values.map((v,i)=>'<td class="'+(i>=4&&v?(v>0?'up':'down'):'')+'">'+comparisonCell(v,i)+'</td>').join('')+'</tr>'
+  const line=({kind,values})=>kind==='channel'?'<tr class="channel"><th colspan="6">'+esc(values[1])+'</th></tr>':'<tr class="'+kind+'">'+values.map((v,i)=>'<td class="'+(i>=4&&typeof v==='number'&&v?(v>0?'up':'down'):'')+'">'+comparisonCell(v,i)+'</td>').join('')+'</tr>'
   result.innerHTML='<div class="yc-scroll" tabindex="0" role="region" aria-label="年度比較明細"><table aria-label="'+compareNames[compareIndex]+'年度比較"><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(0,-1).map(line).join('')+'</tbody><tfoot>'+line(rows.at(-1))+'</tfoot></table></div>'
  }
  box.querySelectorAll('[data-metric]').forEach(btn=>btn.onclick=()=>{compareIndex=+btn.dataset.metric;show()})
+ const comparisons=()=>data.map((rows,i)=>({name:compareNames[i],xml:compareSheet(rows,headers,y,scope,stamp,compareNames[i],hint(i))}))
  box.querySelector('#yc-download').onclick=()=>{
-  const sheets=data.map((rows,i)=>({name:compareNames[i],xml:compareSheet(rows,headers,y,scope,stamp,compareNames[i],hint(i))}))
+  const sheets=comparisons()
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([ctx().xlsx(sheets,compareStyles())],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
   a.download=y+'學年度_'+(s.channel||'全部管道')+'_報名繳費及產號比較.xlsx'
@@ -666,6 +913,7 @@ function renderComparison(root,reports,y,s,tests,stamp){
  show()
  root.querySelector('.ep-kpi')?.after(box)
  if(!box.parentNode)root.querySelector('.ep-controls').after(box)
+ renderInsights(box,reports,y,s,tests,stamp,scope,comparisons,waiting)
 }
 const compareNS='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 function compareStyles(){
@@ -793,7 +1041,9 @@ function draw(){
  let rows=n===4?raw.slice():aggregate(n===2?split:raw,n,reg?[4,5,6,7,8]:[4,5,6])
  if(!reg&&n===1&&!tests.length)for(const r of sources)if(!r.rows.length)rows.push([r.c,'','','',0,0,0])
  const nums=[4,5,6,7].map(i=>sum(raw,i)),[a,b,c,d]=nums
- const metrics=reg?[['錄取',a],['正取報到',d],['推算備取',b-d],['總報到',b],['缺額',c],['正取率',pct(d,a)],['含遞補',pct(b,a)]]:[['報名',a],['已繳費',b],['已產出准考證號',c],['繳費率',pct(b,a)],['准考證號產出率',pct(c,a)]]
+ const waitingChannels=pendingChannels(reports,y)
+ const waits=!reg&&raw.some(r=>waitingChannels.has(r[0]))
+ const metrics=reg?[['錄取',a],['正取報到',d],['推算備取',b-d],['總報到',b],['缺額',c],['正取率',pct(d,a)],['含遞補',pct(b,a)]]:[['報名',a],['已繳費',b],['已產出准考證號',c],['繳費率',pct(b,a)],['產號率（占繳費）',waits?'待產號':pct(c,b)]]
  const heads=['招生項目','系所','組別／主修','代碼'].slice(0,n).concat(reg?['錄取','正取報到','備取報到¹','總報到','缺額','正取率','含遞補','備取名單人數','名額情形','狀態']:['報名','已繳費','已產出准考證號','報名−繳費','繳費−已產出准考證號','繳費率','註記'])
  const departmentStatus=r=>{
  const groups=raw.filter(v=>v[1]===r[1])
@@ -802,7 +1052,7 @@ function draw(){
  }
  const table=rows.map(r=>{
  const [a,b,c,d,k,z]=r.slice(4)
- return r.slice(0,n).concat(reg?[a,d,b-d,b,c,pct(d,a),pct(b,a),k,status(r),n===4?z:departmentStatus(r)]:[a,b,c,a-b,b-c,pct(b,a),note(y,r[0],sources.find(v=>v.c===r[0]).tot)||(c>b||b>a?'數值待查':'')])
+ return r.slice(0,n).concat(reg?[a,d,b-d,b,c,pct(d,a),pct(b,a),k,status(r),n===4?z:departmentStatus(r)]:[a,b,c,a-b,b-c,pct(b,a),waitingChannels.has(r[0])?'待產號':note(y,r[0],sources.find(v=>v.c===r[0]).tot)||(c>b||b>a?'數值待查':'')])
  })
  if(sort>=0)table.sort((a,b)=>dir*(typeof a[sort]==='number'?a[sort]-b[sort]:String(a[sort]).localeCompare(String(b[sort]),'zh-TW',{numeric:true})))
  const stamp=db.timestamps?.[page+y+'|'+s.channel]||(!s.channel&&revision?'各管道分批更新':db.date)
@@ -821,6 +1071,7 @@ function draw(){
  const prior=history.find(r=>r[0]===y-1)
  if(prior&&prior[1]&&a)chart='<p>與 '+(y-1)+' 學年度相比　'+['報名','已繳費','已產出准考證號'].map((k,i)=>{
  const diff=nums[i]-prior[i+1]
+ if(i===2&&waits)return k+' 待產號'
  return k+' '+(diff>0?'+':'')+diff+'（'+pct(diff,prior[i+1])+'）'
  }).join('　')+'　｜　僅供參考，非同日進度</p>'+chart
  }
