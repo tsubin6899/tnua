@@ -584,6 +584,128 @@ function aggregate(rows,n,indices){
  }
  return [...m.values()]
 }
+const compareNames=['報名人數','已繳費人數','已產出准考證號人數']
+let compareIndex=0,compareOpen=true
+const comparisonHint='依本機 EIP 快照統計，兩年進度可能不同。— 表示缺少對應資料或前一年為零而無法計算百分比。'
+function comparisonData(reports,y,s,tests){
+ const groups=new Map()
+ for(const year of [y,y-1]){
+  for(const report of reports.filter(r=>r.y===year&&(!s.channel||s.channel===r.c))){
+   for(const [code,dept,major,...counts] of report.rows){
+    if(!tests.every(fn=>fn([report.c,dept,major,code,...counts])))continue
+    const key=JSON.stringify([report.c,dept])
+    if(!groups.has(key))groups.set(key,{channel:report.c,dept,items:new Map()})
+    const items=groups.get(key).items
+    const id=JSON.stringify([code,(major||'').normalize('NFKC').replace(/\s/g,'')])
+    if(!items.has(id))items.set(id,{code,name:dept+' '+(major||'')})
+    const item=items.get(id),side=year===y?'now':'prev'
+    item[side]=counts.map((v,i)=>v+(item[side]?.[i]||0))
+   }
+  }
+ }
+ return Array.from(groups.values(),g=>({...g,items:Array.from(g.items.values())}))
+}
+function comparisonRows(groups,index,all){
+ const rows=[],totals=[]
+ const add=(code,name,prev,now,kind='',start=0)=>{
+  const change=prev==null||now==null?null:now-prev
+  const row={kind,start,values:[code,name,prev,now,change,prev&&change!=null?change/prev:null]}
+  rows.push(row)
+  return row
+ }
+ const count=(list,i)=>list.some(r=>r.values[i]!=null)?list.reduce((n,r)=>n+(r.values[i]??0),0):null
+ let channel
+ for(const group of groups){
+  if(all&&channel!==group.channel){
+   channel=group.channel
+   add('',channel,null,null,'channel')
+  }
+  const start=rows.length+5
+  const list=group.items.map(item=>add(item.code,item.name,item.prev?.[index],item.now?.[index]))
+  totals.push(add('小計',group.dept+' 小計',count(list,2),count(list,3),'sub',start))
+ }
+ if(totals.length)add('總計','全部系組',count(totals,2),count(totals,3),'total',5)
+ return rows
+}
+function comparisonCell(v,i){
+ if(v==null)return '—'
+ if(i<2)return esc(v)
+ const sign=i>=4&&v>0?'+':''
+ return sign+(i===5?(v*100).toFixed(2)+'%':v.toLocaleString())
+}
+function renderComparison(root,reports,y,s,tests,stamp){
+ const groups=comparisonData(reports,y,s,tests)
+ const box=document.createElement('details')
+ box.className='ep-compare'
+ box.open=compareOpen
+ box.ontoggle=()=>{compareOpen=box.open}
+ const title=(s.channel||'全部招生管道')+' · '+(s.department||'全部系所')
+ const scope=[title,s.level,s.college,s.group].filter(Boolean).join(' ／ ')
+ const headers=['代碼','主修名稱',y-1+' 學年度',y+' 學年度','增減人數','增減百分比']
+ const data=compareNames.map((_,i)=>comparisonRows(groups,i,!s.channel))
+ const pending=data[1].at(-1)?.values[3]>0&&data[2].at(-1)?.values[3]===0
+ const hint=i=>i===2&&pending?'本期已有繳費，快照中產號為 0，請確認作業進度。 '+comparisonHint:comparisonHint
+ box.innerHTML='<summary>前一學年度比較　'+(y-1)+' → '+y+'</summary><div class="yc-tools"><div>'+compareNames.map((name,i)=>'<button type="button" data-metric="'+i+'">'+name+'</button>').join('')+'</div><button type="button" id="yc-download" '+(!groups.length?'disabled':'')+'>下載比較 Excel（3 張工作表）</button></div><p>'+esc(scope)+'　·　'+esc(stamp)+'</p><div class="yc-result" aria-live="polite"></div><p>'+comparisonHint+'</p>'
+ const result=box.querySelector('.yc-result')
+ function show(){
+  box.lastElementChild.textContent=hint(compareIndex)
+  box.querySelectorAll('[data-metric]').forEach(btn=>btn.setAttribute('aria-pressed',String(+btn.dataset.metric===compareIndex)))
+  const rows=data[compareIndex]
+  if(!rows.length){result.textContent='這兩個學年度沒有符合條件的系組。';return}
+  const line=({kind,values})=>kind==='channel'?'<tr class="channel"><th colspan="6">'+esc(values[1])+'</th></tr>':'<tr class="'+kind+'">'+values.map((v,i)=>'<td class="'+(i>=4&&v?(v>0?'up':'down'):'')+'">'+comparisonCell(v,i)+'</td>').join('')+'</tr>'
+  result.innerHTML='<div class="yc-scroll" tabindex="0" role="region" aria-label="年度比較明細"><table aria-label="'+compareNames[compareIndex]+'年度比較"><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(0,-1).map(line).join('')+'</tbody><tfoot>'+line(rows.at(-1))+'</tfoot></table></div>'
+ }
+ box.querySelectorAll('[data-metric]').forEach(btn=>btn.onclick=()=>{compareIndex=+btn.dataset.metric;show()})
+ box.querySelector('#yc-download').onclick=()=>{
+  const sheets=data.map((rows,i)=>({name:compareNames[i],xml:compareSheet(rows,headers,y,scope,stamp,compareNames[i],hint(i))}))
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([ctx().xlsx(sheets,compareStyles())],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
+  a.download=y+'學年度_'+(s.channel||'全部管道')+'_報名繳費及產號比較.xlsx'
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ }
+ show()
+ root.querySelector('.ep-kpi')?.after(box)
+ if(!box.parentNode)root.querySelector('.ep-controls').after(box)
+}
+const compareNS='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+function compareStyles(){
+ const fonts=[['233D48',11],['FFFFFF',17,1],['F2D89E',10,1],['FFFFFF',11,1],['0E554F',11,1],['224452',11,1]]
+ const colors=['132F40','1B5959','FFFFFF','F3F7F7','DCEDE9','F6EBD4']
+ const formats=['#,##0','[Color10]"+"#,##0;[Color9]"-"#,##0;0','[Color10]"+"0.00%;[Color9]"-"0.00%;0.00%']
+ const xf=(font,fill,align,fmt=0)=>'<xf xfId="0" fontId="'+font+'" fillId="'+fill+'" borderId="0" numFmtId="'+fmt+'" applyAlignment="1" applyFill="1" applyFont="1" applyNumberFormat="1"><alignment vertical="center" horizontal="'+align+'" wrapText="1" indent="1"/></xf>'
+ const styles=[xf(0,0,'left'),xf(1,2,'left'),xf(2,2,'left'),xf(3,3,'center'),xf(5,7,'left')]
+ for(const [font,fill] of [[0,4],[0,5],[4,6],[3,2]]){
+  styles.push(xf(font,fill,'center'),xf(font,fill,'left'),xf(font,fill,'right',164),xf(font,fill,'right',font===3?167:165),xf(font,fill,'right',font===3?168:166))
+ }
+ formats.push('"+"#,##0;"-"#,##0;0','"+"0.00%;"-"0.00%;0.00%')
+ return '<styleSheet xmlns="'+compareNS+'"><numFmts count="5">'+formats.map((f,i)=>'<numFmt numFmtId="'+(164+i)+'" formatCode="'+esc(f)+'"/>').join('')+'</numFmts><fonts count="6">'+fonts.map(([color,size,b])=>'<font>'+(b?'<b/>':'')+'<sz val="'+size+'"/><color rgb="FF'+color+'"/><name val="Microsoft JhengHei"/></font>').join('')+'</fonts><fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+colors.map(c=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill></fill>').join('')+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+styles.length+'">'+styles.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+}
+function compareSheet(rows,headers,y,scope,stamp,metric,hint){
+ const merges=[]
+ const cell=(ref,style,v,formula)=>'<c r="'+ref+'" s="'+style+'"'+(typeof v==='number'?'>'+(formula?'<f>'+esc(formula)+'</f>':'')+'<v>'+v+'</v>':' t="inlineStr"><is><t>'+esc(v??'—')+'</t></is>')+'</c>'
+ const row=(n,h,body)=>'<row r="'+n+'" ht="'+h+'" customHeight="1">'+body+'</row>'
+ const band=(n,h,style,v)=>{
+  merges.push('A'+n+':F'+n)
+  return row(n,h,cell('A'+n,style,v))
+ }
+ const cols='ABCDEF'
+ let body=band(1,38,1,y+' 學年度　'+metric+'比較　／　國立臺北藝術大學')+band(2,36,2,scope+'　｜　'+stamp)+band(3,40,4,hint)+row(4,30,headers.map((v,i)=>cell(cols[i]+4,3,v)).join(''))
+ rows.forEach(({kind,values,start},i)=>{
+  const n=i+5
+  if(kind==='channel'){body+=band(n,26,4,values[1]);return}
+  const base=kind==='sub'?15:kind==='total'?20:i%2?10:5
+  const height=values[1].length>48?64:values[1].length>24?44:28
+  body+=row(n,height,values.map((v,j)=>{
+   const col=cols[j]
+   let formula=''
+   if(start&&(j===2||j===3))formula='SUBTOTAL(9,'+col+start+':'+col+(n-1)+')'
+   if(j===4)formula='D'+n+'-C'+n
+   if(j===5)formula='IF(C'+n+'=0,"—",E'+n+'/C'+n+')'
+   return cell(col+n,base+[0,1,2,2,3,4][j],v,formula)
+  }).join(''))
+ })
+ return '<worksheet xmlns="'+compareNS+'"><sheetPr><tabColor rgb="FF1B5959"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+[13,58,18,18,16,19].map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>'
+}
 function draw(){
  const {page,model,xlsx}=ctx(),summary=$('eipSummary')
  const year=(['checkup','warnings','strategy'].includes(page)&&$('stYear').value)||ctx().year
@@ -723,6 +845,7 @@ function draw(){
  link.onclick=()=>{closeYear=y;closeChannel=s.channel;location.hash='data-detail';requestAnimationFrame(()=>{$('annual-close').open=true;$('annual-close').scrollIntoView()})}
  root.querySelector('header').after(link)
  }
+ if(!reg)renderComparison(root,reports,y,s,tests,stamp)
  manage(root,s,page,y,reg,stamp,xlsx)
 
  $('ep-export').textContent='匯出目前篩選'

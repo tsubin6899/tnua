@@ -1591,7 +1591,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
   }
 
 
-  function createRegistrarWorkbook(sheets) {
+  function createRegistrarWorkbook(sheets,comparisonStyles) {
     const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
     const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
     const pkg = 'http://schemas.openxmlformats.org/package/2006';
@@ -1603,9 +1603,10 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       {name:'_rels/.rels',data:`<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
       {name:'xl/workbook.xml',data:`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${sheetNames}</sheets></workbook>`},
       {name:'xl/_rels/workbook.xml.rels',data:`<Relationships xmlns="${pkg}/relationships">${sheetRels}<Relationship Id="rId${sheets.length+1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`},
-      {name:'xl/styles.xml',data:stylesXml()},
+      {name:'xl/styles.xml',data:comparisonStyles||stylesXml()},
     ];
-    appendSheets(files,sheets,0);
+    if(comparisonStyles)sheets.forEach((sheet,i)=>files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:sheet.xml}));
+    else appendSheets(files,sheets,0);
     return zipStore(files);
   }
 
