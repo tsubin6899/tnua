@@ -1058,7 +1058,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       <p class="report-note" id="quotaAllocationStatus" role="status"></p>
     </article>
     <article class="panel wide dashboard-page" id="data-detail" data-page="data-detail">
-      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；完整 Excel 與 CSV 含所有年度、學制、管道、個人偏好及本機快照。每次產生完整備份時自動建立快照，最多保留 8 份，優先汰換最舊的自動快照。分享前請留意歷史資料。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
+      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；完整 Excel 與 CSV 含所有年度、學制、管道、個人偏好及本機快照。完整 Excel 另含本機已有的報名與繳費、正備取報到，限校內授權人員使用。每次產生完整備份時自動建立快照，最多保留 8 份，優先汰換最舊的自動快照。分享前請留意歷史資料。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailXlsx" type="button">匯入全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
       <div class="deskSearch"><input id="detailQuery" type="search" aria-label="搜尋明細" placeholder="搜尋學院、系所或招生管道"><button id="openNew" type="button">新增與匯入</button><small>搜尋僅篩選畫面，匯出包含全部資料</small><details class="manageArea"><summary style="cursor:pointer;color:#984354">資料管理</summary><button class="btn small secondary" id="clearAllData" type="button" title="永久清除目前瀏覽器的資料、備份與快照" style="color:#a32626;border-color:#a32626">清除所有資料</button><button class="btn small secondary" id="resetInlineEdits" type="button">還原編輯數值</button></details></div><div class="detail-legend" aria-label="明細表顏色說明"><span class="legend-key"><i class="legend-swatch total" aria-hidden="true"></i>年度總計／全校層級</span><span class="legend-key"><i class="legend-swatch" aria-hidden="true"></i>系所與招生管道明細</span><span class="legend-key"><i class="legend-swatch editable" aria-hidden="true"></i>框線欄位與備註可直接編輯；數字 0 下方可切換「實際 0／暫填 0」</span><span class="legend-key">—／待補＝資料未知，不當成 0</span></div>
       <div class="table-wrap detail-scroll"><table class="detail-table"><thead id="detailHead"></thead><tbody id="detailBody"></tbody></table></div>
       <div class="data-card-grid" id="detailCards" aria-live="polite"></div>
@@ -1069,7 +1069,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
           <p>新增與匯入資料只保存在這台裝置的瀏覽器中，不會改寫原始官方 Excel。若選「年度總計」，會更新 KPI 與趨勢；選「系所明細」，會更新排名與明細表。</p>
           <section class="excel-card" aria-labelledby="excelToolsTitle">
             <div class="excel-head">
-              <div><h3 id="excelToolsTitle" class="title-with-icon"><span class="mini-title-icon" aria-hidden="true">▣</span><span>Excel 完整資料庫維護</span></h3><p>一次匯出／匯入全部學年度、學制、招生管道、名額調整與名額明細；選檔後會先檢查整份檔案，不會立即覆蓋。</p></div>
+              <div><h3 id="excelToolsTitle" class="title-with-icon"><span class="mini-title-icon" aria-hidden="true">▣</span><span>Excel 完整資料庫維護</span></h3><p>一次匯出／匯入全部學年度、學制、招生管道、名額調整、名額明細與本機招生進度（報名與繳費、正備取報到）。選檔後會先檢查整份檔案，不會立即覆蓋。</p></div>
               <div class="excel-actions">
                 <button class="btn secondary" id="downloadTemplate" type="button">下載全量 Excel 空白範本</button>
                 <button class="btn" id="exportXlsx" type="button">匯出全部 Excel</button>
@@ -1604,14 +1604,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       {name:'xl/_rels/workbook.xml.rels',data:`<Relationships xmlns="${pkg}/relationships">${sheetRels}<Relationship Id="rId${sheets.length+1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`},
       {name:'xl/styles.xml',data:stylesXml()},
     ];
-    sheets.forEach((sheet, i) => {
-      const rows = [sheet.headers, ...sheet.rows].map((cells, index) => {
-        const row = index+1;
-        return `<row r="${row}">${cells.map((value, col) => inlineCell(columnName(col)+row, value, index===0?4:5)).join('')}</row>`;
-      }).join('');
-      const departmentColumn = sheet.headers.indexOf('系所')+1;
-      files.push({name:`xl/worksheets/sheet${i+1}.xml`,data:`<worksheet xmlns="${main}"><cols><col min="1" max="${departmentColumn-1}" width="19" customWidth="1"/><col min="${departmentColumn}" max="${departmentColumn}" width="38" customWidth="1"/><col min="${departmentColumn+1}" max="${sheet.headers.length}" width="13" customWidth="1"/></cols><sheetData>${rows}</sheetData></worksheet>`});
-    });
+    appendSheets(files,sheets,0);
     return zipStore(files);
   }
 
@@ -1693,7 +1686,18 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C${lastRow}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="20"/><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/><col min="3" max="3" width="90" customWidth="1"/></cols><sheetData><row r="1" ht="34" customHeight="1">${inlineCell('A1', '系統還原資料｜請勿刪除或修改', 1)}</row><row r="2" ht="32" customHeight="1">${inlineCell('A2', sourceRows.length ? '此頁以分段 JSON 保存名額調整、名額資料、國倫對照、招生特色與待補標記；匯入時會自動重組。' : '此檔案沒有附帶名額調整與名額資料。', 2)}</row><row r="3" ht="30" customHeight="1">${SYSTEM_HEADERS.map((header, index) => inlineCell(`${columnName(index)}3`, header, 4)).join('')}</row>${dataRows}</sheetData><mergeCells count="2"><mergeCell ref="A1:C1"/><mergeCell ref="A2:C2"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>`;
   }
 
-  function createDetailWorkbook(rows, systemRows = []) {
+  function appendSheets(files,sheets,offset){
+    const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    sheets.forEach((sheet, i) => {
+      const rows = [sheet.headers, ...sheet.rows].map((cells, index) => {
+        const row = index+1;
+        return `<row r="${row}">${cells.map((value, col) => inlineCell(columnName(col)+row, value, index===0?4:5)).join('')}</row>`;
+      }).join('');
+      const departmentColumn = sheet.headers.indexOf('系所')+1;
+      files.push({name:`xl/worksheets/sheet${offset+i+1}.xml`,data:`<worksheet xmlns="${main}"><cols><col min="1" max="${departmentColumn-1}" width="19" customWidth="1"/><col min="${departmentColumn}" max="${departmentColumn}" width="38" customWidth="1"/><col min="${departmentColumn+1}" max="${sheet.headers.length}" width="13" customWidth="1"/></cols><sheetData>${rows}</sheetData></worksheet>`});
+    });
+  }
+  function createDetailWorkbook(rows, systemRows = [], progress = []) {
     const normalizedRows = Array.isArray(rows) ? rows : [];
     const normalizedSystemRows = Array.isArray(systemRows) ? systemRows : [];
     const lastRow = Math.max(4, normalizedRows.length + 3);
@@ -1711,6 +1715,20 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       { name: 'xl/worksheets/_rels/sheet1.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>` },
       { name: 'xl/tables/table1.xml', data: detailTableXml(lastRow) },
     ];
+    const insert=(path,tag,markup)=>{
+      const file=files.find(f=>f.name===path);
+      file.data=file.data.replace(tag,markup+tag);
+    };
+    progress.forEach(({name},i)=>{
+      const n=i+3,id='progress'+n;
+      insert('[Content_Types].xml','</Types>','<Override PartName="/xl/worksheets/sheet'+n+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
+      insert('xl/workbook.xml','</sheets>','<sheet name="'+xmlEsc(name)+'" sheetId="'+n+'" r:id="'+id+'"/>');
+      insert('xl/_rels/workbook.xml.rels','</Relationships>','<Relationship Id="'+id+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+n+'.xml"/>');
+      insert('docProps/app.xml','</vt:vector>','<vt:lpstr>'+xmlEsc(name)+'</vt:lpstr>');
+    });
+    const props=files.find(f=>f.name==='docProps/app.xml');
+    props.data=props.data.replace('size="2"','size="'+(2+progress.length)+'"');
+    appendSheets(files,progress,2);
     return zipStore(files);
   }
 
@@ -2108,7 +2126,8 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       id: node.getAttribute('r:id') || node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || '',
     }));
     if (!sheets.length) throw new Error('Excel 沒有可讀取的工作表。');
-    if(!progressMatrix && sheets.some(s=>s.name==='管道核對') && window.importProgressExcel)return {progress:true};
+    const hasProgress=sheets.some(s=>['管道核對','報名系組','正備取報到','版本紀錄'].includes(s.name));
+    if(!progressMatrix && hasProgress && !sheets.some(s=>s.name==='精確資料明細'))return {progress:true};
     const selected = named ? sheets.find(s=>s.name===progressMatrix) : sheets.find(sheet => sheet.name === '填寫資料') || sheets.find(sheet => sheet.name === '精確資料明細') || sheets[0];
     if(!selected && progressMatrix==='版本紀錄')return null;
     if(!selected)throw Error('缺少「'+progressMatrix+'」工作表，請選取完整的校內分享 Excel。');
@@ -2171,7 +2190,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
         }
       }
     }
-    return { sheetName: selected.name, headerRow, rows:[...rows,...systemRows], admissionRows:rows.length, systemRows:systemRows.length };
+    return { hasProgress, sheetName: selected.name, headerRow, rows:[...rows,...systemRows], admissionRows:rows.length, systemRows:systemRows.length };
   }
 
   global.TNUAXlsx = Object.freeze({ HEADERS, INPUT_HEADERS, DETAIL_HEADERS, SYSTEM_HEADERS, LEVELS, createWorkbook, createRewardWorkbook, createDetailWorkbook, createRegistrarWorkbook, fillQuotaAllocation, fillMoe25Workbook, fillMoe24Workbook, readAdmissionFeatures, parseWorkbook });
@@ -3696,7 +3715,8 @@ if(advanced){
       const payload=versions[0].payload.systemData;
       const systemRows=systemRowsForExport({...payload,alertThresholds:lastThresholds,personal});
       const name='北藝大招生完整資料庫_'+date+(excel?'.xlsx':'.csv');
-      const content=excel?XLSX.createDetailWorkbook(rows,systemRows):detailCsvContent([...rows,...systemRows]);
+      const progress=excel?window.progressBackup.sheets():[];
+      const content=excel?XLSX.createDetailWorkbook(rows,systemRows,progress):detailCsvContent([...rows,...systemRows]);
       if((excel?content.byteLength:new Blob([content]).size)>(excel?32:24)*1024*1024)throw Error('檔案超過可匯入的容量上限。');
       const previous=localStorage.getItem(VERSION_KEY);
       let stored=false;
@@ -3717,7 +3737,7 @@ if(advanced){
         throw error;
       }
       if(stored){versionHistory=versions;renderVersionHistory()}
-      status.textContent='已產生完整 '+format+'（含個人設定及 '+versions.length+' 份快照）。'+
+      status.textContent=(progress.length?'已包含報名與繳費、正備取報到。':'未包含招生進度。')+'已產生完整 '+format+'（含個人設定及 '+versions.length+' 份快照）。'+
         (stored?'已建立本機自動快照。':'本機空間不足，新快照僅存於備份檔。')+
         '招生統計 '+rows.length+' 筆、名額調整 '+payload.quota_adjustments.events.length+' 筆、名額明細 '+payload.quota_detail.records.length+' 筆。';
     }catch(error){status.textContent=format+' 匯出失敗：'+error.message}
@@ -3825,6 +3845,7 @@ if(advanced){
     if(validation.systemData)$('importNote').textContent+=validation.systemData.alertThresholds
       ?' 合併或取代時，將一併還原 9 項招生預警門檻與情境設定。'
       :' 備份未含有效的預警設定，將保留本機門檻。';
+    $('importNote').textContent+=validation.progress?' 招生進度｜'+validation.progress.summary+(validation.progress.protected?' 保留管理員原始資料。':' 合併或取代都會同步更新兩頁的本機副本。'):' 未包含招生進度，保留現有資料。';
     $('excelStatus').textContent='已讀取 '+fileName+'；請確認下方匯入預覽。';
   }
   function resetImportInputs(){$('importFile').value='';$('detailCsvFile').value=''}
@@ -3844,6 +3865,8 @@ if(advanced){
     catch(error){$('excelStatus').textContent=error.message+' 可取消勾選「合併本機歷史快照」後重試。';return}
     if(mode==='merge'&&preferences)personal.qualityActions={...qualityActions,...source.qualityActions};
     const backup={...currentVersionPayload(),alertThresholds:lastThresholds,personal:{...personalBackup(),versions:packVersions(versionHistory)}};
+    const progress=pendingImport.progress;
+    if(progress&&!progress.protected)backup.progressBefore=progress.before;
     try{sessionStorage.setItem(BACKUP_KEY,JSON.stringify(backup));localStorage.removeItem(BACKUP_KEY)}catch(error){$('excelStatus').textContent='建立匯入前備份失敗，為避免資料遺失，本次沒有匯入：'+error.message;return}
     try{
       const rows=pendingImport.rows.length?(mode==='replace'?pendingImport.rows.map(importedRowForStorage):mergeImportedRows(customRows,pendingImport.rows)):customRows;
@@ -3852,9 +3875,12 @@ if(advanced){
       const system=pendingImport.systemData?{...pendingImport.systemData}:currentSystemPayload();
       if(maintenance)system.maintenance={...maintenance,featuresByYear:result};
       const thresholds=system.alertThresholds;
+      const updates=personalUpdates(personal,thresholds);
+      if(progress&&!progress.protected)window.progressBackup.stage(updates,JSON.stringify(progress.data),progress.before);
       applyCentralPayload({format:'tnua-central-payload',version:1,customRows:rows,inlineEdits:edits,
         systemData:mode==='merge'?mergeSystemPayload(system):system,qualityActions:personal.qualityActions},
-        personalUpdates(personal,thresholds));
+        updates);
+      if(progress)window.eipRefresh();
       showPersonal(personal,thresholds);
       if(pendingImport.systemData){
         Object.assign(quotaState,{level:'全部',year:String(MODEL.quota_adjustments?.years?.at(-1)||'全部'),category:'全部',query:''});
@@ -3863,7 +3889,7 @@ if(advanced){
     }catch(error){$('excelStatus').textContent='匯入未完成：'+error.message;return}
     if(!preferences&&!backup.customRows.length&&!backup.systemData.quota_detail.records.length)applyLatestUndergraduateEntry(true);
     const systemMessage=pendingImport.systemData?'；名額調整 '+pendingImport.quotaAdjustmentEvents+' 筆、名額明細 '+pendingImport.quotaDetailRecords+' 筆已恢復':'；此舊版檔案未更新名額資料';
-    const message='完整批次'+(mode==='replace'?'取代':'合併')+'完成：招生統計 '+customRows.length+' 筆'+systemMessage+(preferences?'；已套用個人設定':'')+(snapshots?'；合併後共 '+versionHistory.length+' 份快照':'')+(pendingImport.systemData?.alertThresholds?'；已還原 9 項招生預警與情境設定':'')+'。匯入前版本可用「還原上次匯入前」復原。';
+    const message=(progress?(progress.protected?'已保留管理員招生進度。':'已同步更新兩頁招生進度。'):'')+'完整批次'+(mode==='replace'?'取代':'合併')+'完成：招生統計 '+customRows.length+' 筆'+systemMessage+(preferences?'；已套用個人設定':'')+(snapshots?'；合併後共 '+versionHistory.length+' 份快照':'')+(pendingImport.systemData?.alertThresholds?'；已還原 9 項招生預警與情境設定':'')+'。匯入前版本可用「還原上次匯入前」復原。';
     pendingImport=null;$('importReview').hidden=true;resetImportInputs();setupQuotaControls();setupControls();renderAll();$('excelStatus').textContent=message;
   }
   function downloadBytes(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),700)}
@@ -5446,6 +5472,7 @@ if(advanced){
   $('downloadMoe25').addEventListener('click',()=>$('moe25File').click());
   $('moe25File').addEventListener('change',event=>exportMoe25Form(event.target.files?.[0]));
   $('exportDetailXlsx').addEventListener('click',()=>exportDetailExcel(allExchangeRows()));
+  $('importDetailXlsx').onclick=()=>{$('editor').open=true;$('chooseImport').click()};
   $('chooseImport').addEventListener('click',()=>$('importFile').click());
   $('importFile').addEventListener('change',async event=>{
     const file=event.target.files?.[0];if(!file)return;
@@ -5453,7 +5480,10 @@ if(advanced){
     $('chooseImport').disabled=true;$('excelStatus').textContent='正在讀取全部 Excel 資料：'+file.name+'…';$('importReview').hidden=true;
     try{const parsed=await XLSX.parseWorkbook(await file.arrayBuffer())
       if(parsed.progress){pendingImport=null;event.target.value='';$('excelStatus').textContent='已辨識為招生進度分享檔。';window.importProgressExcel(file);return}
-      renderImportPreview(file.name,validateImportedRows(parsed.rows))}
+      const validation=validateImportedRows(parsed.rows);
+      if(parsed.hasProgress)validation.progress=await window.progressBackup.preview(file);
+      $('editor').open=true;renderImportPreview(file.name,validation);
+      $('importReview').scrollIntoView({block:'center'})}
     catch(error){pendingImport=null;$('importReview').hidden=true;$('excelStatus').textContent='Excel 匯入失敗：'+error.message;event.target.value=''}
     finally{$('chooseImport').disabled=false}
   });
@@ -5475,7 +5505,10 @@ if(advanced){
     if(backup.personal){
       try{
         backup.personal.versions=unpackVersions(backup.personal.versions);
-        applyCentralPayload(backup,personalUpdates(backup.personal,backup.alertThresholds));
+        const updates=personalUpdates(backup.personal,backup.alertThresholds);
+        if('progressBefore' in backup)window.progressBackup.stage(updates,backup.progressBefore);
+        applyCentralPayload(backup,updates);
+        window.eipRefresh();
         showPersonal(backup.personal,backup.alertThresholds);
         sessionStorage.removeItem(BACKUP_KEY);$('restoreBackup').disabled=true;
         setupQuotaControls();setupControls();renderAll();$('excelStatus').textContent='已還原匯入前的資料、個人設定與本機快照。';

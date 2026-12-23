@@ -20,14 +20,6 @@ function goManage(){
 }
 const sharedKey='tnua-progress-share-v1'
 const shared=()=>web()&&!localStorage.getItem(cacheName)&&!!localStorage.getItem(sharedKey)
-function shareButton(parent){
- if(!web()||localStorage.getItem(cacheName)||valid())return
- const button=document.createElement('button')
- button.type='button';button.className='ep-share'
- button.textContent=shared()?'更新校內分享 Excel':'匯入校內分享 Excel'
- button.onclick=()=>openShare()
- parent.prepend(button)
-}
 function snapshot(data,n){
  const result=structuredClone(data)
  result.rounds??={['116|'+grad]:result.arrival}
@@ -42,18 +34,30 @@ function fullSheets(db){
  {name:'正備取報到',headers:['日期','年度','管道','系所','組別或主修','錄取','總報到','缺額','正取報到','備取生人數','報到狀況','推算備取報到'],rows:Object.entries(db.rounds).flatMap(([k,list])=>list.map(row=>[db.timestamps?.['arrival'+k]||db.date,...k.split('|'),...row,row[3]-row[5]]))}
  ]
 }
-function downloadShare(n,archive){
+function backupSheets(){
+ if(web())loadDevice()
+ if(!db)return []
+ const n=events.length
  const data=snapshot(base,n),sheets=fullSheets(data)
- if(archive&&!base.rounds){
+ if(!base.rounds){
  const history=events.slice(0,n).map(({kind,y,c,date,rows,tot})=>({kind,y,c,date,rows,tot}))
  const json=JSON.stringify({...base,history})
  const rows=json.match(/[\s\S]{1,8000}/gu).map((s,i)=>[i+1,'校內分享 v1','@'+s+'@'])
  sheets.push({name:'版本紀錄',headers:['段次','系所','版本資料（請勿編輯）'],rows})
  }
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([ctx().xlsx(sheets)]))
- a.download=(archive?'招生進度_校內分享_':'招生進度全表_')+'第'+n+'版.xlsx';a.click()
- setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ return sheets
+}
+const protectedDevice=()=>!web()||valid()||!!localStorage.getItem(cacheName)
+window.progressBackup={
+ sheets:backupSheets,
+ async preview(file){
+ const before=localStorage.getItem(sharedKey)
+ return {...await readShare(file),before,protected:protectedDevice()}
+ },
+ stage(updates,value,before){
+ if(protectedDevice()||(before!==undefined&&before!==localStorage.getItem(sharedKey)))throw Error('招生進度已變更或受管理員保護，請重新選檔。')
+ updates.set(sharedKey,value)
+ }
 }
 function verify(ok){if(!ok)throw Error('資料不完整或內容不符，請重新匯出校內分享 Excel。')}
 const dateOK=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d)
@@ -200,7 +204,12 @@ function owner(){
  (db?'<p>已儲存 '+db.reports.length+' 組招生項目，'+events.length+' 次更新。 <a href="#applications">報名與繳費</a> · <a href="#arrival">正備取報到</a></p>':'<p>尚未儲存招生進度。</p>')+
  '<p role="status" id="ep-msg"></p>'
  const msg=$('ep-msg');msg.textContent=feedback
- shareButton(root)
+ if(shared()){
+ const clear=document.createElement('button')
+ clear.textContent='清除本機招生進度副本'
+ clear.onclick=()=>{if(confirm('清除此瀏覽器的兩頁招生進度副本？')){localStorage.removeItem(sharedKey);loadDevice();draw()}}
+ root.append(clear)
+ }
  if(shared())return
  if(!valid()){
  const form=document.createElement('form');form.className='ep ep-auth'
@@ -331,8 +340,8 @@ function draw(){
  for(const id of pages){$(id).replaceChildren();$(id).onclick=$(id).onchange=null}
  if(!db){
  if(pages.includes(page)&&web()){
- $(page).innerHTML='<div class="ep"><h2>這個瀏覽器尚無招生進度資料</h2><p>選取校內提供的完整 Excel，即可同時查看報名、繳費、准考證與正備取報到。免登入，資料只儲存在此瀏覽器。</p><button id="ep-go">前往資料明細</button></div>'
- shareButton($(page).querySelector('.ep'));$('ep-go').onclick=goManage;return
+ $(page).innerHTML='<div class="ep"><h2>這個瀏覽器尚無招生進度資料</h2><p>請至「資料明細」匯入全部 Excel，即可同時查看報名、繳費、准考證與正備取報到。</p><button id="ep-go">前往資料明細</button></div>'
+ $('ep-go').onclick=()=>{location.hash='data-detail';$('editor').open=true;requestAnimationFrame(()=>$('importDetailXlsx').focus())};return
  }
  if(pages.includes(page))$(page).textContent=err||(['file','editor','admin'].includes(role)?'讀取中…':'請使用本機版，或登入中央模式的管理員、編輯者帳號查看內部統計。')
  return
@@ -426,22 +435,7 @@ function draw(){
  '<h3>明細　'+table.length+' 筆</h3><div class="ep-scroll"><table><thead><tr>'+heads.map((h,i)=>'<th><button data-sort="'+i+'">'+h+(i===sort?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+table.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
  manage(root,s,page,y,reg,stamp,xlsx)
 
- const full=document.createElement('button')
- full.textContent='匯出歷年全表'
- $('ep-print').before(full)
- full.onclick=()=>downloadShare(revision,false)
  $('ep-export').textContent='匯出目前篩選'
- const share=document.createElement('button')
- share.textContent='匯出校內分享 Excel'
- share.title='包含兩個分頁的所有年度、管道及歷次版本，使用最新資料，不受篩選影響'
- share.onclick=()=>downloadShare(events.length,true)
- full.after(share)
- shareButton(full.parentNode)
- if(shared()){
- const info=document.createElement('p')
- info.textContent='校內分享資料已儲存在此瀏覽器。可切換分頁查看，或重新匯入新版檔案。'
- root.querySelector('header').after(info)
- }
  root.onchange=e=>{const k=e.target.dataset.k;if(k){s[k]=e.target.value;sort=-1;draw();$('ep-'+k).focus()}}
  root.onclick=e=>{
  const t=e.target.closest('button');if(!t)return
@@ -475,7 +469,7 @@ function manage(root,s,kind,y,reg,stamp,xlsx){
  const panel=document.createElement('details')
  panel.className='ep-management'
  panel.innerHTML='<summary>歷次快照與更新　·　第 '+revision+' 版</summary><label>回看版本 <select id="ep-rev">'+[db.date+' 原始 EIP',...events.map(e=>e.date+' '+e.y+' '+e.c+(e.kind==='arrival'?' 報到':' 報名'))].map((v,i)=>'<option value="'+i+'" '+(i===revision?'selected':'')+'>'+i+'　'+esc(v)+'</option>').join('')+'</select></label>'+
- (can?'<p>整個管道更新，不受系所篩選影響。保留原列，按 EIP 填入最新數字及末列總計。僅接受本頁範本。'+(webUser?'更新只保存在本瀏覽器，共用此設定檔者可查閱。':local?'更新只存在此瀏覽器。':'儲存後中央模式共用。')+'</p><button id="ep-form">下載更新範本</button> <label>快照日期 <input id="ep-date" type="date" min="'+stamp+'" value="'+stamp+'"></label> <input id="ep-file" aria-label="載入更新範本" type="file" accept=".xlsx"><p role="status" id="ep-preview"></p><button id="ep-commit" disabled>覆核並新增快照</button>':shared()?'<p>請向管理員索取新版校內分享 Excel。</p>':'<p>更新時請在最新版選擇單一管道，使用本機版或中央管理員帳號。</p>')
+ (can?'<p>整個管道更新，不受系所篩選影響。保留原列，按 EIP 填入最新數字及末列總計。僅接受本頁範本。'+(webUser?'更新只保存在本瀏覽器，共用此設定檔者可查閱。':local?'更新只存在此瀏覽器。':'儲存後中央模式共用。')+'</p><button id="ep-form">下載更新範本</button> <label>快照日期 <input id="ep-date" type="date" min="'+stamp+'" value="'+stamp+'"></label> <input id="ep-file" aria-label="載入更新範本" type="file" accept=".xlsx"><p role="status" id="ep-preview"></p><button id="ep-commit" disabled>覆核並新增快照</button>':shared()?'<p>請至資料明細匯入新版完整 Excel。</p>':'<p>更新時請在最新版選擇單一管道，使用本機版或中央管理員帳號。</p>')
  root.querySelector('.ep').append(panel)
  $('ep-rev').onchange=e=>{rebuild(+e.target.value);root.querySelector('.ep-management').open=true}
  if(!can)return
