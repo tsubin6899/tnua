@@ -1005,7 +1005,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     </article>
     <article class="panel wide dashboard-page" id="downloads" data-page="downloads">
       <div class="ops">
-      <details><summary>年度結轉</summary><p>從上一學年度建立進行中的招生明細，沿用系所、招生管道、國倫對照、特色及網址。人數及名額留白，既有名額資料不變。</p>
+      <details><summary>年度結轉</summary><p>從上一學年度建立進行中的招生明細，沿用系所、招生管道、國倫對照、特色及網址。人數及名額留白，既有名額資料不變。申請入學離島外加不結轉，當年有人申請時請至資料明細登錄。</p>
       <div class="tools"><label>來源學年度<input id="rollFrom" type="number" min="90" max="129" value="115"></label><button class="btn" id="rollStart">預覽年度結轉</button></div><p id="rollMsg" role="status"></p></details>
       <details id="codePanel"><summary>官方代碼對照中心</summary><p>國倫身分與系所代碼依招生別及原系所名稱套用所有年度。教育部與統計處代碼供查核，保留官方範本識別欄。</p>
       <div class="tools"><label>搜尋招生別、系所或歷史名稱<input id="codeSearch" type="search"></label><label>國倫對照<select id="codePick"></select></label></div>
@@ -1059,6 +1059,15 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     </article>
     <article class="panel wide dashboard-page" id="data-detail" data-page="data-detail">
       <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；完整 Excel 與 CSV 含所有年度、學制、管道、個人偏好及本機快照。完整 Excel 另含本機已有的報名與繳費、正備取報到、轉學考，限校內授權人員使用。每次產生完整備份時自動建立快照，最多保留 8 份，優先汰換最舊的自動快照。分享前請留意歷史資料。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailXlsx" type="button">匯入全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
+      <details id="islandEntry"><summary style="cursor:pointer">登錄申請入學離島外加</summary>
+        <p>僅在當年度有人申請時登錄，名額未確認可留白。已登錄的系所請直接編輯明細。</p>
+        <form class="tools" id="islandForm">
+          <label>學年度及系所<select id="islandDept" required></select></label>
+          <label>報名人數<input id="islandCount" type="number" required min="1" max="9999"></label>
+          <label>外加名額<input id="islandQuota" type="number" min="0" max="9999"></label>
+          <button class="btn" type="submit">新增離島外加</button>
+        </form><p role="status" id="islandMsg"></p>
+      </details>
       <div class="deskSearch"><input id="detailQuery" type="search" aria-label="搜尋明細" placeholder="搜尋學院、系所或招生管道"><button id="openNew" type="button">新增與匯入</button><small>搜尋僅篩選畫面，匯出包含全部資料</small><details class="manageArea"><summary style="cursor:pointer;color:#984354">資料管理</summary><button class="btn small secondary" id="clearAllData" type="button" title="永久清除目前瀏覽器的資料、備份與快照" style="color:#a32626;border-color:#a32626">清除所有資料</button><button class="btn small secondary" id="resetInlineEdits" type="button">還原編輯數值</button></details></div><div class="detail-legend" aria-label="明細表顏色說明"><span class="legend-key"><i class="legend-swatch total" aria-hidden="true"></i>年度總計／全校層級</span><span class="legend-key"><i class="legend-swatch" aria-hidden="true"></i>系所與招生管道明細</span><span class="legend-key"><i class="legend-swatch editable" aria-hidden="true"></i>框線欄位與備註可直接編輯；數字 0 下方可切換「實際 0／暫填 0」</span><span class="legend-key">—／待補＝資料未知，不當成 0</span></div>
       <div class="table-wrap detail-scroll"><table class="detail-table"><thead id="detailHead"></thead><tbody id="detailBody"></tbody></table></div>
       <div class="data-card-grid" id="detailCards" aria-live="polite"></div>
@@ -2376,8 +2385,23 @@ THE SOFTWARE.
     else if(copy.record_type==='招生管道年度總計'&&copy.level==='碩士班'&&copy.channel==='一般考試'){Object.assign(copy,{online_final:254,registered:254,adopted:254});appendNote('98學年度依系所明細重算註冊報到')}
     return copy;
   }
-  let customRows = safeParse(localStorage.getItem(STORAGE_KEY), []);
-  if(!Array.isArray(customRows))customRows=[];const beforeKnownCorrections=JSON.stringify(customRows),legacyRows=customRows.some(row=>row.level===LEGACY_LEVEL);customRows=customRows.map(row=>applyKnown98ResearchCorrection(row.level===LEGACY_LEVEL?{...row,level:'學士班'}:row));if(legacyRows||JSON.stringify(customRows)!==beforeKnownCorrections)localStorage.setItem(STORAGE_KEY,JSON.stringify(customRows));
+  // 大型完整資料庫共用欄位名稱，保留欄位順序、空值與零，仍可讀取舊版陣列。
+  function encodeAdmissionRows(rows){
+    if(rows.length<1000)return JSON.stringify(rows);
+    const schemas=[],indices=new Map(),values=[];
+    for(const row of rows){
+      const keys=Object.keys(row).filter(k=>row[k]!==undefined),signature=JSON.stringify(keys);
+      if(!indices.has(signature)){indices.set(signature,schemas.length);schemas.push(keys)}
+      values.push([indices.get(signature),...keys.map(k=>row[k])]);
+    }
+    return JSON.stringify({format:'admissions-columns-v1',schemas,values});
+  }
+  function decodeAdmissionRows(data){
+    if(data?.format!=='admissions-columns-v1')return data;
+    return data.values.map(([i,...cells])=>Object.fromEntries(data.schemas[i].map((key,j)=>[key,cells[j]])));
+  }
+  let customRows = decodeAdmissionRows(safeParse(localStorage.getItem(STORAGE_KEY), []));
+  if(!Array.isArray(customRows))customRows=[];const beforeKnownCorrections=JSON.stringify(customRows),legacyRows=customRows.some(row=>row.level===LEGACY_LEVEL);customRows=customRows.map(row=>applyKnown98ResearchCorrection(row.level===LEGACY_LEVEL?{...row,level:'學士班'}:row));if(legacyRows||JSON.stringify(customRows)!==beforeKnownCorrections)localStorage.setItem(STORAGE_KEY,encodeAdmissionRows(customRows));
   let inlineEdits = safeParse(localStorage.getItem(INLINE_EDIT_KEY), {});
   if(!inlineEdits||Array.isArray(inlineEdits)||typeof inlineEdits!=='object')inlineEdits={};
   const legacyField=['regular','admitted'].join('_'),computedFields=[legacyField,'admission_shortfall','registration_shortfall','release_quota','final_quota','cumulative_admitted','quota_returned'];let removedLegacyEdit=false;for(const [id,changes] of Object.entries(inlineEdits)){if(changes)for(const field of computedFields)if(Object.hasOwn(changes,field)){delete changes[field];removedLegacyEdit=true}if(!changes||!Object.keys(changes).length)delete inlineEdits[id]}if(removedLegacyEdit){if(Object.keys(inlineEdits).length)localStorage.setItem(INLINE_EDIT_KEY,JSON.stringify(inlineEdits));else localStorage.removeItem(INLINE_EDIT_KEY)}
@@ -3582,7 +3606,7 @@ if(advanced){
     saveInlineEdits();
   }
   function clearInlineEdit(recordId,field){const changes={...(inlineEdits[recordId]||{})};delete changes[field];if(Object.keys(changes).length)inlineEdits[recordId]=changes;else delete inlineEdits[recordId];saveInlineEdits()}
-  function saveCustomRows(){if(customRows.length)localStorage.setItem(STORAGE_KEY,JSON.stringify(customRows));else localStorage.removeItem(STORAGE_KEY);$('restoreBackup').disabled=!hasImportBackup()}
+  function saveCustomRows(){if(customRows.length)localStorage.setItem(STORAGE_KEY,encodeAdmissionRows(customRows));else localStorage.removeItem(STORAGE_KEY);$('restoreBackup').disabled=!hasImportBackup()}
   function validateImportedRows(rawRows){
     const result={rows:[],systemData:null,systemChunkRows:0,quotaAdjustmentEvents:0,quotaDetailRecords:0,errors:[],warnings:[],invalidRows:0,duplicatesInFile:0,existingMatches:0};
     const seen=new Set();const existing=new Set([...officialRows(),...customRows].flatMap(identityKeys));const matchedExisting=new Set();const stamp=Date.now();
@@ -3991,7 +4015,7 @@ if(advanced){
       if(!canManage())throw Error('目前為唯讀。');
       if(featureBody.dataset.dirty==='true')throw Error('請先儲存招生特色。');
       if(!from||!$('rollFrom').checkValidity())throw Error('請輸入 90–129 學年度。');
-      const rows=allExchangeRows(),source=rows.filter(r=>Number(r.year)===from&&r.include!=='否');
+      const rows=allExchangeRows(),source=rows.filter(r=>Number(r.year)===from&&r.include!=='否'&&!isIsland(r));
       if(!source.length)throw Error('來源年度沒有可結轉的招生資料。');
       if(rows.some(r=>Number(r.year)===year)||featuresByYear[year]?.length||MODEL.registrarForms.some(s=>s.name===year+'學年度'))throw Error(year+' 學年度已有招生、特色或國倫資料，已停止以免覆寫。');
       if(new Set(source.map(naturalKey)).size!==source.length||new Set(source.map(r=>r.record_id)).size!==source.length)throw Error('來源資料重複，請先檢核。');
@@ -4354,11 +4378,48 @@ if(advanced){
     const v=row.year===116&&issuedValues.get(row.record_id);
     return v?{...row,applicants:v.count,_issuedLabel:v.subtotal?'依目前明細加總':v.waiting?'待產號':'EIP 產號'}:row;
   }
+  function isIsland(r){return r.channel==='申請入學離島外加'}
+  function islandStatus(r){
+    return isIsland(r)&&r.year>=116&&r.status==='進行中'&&!(r.applicants>0)?{...r,include:'否'}:r;
+  }
+  function islandDepartments(){
+    return allDetails().filter(r=>r.year>=116&&r.level==='學士班'&&r.status==='進行中'&&!isClosed(r));
+  }
+  $('islandEntry').addEventListener('toggle',()=>{
+    if(!$('islandEntry').open)return;
+    $('islandDept').innerHTML='<option value="">請選擇學年度及系所</option>'+islandDepartments().map(r=>'<option value="'+esc(r.record_id)+'">'+esc(r.year+' 學年度 · '+r.department)+'</option>').join('');
+  });
+  $('islandForm').addEventListener('submit',e=>{
+    e.preventDefault();
+    const msg=$('islandMsg'),dept=islandDepartments().find(r=>r.record_id===$('islandDept').value);
+    if(!canManage()||closingStale||!dept){msg.textContent='請確認編輯權限及年度狀態，重新整理後再試。';return}
+    const {year,level,college,department}=dept;
+    const matches=rawChannelDetails(true).filter(r=>isIsland(r)&&r.year===year&&r.department===department);
+    const old=matches[0];
+    if(matches.length>1||old&&(old.applicants>0||old.status!=='進行中'||isClosed(old))){
+      msg.textContent='此系所已有紀錄，請檢查原有明細。';return;
+    }
+    const applicants=Number($('islandCount').value);
+    if(!Number.isSafeInteger(applicants)||applicants<1)return;
+    const quota=nullable($('islandQuota').value)??old?.quota??null;
+    const record_id=old?.record_id||'CUSTOM-ISLAND-'+crypto.randomUUID();
+    const row={...customRows.find(r=>r.record_id===record_id),record_id,year,level,college,department,record_type:'招生管道明細',channel_group:'總量外',channel:'申請入學離島外加',applicants,quota,status:'進行中',include:'是',source:'自行填入'};
+    const edits={...inlineEdits,[record_id]:{...inlineEdits[record_id]}};
+    delete edits[record_id].applicants;delete edits[record_id].quota;
+    const next=customRows.filter(r=>r.record_id!==record_id).concat(row);
+    try{
+      if(!Object.keys(edits[record_id]).length)delete edits[record_id];
+      applyCentralPayload({...currentVersionPayload(),customRows:next,inlineEdits:edits});
+    }catch(err){msg.textContent='儲存失敗，請檢查瀏覽器儲存空間。';return}
+    Object.assign(state,{year,level,channel:row.channel,status:'ongoing',college:'全部',department:'全部'});
+    $('detailQuery').value='';e.target.reset();setupControls();renderAll();
+    msg.textContent=year+' 學年度 '+department+' 已登錄 '+applicants+' 人。';
+  });
   function combinedRows(original,type,includeExcluded=false){
     const imported=customRows.filter(row=>row.record_type===type);
     if(type==='招生管道明細')imported.push(...quotaExtras);
     const overrides=new Map(imported.map(row=>[row.record_id,row]));
-    return withInlineEdits([...original.map(row=>overrides.get(row.record_id)||row),...imported.filter(row=>!original.some(source=>source.record_id===row.record_id))].filter(row=>includeExcluded||row.include!=='否')).map(row=>issuedRow(applyDanceQuota(row)));
+    return withInlineEdits([...original.map(row=>overrides.get(row.record_id)||row),...imported.filter(row=>!original.some(source=>source.record_id===row.record_id))].filter(row=>includeExcluded||row.include!=='否')).map(row=>islandStatus(issuedRow(applyDanceQuota(row)))).filter(r=>includeExcluded||r.include!=='否');
   }
   function allAnnual(){return combinedRows(MODEL.annual_totals,'年度總計')}
   function youthOwner(year){
@@ -4429,6 +4490,17 @@ if(advanced){
     return {...raw,applicants,quota,admitted,adopted,online_final:adopted,registered:status==='進行中'?null:adopted,admission_shortfall:admitted==null?null:quota-admitted,registration_shortfall:adopted==null?null:quota-adopted,status,source:'研究所校級總和扣除甄試入學重算',note:'一般考試（含碩士在職專班）由研究所校級總和扣除甄試入學重算（唯讀）',_graduateChannelReconciled:true};
   }
   function annualRowsForState(){
+    if(isIsland(state)){
+      const rows=allChannelAnnual().filter(r=>isIsland(r)&&r.level===state.level&&statusMatches(r));
+      const details=detailPool().filter(r=>r.year>=116);
+      for(const year of new Set(details.map(r=>r.year))){
+        if(!rows.some(r=>r.year===year)){
+          const [total]=automaticCampusTotal(details.filter(r=>r.year===year));
+          if(total)rows.push({...total,year,record_id:'AUTO-ISLAND-'+year});
+        }
+      }
+      return rows;
+    }
     if(state.level!==GRADUATE_TOTAL_LEVEL){const source=state.channel==='全部'?allAnnual():allChannelAnnual().filter(row=>row.channel===state.channel);return source.filter(row=>row.level===state.level&&statusMatches(row))}
     const source=state.channel==='全部'?allAnnual():graduateTotalChannelSourceRows(state.channel),years=[...new Set(source.filter(row=>GRADUATE_COMPONENT_LEVELS.has(row.level)).map(row=>Number(row.year)))];
     return years.map(year=>graduateTotalForYear(year,state.channel)).filter(row=>row&&statusMatches(row));
@@ -4509,6 +4581,7 @@ if(advanced){
     return {...row,waitlisted:channelRows.length?optionalSum(channelRows,'waitlisted'):(row.waitlisted==null?null:n(row.waitlisted)),admission_shortfall:hasNumber(row.admitted)?n(row.quota)-n(row.admitted):null,registration_shortfall:hasNumber(row.adopted)?n(row.quota)-n(row.adopted):null};
   }
   function selectedTotals(){
+    if(state.year>=116&&isIsland(state))return automaticCampusTotal(detailPool().filter(r=>r.year===state.year));
      if(state.level===GRADUATE_TOTAL_LEVEL)return annualRowsForState().filter(row=>row.year===state.year);
      if(state.channel==='全部'&&['學士班','碩士班','博士班'].includes(state.level)){
        if(usesOfficialAnnualTotal())return allAnnual().filter(row=>row.year===state.year&&row.level===state.level&&statusMatches(row)).map(campusTotalWithDerivedFields);
@@ -4551,6 +4624,12 @@ if(advanced){
   function updateChannelOptions(){
     const options=[...(state.level===GRADUATE_TOTAL_LEVEL?GRADUATE_TOTAL_CHANNEL_OPTIONS:(MODEL.channel_options?.[state.level]||[]))];
     for(const row of [...customRows,...quotaExtras])if(row.year===116&&row.level===state.level&&row.record_type==='招生管道明細'&&row.include!=='否'&&!options.some(o=>o.name===row.channel))options.push({name:row.channel,group:row.channel_group});
+    if(state.level==='學士班'&&state.year>=116){
+      const idx=options.findIndex(o=>o.name==='申請入學離島外加');
+      const active=rawChannelDetails().some(r=>r.year===state.year&&isIsland(r));
+      if(!active&&idx>=0)options.splice(idx,1);
+      if(active&&idx<0)options.push({name:'申請入學離島外加',group:'總量外'});
+    }
     if(state.channel!=='全部'&&!options.some(item=>item.name===state.channel))state.channel='全部';
     const groups=['總量內','總量外'].map(group=>{const rows=options.filter(item=>item.group===group);return rows.length?'<optgroup label="'+group+'">'+rows.map(item=>'<option value="'+esc(item.name)+'">'+esc(item.label||item.name)+'</option>').join('')+'</optgroup>':''}).join('');
     els.channel.innerHTML='<option value="全部">全部招生管道</option>'+groups;els.channel.value=state.channel;els.channel.disabled=!options.length;
@@ -5088,7 +5167,7 @@ if(advanced){
     const nextEdits=payload.inlineEdits&&typeof payload.inlineEdits==='object'&&!Array.isArray(payload.inlineEdits)?payload.inlineEdits:{};
     const nextQuality=payload.qualityActions&&typeof payload.qualityActions==='object'&&!Array.isArray(payload.qualityActions)?payload.qualityActions:{};
     const updates=new Map([
-      [STORAGE_KEY,payload.customRows.length?JSON.stringify(payload.customRows):null],
+      [STORAGE_KEY,payload.customRows.length?encodeAdmissionRows(payload.customRows):null],
       [INLINE_EDIT_KEY,Object.keys(nextEdits).length?JSON.stringify(nextEdits):null],
       [SYSTEM_DATA_KEY,nextSystem?JSON.stringify(nextSystem):null],
       [WORKFLOW_KEY,JSON.stringify(nextWorkflow)],
@@ -5727,7 +5806,7 @@ if(advanced){
     return Number(row.year)>=116&&workflow.closings?.some(e=>e.y===Number(row.year)&&e.items.some(i=>i.id===row.record_id));
   }
   function closingRows(y){
-    return alignYouth(withInlineEdits(customRows.filter(r=>Number(r.year)===y)).map(applyDanceQuota));
+    return alignYouth(withInlineEdits(customRows.filter(r=>Number(r.year)===y)).map(applyDanceQuota).map(islandStatus));
   }
   window.annualRecords={
     setIssued(groups){
