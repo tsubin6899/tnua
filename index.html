@@ -860,7 +860,7 @@ body.admission-report-print #admissionPrintReport.unitPrint{display:block!import
 body[data-active-page="warnings"] #strategy .st-card:nth-child(4){grid-column:auto}
 body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1}
 @media(max-width:1180px){#stBody{grid-template-columns:minmax(0,1fr)}}
-</style></head>
+</style><link rel="stylesheet" href="progress.css"></head>
 <body>
 <a class="skip" href="#main">跳到主要內容</a>
 <div class="brand-stack" id="brandStack">
@@ -873,7 +873,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
 </header>
 <div class="page-tabs">
   <div class="page-tabs-inner">
-    <nav class="brand-nav" aria-label="主要分頁"><a class="active" data-page-link="overview" href="#overview" aria-current="page"><span class="nav-icon" aria-hidden="true">●</span>總覽</a><a data-page-link="report" href="#report"><span class="nav-icon" aria-hidden="true">▤</span>決策報告</a><a data-page-link="trends" href="#trends"><span class="nav-icon" aria-hidden="true">↗</span>趨勢</a><a data-page-link="strategy" href="#strategy"><span class="nav-icon" aria-hidden="true"></span>策略分析</a><a data-page-link="warnings" href="#warnings"><span class="nav-icon" aria-hidden="true"></span>招生預警</a><a data-page-link="checkup" href="#checkup"><span class="nav-icon" aria-hidden="true"></span>系所體檢</a><a data-page-link="toolkit" href="#toolkit"><span class="nav-icon" aria-hidden="true">◆</span>分析工具</a><a data-page-link="quota-adjustments" href="#quota-adjustments"><span class="nav-icon" aria-hidden="true">±</span>名額調整</a><a data-page-link="quota-archive" href="#quota-archive"><span class="nav-icon" aria-hidden="true">▣</span>名額資料</a><a data-page-link="data-detail" href="#data-detail"><span class="nav-icon" aria-hidden="true">▦</span>資料明細</a><a data-page-link="downloads" href="#downloads"><span class="nav-icon" aria-hidden="true">↓</span>表單下載</a><a data-page-link="features" href="#features"><span class="nav-icon" aria-hidden="true">✦</span>招生特色</a></nav>
+    <nav class="brand-nav" aria-label="主要分頁"><a class="active" data-page-link="overview" href="#overview" aria-current="page"><span class="nav-icon" aria-hidden="true">●</span>總覽</a><a data-page-link="applications" href="#applications"><span class="nav-icon"></span>報名與繳費</a><a data-page-link="arrival" href="#arrival"><span class="nav-icon"></span>正備取報到</a><a data-page-link="report" href="#report"><span class="nav-icon" aria-hidden="true">▤</span>決策報告</a><a data-page-link="trends" href="#trends"><span class="nav-icon" aria-hidden="true">↗</span>趨勢</a><a data-page-link="strategy" href="#strategy"><span class="nav-icon" aria-hidden="true"></span>策略分析</a><a data-page-link="warnings" href="#warnings"><span class="nav-icon" aria-hidden="true"></span>招生預警</a><a data-page-link="checkup" href="#checkup"><span class="nav-icon" aria-hidden="true"></span>系所體檢</a><a data-page-link="toolkit" href="#toolkit"><span class="nav-icon" aria-hidden="true">◆</span>分析工具</a><a data-page-link="quota-adjustments" href="#quota-adjustments"><span class="nav-icon" aria-hidden="true">±</span>名額調整</a><a data-page-link="quota-archive" href="#quota-archive"><span class="nav-icon" aria-hidden="true">▣</span>名額資料</a><a data-page-link="data-detail" href="#data-detail"><span class="nav-icon" aria-hidden="true">▦</span>資料明細</a><a data-page-link="downloads" href="#downloads"><span class="nav-icon" aria-hidden="true">↓</span>表單下載</a><a data-page-link="features" href="#features"><span class="nav-icon" aria-hidden="true">✦</span>招生特色</a></nav>
   </div>
 </div>
 </div>
@@ -882,7 +882,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
   <select id="slidePage" aria-label="簡報頁面" class="showOnly"><option value="overview">招生總覽</option><option value="strategy">策略分析</option><option value="warnings">招生預警</option><option value="checkup">系所體檢</option><option value="report">決策報告</option><option value="trends">趨勢分析</option><option value="quota-adjustments">名額調整</option><option value="quota-archive">名額資料</option></select>
   <button id="nightMode" aria-pressed="false">深色典藏</button><button class="showOnly" id="bigScreen">全螢幕</button><button id="showMode" aria-pressed="false" title="簡報中可用方向鍵換頁，Esc 結束">主管簡報</button></div></div>
   <!--strategy-top-->
-<section id="strategy" class="dashboard-page" data-page="strategy" hidden>
+<section class="dashboard-page panel" id="applications" data-page="applications" hidden></section><section class="dashboard-page panel" id="arrival" data-page="arrival" hidden></section><aside id="eipSummary" hidden></aside><section id="strategy" class="dashboard-page" data-page="strategy" hidden>
  <div class="st-tools">
  <label>學年度<select id="stYear"></select></label><label>學制<select id="stLevel"></select></label>
  <label>核心分析依據<select id="stBasis"><option>系所明細</option><option>總量內管道</option><option>年度總計</option></select></label>
@@ -2091,7 +2091,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     const text = String(value == null ? '' : value).replace(/[\s　]+/g, '').toLowerCase();
     return HEADER_ALIASES.get(text) || '';
   }
-  async function parseWorkbook(arrayBuffer) {
+  async function parseWorkbook(arrayBuffer,progressMatrix=false) {
     const index = zipIndex(arrayBuffer);
     const workbookDoc = parseXml(await readZipText(index, 'xl/workbook.xml'), 'workbook');
     const relsDoc = parseXml(await readZipText(index, 'xl/_rels/workbook.xml.rels'), 'workbook relationships');
@@ -2115,6 +2115,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       for (const cell of elements(rowNode, 'c')) values[columnIndex(cell.getAttribute('r'))] = cellValue(cell, sharedStrings);
       matrix.set(rowNumber, values);
     }
+    if(progressMatrix)return Array.from(matrix.values());
     let headerRow = 0;
     let headerMap = new Map();
     for (const [rowNumber, values] of matrix) {
@@ -2221,10 +2222,10 @@ THE SOFTWARE.
   const XLSX = window.TNUAXlsx;
   if(document.querySelector){document.querySelector('[data-page-link="data-detail"]').insertAdjacentHTML('beforebegin','<a data-page-link="rewards" href="#rewards"><span class="nav-icon" aria-hidden="true">★</span>招生獎勵</a>');document.querySelector('#analysisPages').insertAdjacentHTML('afterbegin','<article class="panel wide dashboard-page" id="rewards" data-page="rewards"><div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">★</span><span>招生獎勵統計</span></h2><p>本頁可獨立切換資料狀態；學士班僅納入單獨招生與申請入學，碩博士班合併甄試入學與一般考試，且僅採總量內名額。</p></div><div class="viz-control"><label for="rewardYear">學年度</label><select id="rewardYear"></select></div></div><div class="report-snapshot" id="rewardSnapshot"></div><div class="table-wrap"><table class="report-table"><thead><tr><th>學制</th><th>系所名稱</th><th>資料狀態</th><th class="num">前一學年度報名</th><th class="num">本學年度報名</th><th class="num">報名成長率</th><th class="num">招生名額</th><th class="num">錄取人數</th><th class="num">註冊人數</th><th class="num">註冊報到率</th></tr></thead><tbody id="rewardBody"></tbody></table></div><p class="report-note" id="rewardNote"></p></article>')}
   if(document.querySelector)document.querySelector('#rewards .panel-head').insertAdjacentHTML('beforeend','<div class="viz-control"><label for="rewardLevel">學制</label><select id="rewardLevel"><option value="全部">全部學制</option><option value="七年一貫制">七年一貫制</option><option value="學士班">學士班</option><option value="碩士班">碩士班</option><option value="碩士在職專班">碩士在職專班</option><option value="博士班">博士班</option></select></div><div class="viz-control"><label for="rewardStatus">資料狀態</label><select id="rewardStatus"><option value="all">全部狀態</option><option value="completed">已完成（完成註冊報到）</option><option value="ongoing">進行中（尚未完成註冊）</option></select></div><button class="btn small secondary" type="button" id="exportRewards">下載 Excel</button>');
-  const PAGE_IDS = ['warnings','checkup','strategy','overview','report','trends','toolkit','quota-adjustments','quota-archive','rewards','data-detail','downloads','features'];
-  const PAGE_TITLES = {warnings:'招生預警',checkup:'系所體檢',strategy:'策略分析',overview:'總覽',report:'決策報告',trends:'趨勢',toolkit:'分析工具','quota-adjustments':'名額調整','quota-archive':'名額資料',rewards:'招生獎勵','data-detail':'資料明細',downloads:'表單下載',features:'招生特色'};
+  const PAGE_IDS = ['applications','arrival','warnings','checkup','strategy','overview','report','trends','toolkit','quota-adjustments','quota-archive','rewards','data-detail','downloads','features'];
+  const PAGE_TITLES = {applications:'報名與繳費',arrival:'正備取報到',warnings:'招生預警',checkup:'系所體檢',strategy:'策略分析',overview:'總覽',report:'決策報告',trends:'趨勢',toolkit:'分析工具','quota-adjustments':'名額調整','quota-archive':'名額資料',rewards:'招生獎勵','data-detail':'資料明細',downloads:'表單下載',features:'招生特色'};
   const sections={overview:'招生分析','quota-adjustments':'名額管理','data-detail':'資料與填報'};
-  const glyphs={warnings:'M12 3L2 21h20L12 3ZM12 9v5M12 17v1',checkup:'M2 12h5l3-8 4 16 3-8h5',strategy:'M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5',
+  const glyphs={applications:'M4 20V10h4v10zM10 20V4h4v16zM16 20V7h4v13z',arrival:'M3 12l6 6L21 5',warnings:'M12 3L2 21h20L12 3ZM12 9v5M12 17v1',checkup:'M2 12h5l3-8 4 16 3-8h5',strategy:'M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5',
     overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     report:'M5 2h10l4 4v16H5z M9 10h6M9 14h6M9 18h4',
     trends:'M3 18l7-8 4 4 7-9M15 5h6v6',toolkit:'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M7 16v4',
@@ -2354,7 +2355,7 @@ THE SOFTWARE.
   const hasExplicitEntryFilter=preserveEntryFilter&&entryFilterKeys.some(key=>params.has(key));
   const entrySaved=saved||{};
   const entryParam=key=>hasExplicitEntryFilter?params.get(key):null;
-  if(!preserveEntryFilter&&!['downloads','features','strategy','warnings','checkup'].includes(activePage))activePage='overview';
+  if(!preserveEntryFilter&&!['applications','arrival','downloads','features','strategy','warnings','checkup'].includes(activePage))activePage='overview';
   const state = {
     year: Number(entryParam('year') || entrySaved.year || NaN),
     level: normalizeLevel(entryParam('level') || entrySaved.level || '學士班'),
@@ -3140,11 +3141,12 @@ if(advanced){
     $('editionSub').textContent=({overview:'ADMISSIONS OVERVIEW',report:'DECISION REPORT',trends:'ADMISSIONS TRENDS',warnings:'ADMISSIONS WATCH',checkup:'DEPARTMENT REVIEW'})[activePage]||activePage.replace('-',' ').toUpperCase();
     document.querySelectorAll('[data-page]').forEach(element=>{element.hidden=element.dataset.page!==activePage});
     $('analysisPages').hidden=!['trends','rewards','data-detail','downloads','features'].includes(activePage);
-    const quotaView=['strategy','warnings','checkup','quota-adjustments','quota-archive','toolkit','rewards','downloads','features'].includes(activePage);$('dashboardFilters').hidden=quotaView;$('dashboardStatus').hidden=quotaView;
+    const quotaView=['applications','arrival','strategy','warnings','checkup','quota-adjustments','quota-archive','toolkit','rewards','downloads','features'].includes(activePage);$('dashboardFilters').hidden=quotaView;$('dashboardStatus').hidden=quotaView;
     $('dashboardFooter').hidden=activePage==='quota-archive';
     stopStrategy();
     $('strategy').hidden=!strategyPages.includes(activePage);
     if(!$('strategy').hidden)renderStrategy();
+    window.eipRefresh?.();
     if(activePage==='downloads')renderFilingCheck();
     document.querySelectorAll('[data-page-link]').forEach(link=>{const current=link.dataset.pageLink===activePage;link.classList.toggle('active',current);if(current)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});
     $('pageStatus').textContent=PAGE_TITLES[activePage]+'分頁';document.title=PAGE_TITLES[activePage]+'｜國立臺北藝術大學招生資訊';
@@ -4911,7 +4913,7 @@ if(advanced){
     applySystemData(nextSystem,false);
     $('featureRows').dataset.dirty='false';
   }
-  function applyCentralPermissions(){
+  function applyCentralPermissions(){window.eipRefresh?.();
     const readonly=centralState.available&&centralState.authenticated&&!centralCanEdit();document.body.classList.toggle('central-readonly',readonly);
     $('clearAllData').disabled=centralState.available;
     $('importRegistrar').disabled=centralState.available&&!centralCanEdit();
@@ -5491,6 +5493,7 @@ if(advanced){
     systemDataSummary:()=>({stored:!!systemData,quotaAdjustmentEvents:MODEL.quota_adjustments?.events?.length||0,quotaDetailRecords:MODEL.quota_detail?.records?.length||0,quotaYears:MODEL.quota_adjustments?.years?.length||0,quotaDetailYears:MODEL.quota_detail?.years?.length||0}),
     roundTrip:async()=>{const sample={record_id:'TEST-001',record_type:'系所明細',year:116,level:'學士班',college:'音樂學院',department:'音樂學系',applicants:210,quota:38,admitted:45,online_final:36,registered:null,status:'進行中',include:'是',note:'round-trip test'};const data=XLSX.createWorkbook([sample]);const parsed=await XLSX.parseWorkbook(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength));const validation=validateImportedRows(parsed.rows);const csv=parseCsvText('資料ID,資料層級,學年度,學制,學院,系所,報名人數,招生名額,錄取人數,註冊報到人數,資料狀態,是否納入,備註'+String.fromCharCode(10)+'CSV-001,系所明細,116,學士班,音樂學院,音樂學系,210,38,45,36,進行中,是,"換行'+String.fromCharCode(10)+'備註"');const csvValidation=validateImportedRows(csv.rows);return {bytes:data.length,parsedRows:parsed.rows.length,validRows:validation.rows.length,invalidRows:validation.invalidRows,errors:validation.errors,parsedFirst:parsed.rows[0],department:validation.rows[0]?.department,csvRows:csv.rows.length,csvValidRows:csvValidation.rows.length,csvNote:csvValidation.rows[0]?.note}}
   };
+  window.eipContext=()=>({central:centralState.available,user:centralState.authenticated?centralState.role:null,page:activePage,model:MODEL.department_details,year:state.year,dept:state.department,xlsx:XLSX.createRegistrarWorkbook});
   showPage(activePage);setupQuotaControls();setupControls();renderAll();updateCentralUi();initCentralMode();
   if(params.get('editor')==='1'){document.body.classList.add('editor-preview');$('editor').open=true}
   if(params.get('selftest')==='1'){
@@ -5499,5 +5502,5 @@ if(advanced){
   }
 })();
 </script>
-</body>
+<script src="batches.js"></script><script src="progress.js"></script></body>
 </html>

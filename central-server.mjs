@@ -1,4 +1,5 @@
 import http from 'node:http';
+import './batches.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -144,7 +145,32 @@ function audit(state, user, action, detail = '') {
 }
 
 async function handleApi(request, response, pathname, url) {
+  if (pathname === '/api/progress' && request.method === 'GET') {
+    requireUser(request,['editor','admin']);
+    const file = path.join(dataDir,'progress.json');
+    try {
+      const db=JSON.parse(await fs.readFile(file,'utf8'));
+      db.history=await fs.readFile(path.join(dataDir,'rounds.json'),'utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT')return [];throw e});
+      return sendJson(response,200,db);
+    }
+    catch(e){ if(e.code!=='ENOENT') throw e; return sendJson(response,404,{error:'尚未匯入招生進度'}); }
+  }
   if (request.method !== 'GET' && !sameOrigin(request)) return sendJson(response, 403, { error: '來源驗證失敗' });
+  if(pathname==='/api/progress' && request.method==='POST'){
+    const user=requireUser(request,['admin']);
+    const {batch,revision}=await readJson(request,2000000);
+    return queueMutation(async()=>{
+      const file=path.join(dataDir,'rounds.json');
+      const history=await fs.readFile(file,'utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT')return [];throw e});
+      if(revision!==history.length)return sendJson(response,409,{error:'已有其他更新，請重新整理'});
+      const db=JSON.parse(await fs.readFile(path.join(dataDir,'progress.json'),'utf8'));
+      for(const entry of history)globalThis.applyAdmissionBatch(db,entry);
+      try{globalThis.applyAdmissionBatch(db,batch)}catch(e){return sendJson(response,400,{error:e.message})}
+      history.push({...batch,user:user.username,at:new Date().toISOString()});
+      await atomicWrite(file,history);
+      return sendJson(response,200,{ok:true});
+    });
+  }
   if (pathname === '/api/session' && request.method === 'GET') {
     return sendJson(response, 200, { central: true, authenticated: !!sessionUser(request), user: sessionUser(request) });
   }
@@ -186,7 +212,7 @@ async function serveStatic(response, pathname) {
   const requested = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
   const target = path.resolve(root, requested);
   if (target !== root && !target.startsWith(root + path.sep)) return sendJson(response, 403, { error: '禁止存取' });
-  if (target.startsWith(dataDir + path.sep) || target === dataDir) return sendJson(response, 403, { error: '禁止存取' });
+  if (target.toLowerCase().startsWith(dataDir.toLowerCase() + path.sep) || target === dataDir || /^(server-data|\.git)([\\/]|$)/i.test(path.relative(root,target))) return sendJson(response, 403, { error: '禁止存取' });
   try {
     const content = await fs.readFile(target); const extension = path.extname(target).toLowerCase();
     response.writeHead(200, { 'Content-Type': mime[extension] || 'application/octet-stream', 'Cache-Control': extension === '.html' ? 'no-store' : 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'" });
