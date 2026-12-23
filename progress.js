@@ -373,7 +373,7 @@ function loadDevice(){
  const text=localStorage.getItem(cacheName)||localStorage.getItem(sharedKey)||''
  if(text===cached)return
  if(text)initialize(JSON.parse(text))
- else{db=base=null;events=[];revision=0}
+ else{db=base=null;events=[];revision=0;annualRecords.setIssued([])}
  cached=text
 }
 function storeDevice(payload,history){
@@ -414,6 +414,11 @@ function grouped(report){
  dept=dept.replace(/\([甲乙]\)$/,'').replace('舞蹈學系七年一貫制(四年級)','舞蹈學系')
  if(dance)channel=dance.channel
  else if(c==='單獨招生'&&g.includes('原住民'))channel='原住民'
+ }else if(c==='大學申請入學'){
+ channel=/青年|領航/.test(g)||report.y===116&&id==='821'?'申請入學領航計畫':'申請入學'
+ }else if(c==='新住民(學士班)'||c==='新住民(碩博士班)'){
+ channel='新住民'
+ if(c==='新住民(碩博士班)')level=dept.includes('博士')?'博士班':'碩士班'
  }else if(c===grad||c===exam){
  level=dept.includes('博士')?'博士班':'碩士班'
  channel=c===grad?'甄試入學':'一般考試'
@@ -429,6 +434,20 @@ function grouped(report){
  item.count+=z;item.paid+=b;item.applied+=a;groups.set(key,item)
  }
  return groups
+}
+// Only the latest imported revision drives 116. Browsing old snapshots must not rewind admissions.
+function syncIssued(){
+ const sources=statisticalReports(db.reports.filter(r=>r.y===116))
+ const supported=new Set([...eligible,'大學申請入學','新住民(學士班)','新住民(碩博士班)'])
+ const entries=[]
+ for(const r of sources){
+  if(!supported.has(r.c)||!r.rows.length||sum(r.rows,5)!==r.tot[2])continue
+  if(r.rows.some(t=>!countOK(t[5])||t[5]>t[3]))continue
+  for(const g of grouped(r).values()){
+   entries.push({...g,waiting:r.tot[1]>0&&r.tot[2]===0})
+  }
+ }
+ annualRecords.setIssued(entries)
 }
 function planClose(report){
  const {y,c}=report,records=annualRecords.rows(y),groups=grouped(report)
@@ -496,7 +515,7 @@ function closingPanel(){
  const options=(list,value)=>list.map(x=>'<option '+(x===value?'selected':'')+'>'+esc(x)+'</option>').join('')
  const status=last?(p.changed?'已結算 · 有更新待覆核':'已結算'):report.tot[2]?'暫定':'待產號'
  const ready=valid()&&!p.issues.length&&(!last||p.changed)
- box.innerHTML='<p>116 學年度起，每年 7 月請重抓 EIP。逐管道確認退費及資格審查完成後，才將最終產號人數寫入報名人數。日常更新不改正式值。申請入學等管道另行核對。</p>'+
+ box.innerHTML='<p>116 學年度可對應的報名人數自動帶入最新產號數，尚未結算前會隨匯入更新。無對應的管道請手填。每年 7 月請重新擷取 EIP，確認退費及資格審查後再逐管道結算。</p>'+
  '<div class="ep-controls"><label>學年度<select id="close-year">'+options(years,closeYear)+'</select></label><label>招生管道<select id="close-channel">'+options(reports.map(r=>r.c),closeChannel)+'</select></label><strong>'+status+'</strong></div>'+
  '<p>來源日期 '+esc(entry.stamp)+'　報名 '+report.tot[0]+'　已繳費 '+report.tot[1]+'　已產出准考證號 '+report.tot[2]+'　｜　預計更新 '+p.details+' 筆明細、'+(entry.items.length-p.details)+' 筆完整小計</p>'+
  '<div class="ep-scroll"><table><thead><tr>'+['學制','管道','系所','上次產號','本次產號','產號增減','原報名','寫入差額'].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
@@ -641,6 +660,7 @@ function initialize(x){
 function rebuild(n){
  db=snapshot(base,n)
  revision=n
+ if(n===events.length)syncIssued()
  draw()
 }
 let db,role,err='',sort=-1,dir=-1,version=0
