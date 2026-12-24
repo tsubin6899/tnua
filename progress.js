@@ -1212,7 +1212,11 @@ function showArrival(root,m,scope){
   draw();$('ar-settings').querySelector('button').focus()
  }
 }
+// Only expose aggregate registration counts from the current reporting view.
+window.dailyRegistrationTotals=()=>db?[...statisticalReports(db.reports),...db.reports.filter(isTransfer)]
+ .map(({y,c,rows,tot})=>[y,c,tot[0],rows.map(r=>[r[1],r[3]])]):[]
 function draw(){
+ window.dailyReports?.refreshComparison?.()
  const {page,model,xlsx}=ctx(),summary=$('eipSummary')
  const year=(['checkup','warnings','strategy'].includes(page)&&$('stYear').value)||ctx().year
  $('close-reminder').hidden=true

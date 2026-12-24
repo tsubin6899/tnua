@@ -56,20 +56,72 @@ function plot(label,values,color){
  ${values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color}"><title>第${i+1}天 · ${v}人次</title></circle><text x="${x(i)}" y="${y(v)-12-(values.length>10&&i%2?17:0)}">${fmt(v)}</text><text x="${x(i)}" y="204" opacity=".7">${i+1}</text>`).join('')}</svg></div>`
 }
 let records=[]
+const signed=v=>v==null?'—':(v>0?'+':'')+fmt(v)
+function compare(){
+ const byChannel=new Map(),issues=[],flagged=new Set()
+ function channel(y,c){
+  const key=JSON.stringify([y,canon(c)])
+  if(!byChannel.has(key))byChannel.set(key,{y,c,days:new Map(),finals:new Map(),total:null})
+  return byChannel.get(key)
+ }
+ for(const [y,c,d,...a] of records)channel(y,c).days.set(d,sum(a))
+ const years=new Set(records.map(r=>r[0]))
+ for(const [y,c,total,rows] of window.dailyRegistrationTotals?.()||[]){
+  if(!years.has(y))continue
+  const g=channel(y,c)
+  g.total=(g.total??0)+total
+  for(const [d,n] of rows)g.finals.set(d,(g.finals.get(d)??0)+n)
+ }
+ for(const g of byChannel.values()){
+  const {y,c,days,finals,total}=g
+  if(total==null||!days.size&&!total)continue
+  for(const d of new Set([...days.keys(),...finals.keys()])){
+   const a=days.get(d),b=finals.get(d)
+   if((a??0)===(b??0))continue
+   flagged.add(y);g.flag=true
+   issues.push([y,c,d,fmt(a),fmt(b),b==null?'—':signed(b-(a??0)),a==null?'無逐日資料':b==null?'無 EIP 對應':'人數不符'])
+  }
+ }
+ issues.sort((a,b)=>b[0]-a[0]||a[1].localeCompare(b[1],'zh-TW'))
+ function lookup(y,c,d){
+  const g=channel(y,c),a=d?g.days.get(d):sum([...g.days.values()]),b=d?g.finals.get(d):g.total
+  return [a,b,b==null?null:b-(a??0)]
+ }
+ return {channel,lookup,issues,flagged}
+}
+function reconciliation(audit,y,c,d){
+ const [a,b,gap]=audit.lookup(y,c,d)
+ const all=audit.issues,here=all.filter(r=>r[0]===y&&canon(r[1])===c&&(!d||r[2]===d))
+ const list=rows=>table(['學年度','招生管道','系所','逐日合計','EIP 報名','差異','狀態'],rows)
+ const message=b==null?'缺少對應的 EIP 報名資料，請核對完整 Excel。':here.length?'需核對 '+here.length+' 個系所':gap?'管道總數不符':'人數相符'
+ return `<section class="dr-check"><h3>全期核對 · ${y} 學年度 · ${esc(c)} · ${esc(d||'全部系所')}</h3>
+ <div class="dr-metrics"><div>原始逐日合計<strong>${fmt(a)}</strong></div><div>最終報名人數（EIP）<strong>${fmt(b)}</strong></div><div>差異人次<strong>${signed(gap)}</strong></div><div>核對狀態<strong>${message}</strong></div></div>
+ <p>差異＝本機最近匯入的 EIP 報名人數 − 全期逐日合計。正值表示 EIP 較多。缺少逐日列時，差額列出 EIP 未涵蓋於日表的人次。切換觀察日不影響核對，差額不分配到任何一天。</p>
+ ${here.length?list(here):''}
+ ${all.length?`<details><summary>歷年差異明細 · ${all.length} 項（${[...audit.flagged].sort((a,b)=>a-b).join('、')} 學年度）</summary>${list(all)}</details>`:''}</section>`
+}
 function draw(reset=false){
  const main=get('main')
  root.querySelector('.dr-filters').hidden=!records.length
  if(!records.length){main.innerHTML='<p>請從資料明細匯入含「逐日報名」工作表的完整 Excel，或載入本機逐日 JSON。</p>';return}
+ const audit=compare()
  const years=[...new Set(records.map(r=>r[0]))].sort((a,b)=>b-a)
- const y=+choose('y',years.map(x=>[x,x+' 學年度']))
+ const y=+choose('y',years.map(x=>[x,x+' 學年度'+(audit.flagged.has(x)?' ⚠ 有差異':'')]))
  const cs=[...new Set(records.filter(r=>r[0]===y).map(r=>r[1]))]
- const c=choose('c',cs.map(x=>[canon(x),x]))
+ const c=choose('c',cs.map(x=>[canon(x),x+(audit.channel(y,x).flag?' ⚠ 有差異':'')]))
  const group=records.filter(r=>canon(r[1])===c),now=group.filter(r=>r[0]===y)
- const d=choose('d',[['','全部系所'],...now.map(r=>[r[2],r[2]])])
+ const missing=audit.issues.filter(i=>i[0]===y&&canon(i[1])===c&&i[6]==='無逐日資料')
+ const d=choose('d',[['','全部系所'],...now.map(r=>[r[2],r[2]+(audit.issues.some(i=>i[0]===y&&canon(i[1])===c&&i[2]===r[2])?' ⚠ 待核對':'')]),...missing.map(i=>[i[2],i[2]+' ⚠ 無逐日資料'])])
  const days=now[0].length-3
  if(reset)get('n').innerHTML=''
  const n=+choose('n',Array.from({length:days},(_,i)=>[i+1,'第 '+(i+1)+' 天']),days)
  const k=+choose('k',[1,2,3,5].map(i=>[i,'最後 '+i+' 天']),2)
+ const absent=missing.some(i=>i[2]===d)
+ get('n').disabled=get('k').disabled=absent
+ if(absent){
+  main.innerHTML=reconciliation(audit,y,c,d)+'<p>此系所沒有逐日紀錄，無法繪製進度或估算截止前占比。</p>'
+  return
+ }
  function series(year,dept){
   const a=group.filter(r=>r[0]===year&&(!dept||r[2]===dept))
   return a.length?a[0].slice(3).map((_,i)=>sum(a.map(r=>r[i+3]))):null
@@ -84,13 +136,13 @@ function draw(reset=false){
  const estimate=n===days?total:rates.length>=2&&total>0?Math.round(total/median):null
  const delta=v=>v==null?'—':(v>0?'+':'')+fmt(v)
  const rank=now.map(r=>{let cur=at(r.slice(3)),old=at(series(y-1,r[2]));return [r[2],cur,old,old==null?null:cur-old]}).sort((a,b)=>(b[3]??-Infinity)-(a[3]??-Infinity))
- main.innerHTML=`<div class="dr-metrics">${[['第 '+n+' 天累計',fmt(total)],['較上年同期',delta(prev==null?null:total-prev)],['最後 '+k+' 天占比',n===days?pct(share(daily)):'尚未截止'],[n===days?'期末實計':'期末預估',fmt(estimate)]].map(([l,v])=>'<div>'+l+'<strong>'+v+'</strong></div>').join('')}</div>
+ main.innerHTML=`${reconciliation(audit,y,c,d)}<h3>逐日進度</h3><div class="dr-metrics">${[['第 '+n+' 天累計',fmt(total)],['較上年同期',delta(prev==null?null:total-prev)],['最後 '+k+' 天占比',n===days?pct(share(daily)):'尚未截止'],[n===days?'逐日合計':'逐日期末預估',fmt(estimate)]].map(([l,v])=>'<div>'+l+'<strong>'+v+'</strong></div>').join('')}</div>
  <p>共 ${days} 個報名日。切換觀察日可回看當時預估。依校方最後有紀錄日作為期末，未提供實際截止日期。</p>
  <div class="dr-grid">${plot('每日新增人次',daily,'#268779')}${plot('累計報名人次',cum,'#b47b36')}</div>
  <details><summary>查看每日數字</summary>${table(['報名日','新增','累計'],daily.map((v,i)=>[i+1,v,cum[i]]))}</details>
- <h3>期末預估依據</h3><p>${n===days?'已顯示全期實計。選擇較早的觀察日可試算。':estimate==null?'至少需要兩個同天數且同期已有報名的歷年樣本，以及當年非零累計。':'累計 '+fmt(total)+' ÷ 歷年同期完成比例中位數 '+pct(median)+'，約 '+fmt(estimate)+' 人次。參考 '+sample.map(r=>r[0]).join('、')+' 學年度。'} 只取過去最近五個符合條件的年度，預估不寫入正式統計。</p>
- <h3>歷年同期與截止前集中度</h3><p>按第 ${n} 天比較，報名期較短者不補值。歷年期末依完整報表計算，未滿 ${k} 天不計集中度。</p>
- ${table(['年度','原招生別','天數','同期累計','期末人次','末 '+k+' 天人次','末段占比'],history.map(([v,a])=>[v,group.find(r=>r[0]===v)[1],a.length,fmt(at(a)),v===y&&n<days?'—':fmt(sum(a)),a.length<k||v===y&&n<days?'—':fmt(sum(a.slice(-k))),v===y&&n<days?'—':pct(share(a))]))}
+ <h3>期末預估依據</h3><p>${n===days?'已顯示全期逐日合計。選擇較早的觀察日可試算。':estimate==null?'至少需要兩個同天數且同期已有報名的歷年樣本，以及當年非零累計。':'累計 '+fmt(total)+' ÷ 歷年同期完成比例中位數 '+pct(median)+'，約 '+fmt(estimate)+' 人次。參考 '+sample.map(r=>r[0]).join('、')+' 學年度。'} 只取過去最近五個符合條件的年度，預估不寫入正式統計。</p>
+ <h3>歷年同期與截止前集中度</h3><p>按第 ${n} 天比較，報名期較短者不補值。逐日合計與 EIP 均列全期人次，集中度只採逐日資料，未滿 ${k} 天不計集中度。</p>
+ ${table(['年度','原招生別','天數','同期累計','逐日合計','EIP 最終報名','差異','末 '+k+' 天人次','末段占比'],history.map(([v,a])=>[v,group.find(r=>r[0]===v)[1],a.length,fmt(at(a)),fmt(sum(a)),fmt(audit.lookup(v,c,d)[1]),signed(audit.lookup(v,c,d)[2]),a.length<k||v===y&&n<days?'—':fmt(sum(a.slice(-k))),v===y&&n<days?'—':pct(share(a))]))}
  <h3>各系所同期增減排名</h3><p>同管道所有系所，按較 ${y-1} 學年度增減人次排序。僅比較同名系所，缺少同期資料者列於末尾。</p>
  ${table(['排名','系所或類別','本年累計','上年同期','增減人次','成長率'],rank.map(([name,v,o,diff],i)=>[o==null?'—':rank.findIndex(r=>r[3]===diff)+1,name,fmt(v),fmt(o),delta(diff),o?pct(diff/o):'—']))}
  <p>無報表的年度或管道不列入。學士班與單獨招生、個人申請與申請入學、研究所同類考試歷年名稱按校方管道對照。102 年考試入學對應舞蹈七年一貫制。轉學考獨立呈現。</p>`
@@ -108,8 +160,8 @@ get('file').onchange=async e=>{
   localStorage.setItem(key,updates.get(key));render();get('note').textContent='本機已儲存 '+records.length+' 筆年度系所紀錄'
  }catch(err){get('note').textContent='無法匯入。'+err.message}finally{e.target.value=''}
 }
-window.dailyReports={key,sheets,parse,stage,render}
-window.addEventListener('storage',e=>{if(e.key===key)render()})
+window.dailyReports={key,sheets,parse,stage,render,refreshComparison:()=>draw()}
+window.addEventListener('storage',e=>{if(e.key===key||e.key===null)render()})
 render()
 })()
 
