@@ -100,6 +100,61 @@ function reconciliation(audit,y,c,d){
  ${here.length?list(here):''}
  ${all.length?`<details><summary>歷年差異明細 · ${all.length} 項（${[...audit.flagged].sort((a,b)=>a-b).join('、')} 學年度）</summary>${list(all)}</details>`:''}</section>`
 }
+const lineOptions={kind:'day',span:'0',limit:'all'}
+function yearLines(history,c,d,n){
+ const host=get('years')
+ host.innerHTML=`<h3>歷年逐日報名比較</h3><p>${esc(c)} ｜ ${esc(d||'全部系所')} · 以報名首日對齊，列出所選學年度及之前有紀錄的年度。系所以同名比對。</p>
+ <div class="dy-tools"><label>統計方式<select id="dr-kind"><option value="day">每日新增</option><option value="sum">每日累計</option></select></label>
+ <label>比較年度<select id="dr-span"><option value="0">全部年度</option><option value="5">最近五個有資料年度</option><option value="3">最近三個有資料年度</option></select></label>
+ <label>顯示期間<select id="dr-limit"><option value="all">完整報名期</option><option value="to">觀察至第 ${n} 天</option></select></label></div>
+ <div id="dr-lines"></div>`
+ const colors=['#00786c','#b97121','#4867bf','#bb4672','#7556b4','#538325','#af4537','#267598','#8f6244','#017f9c','#826b19','#91669b','#355f43','#b84998','#43627b','#955e14']
+ let focused=null
+ function paint(){
+  const cumulative=lineOptions.kind==='sum',metric=cumulative?'累計':'新增'
+  const rows=history.slice(0,+lineOptions.span||history.length).map(([year,source],i)=>{
+   const raw=source.slice(0,lineOptions.limit==='to'?n:source.length)
+   let total=0
+   const values=raw.map(v=>{total+=v;return cumulative?total:v})
+   return {year,raw,total,values,color:colors[i%colors.length]}
+  })
+  const count=Math.max(...rows.map(r=>r.raw.length)),width=Math.max(860,80+count*50)
+  const peak=Math.max(...rows.map(r=>Math.max(...r.values))),step=Math.max(1,Math.ceil(peak/5))
+  const x=i=>count===1?width/2:66+i*(width-98)/(count-1),y=v=>272-v*46/step
+  const out=get('lines')
+  out.innerHTML=`<p>點選年度可突顯折線，再點一次恢復全部。折線在各年度最後有紀錄日停止，缺少紀錄以「—」表示，0 表示該項統計為零。</p>
+  <div class="dy-legend">${rows.map(r=>`<button type="button" data-year="${r.year}" style="--line:${r.color}" aria-pressed="false">${r.year} 學年度</button>`).join('')}</div>
+  <div class="dr-scroll" tabindex="0"><svg class="dy-chart" role="img" aria-label="各學年度每日${metric}人次，詳細數字見下表" viewBox="0 0 ${width} 318" style="min-width:${width}px;width:100%;height:auto">
+  <text x="32" y="18">人次</text>
+  ${Array.from({length:6},(_,i)=>`<path d="M60 ${y(i*step)}H${width-18}" stroke="currentColor" opacity=".14"/><text x="30" y="${y(i*step)+5}">${fmt(i*step)}</text>`).join('')}
+  ${Array.from({length:count},(_,i)=>`<text x="${x(i)}" y="301">第${i+1}天</text>`).join('')}
+  ${rows.slice().reverse().map(r=>`<g data-series="${r.year}" fill="${r.color}"><polyline points="${r.values.map((v,i)=>`${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${r.color}" stroke-width="${r===rows[0]?3.6:2}"/>${r.values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="4"><title>${r.year} 學年度 · 第 ${i+1} 天${metric} ${fmt(v)} 人次</title></circle>`).join('')}</g>`).join('')}</svg></div>
+  <h3>各學年度每日${metric}人次</h3><p>合計、日均及單日高峰均採顯示期間的原始新增數。金色標示單日新增最高的日期，不將 EIP 差額補入任何一天。</p>
+  ${table(['學年度',...Array.from({length:count},(_,i)=>'第 '+(i+1)+' 天'),'合計','日均','單日高峰'],rows.map(r=>[r.year,...Array.from({length:count},(_,i)=>fmt(r.values[i])),fmt(r.total),(r.total/r.raw.length).toFixed(1),fmt(Math.max(...r.raw))]))}`
+  const trs=[...out.querySelectorAll('tbody tr')]
+  rows.forEach((r,j)=>{
+   const top=Math.max(...r.raw)
+   if(top>0)r.raw.forEach((v,i)=>{if(v===top)trs[j].cells[i+1].classList.add('dy-high')})
+  })
+  const buttons=[...out.querySelectorAll('[data-year]')]
+  function highlight(year){
+   focused=focused===year?null:year
+   buttons.forEach((b,i)=>{
+    const on=focused===b.dataset.year
+    b.setAttribute('aria-pressed',String(on))
+    trs[i].classList.toggle('dy-focus',on)
+   })
+   for(const g of out.querySelectorAll('[data-series]'))g.style.opacity=!focused||g.dataset.series===focused?1:.12
+  }
+  buttons.forEach(b=>b.onclick=()=>highlight(b.dataset.year))
+  focused=null
+ }
+ for(const key of Object.keys(lineOptions)){
+  const el=get(key);el.value=lineOptions[key]
+  el.onchange=()=>{lineOptions[key]=el.value;paint()}
+ }
+ paint()
+}
 function draw(reset=false){
  const main=get('main')
  root.querySelector('.dr-filters').hidden=!records.length
@@ -141,7 +196,7 @@ function draw(reset=false){
  <div class="dr-grid">${plot('每日新增人次',daily,'#268779')}${plot('累計報名人次',cum,'#b47b36')}</div>
  <details><summary>查看每日數字</summary>${table(['報名日','新增','累計'],daily.map((v,i)=>[i+1,v,cum[i]]))}</details>
  <h3>期末預估依據</h3><p>${n===days?'已顯示全期逐日合計。選擇較早的觀察日可試算。':estimate==null?'至少需要兩個同天數且同期已有報名的歷年樣本，以及當年非零累計。':'累計 '+fmt(total)+' ÷ 歷年同期完成比例中位數 '+pct(median)+'，約 '+fmt(estimate)+' 人次。參考 '+sample.map(r=>r[0]).join('、')+' 學年度。'} 只取過去最近五個符合條件的年度，預估不寫入正式統計。</p>
- <h3>歷年同期與截止前集中度</h3><p>按第 ${n} 天比較，報名期較短者不補值。逐日合計與 EIP 均列全期人次，集中度只採逐日資料，未滿 ${k} 天不計集中度。</p>
+ <div><section id="dr-years"></section><h3>同期與截止前集中度摘要</h3></div><p>按第 ${n} 天比較，報名期較短者不補值。逐日合計與 EIP 均列全期人次，集中度只採逐日資料，未滿 ${k} 天不計集中度。</p>
  ${table(['年度','原招生別','天數','同期累計','逐日合計','EIP 最終報名','差異','末 '+k+' 天人次','末段占比'],history.map(([v,a])=>[v,group.find(r=>r[0]===v)[1],a.length,fmt(at(a)),fmt(sum(a)),fmt(audit.lookup(v,c,d)[1]),signed(audit.lookup(v,c,d)[2]),a.length<k||v===y&&n<days?'—':fmt(sum(a.slice(-k))),v===y&&n<days?'—':pct(share(a))]))}
  <section class="dr-close"><h3>最後一天、三天及五天的報名集中度</h3>
  <p>比較各年度最後幾天占全期逐日合計的比例。天數不足、合計為零或觀察日未到期末時不計。</p>
@@ -150,6 +205,7 @@ function draw(reset=false){
  <h3>各系所同期增減排名</h3><p>同管道所有系所，按較 ${y-1} 學年度增減人次排序。僅比較同名系所，缺少同期資料者列於末尾。</p>
  ${table(['排名','系所或類別','本年累計','上年同期','增減人次','成長率'],rank.map(([name,v,o,diff],i)=>[o==null?'—':rank.findIndex(r=>r[3]===diff)+1,name,fmt(v),fmt(o),delta(diff),o?pct(diff/o):'—']))}
  <p>無報表的年度或管道不列入。學士班與單獨招生、個人申請與申請入學、研究所同類考試歷年名稱按校方管道對照。102 年考試入學對應舞蹈七年一貫制。轉學考獨立呈現。</p>`
+ yearLines(history,c,d,n)
 }
 function render(){records=load();draw(true)}
 root.querySelector('.dr-filters').onchange=e=>draw(['dr-c','dr-y','dr-d'].includes(e.target.id))
