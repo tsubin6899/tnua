@@ -1,0 +1,115 @@
+(()=>{
+'use strict'
+const root=document.getElementById('daily'),key='tnua-daily-v1',get=id=>root.querySelector('#dr-'+id)
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const fmt=n=>n==null?'—':n.toLocaleString('zh-TW'),pct=x=>x==null?'—':(100*x).toFixed(1)+'%',sum=a=>a.reduce((x,y)=>x+y,0)
+const aliases=new Map([['考試入學','舞蹈學系七年一貫制'],['學士班','單獨招生'],['研究所碩博士班暨碩士在職專班','研究所碩博士班(含碩士在職專班)'],['碩士班甄試入學','研究所碩博士班甄試'],['碩博士班甄試','研究所碩博士班甄試'],['大學個人申請入學','大學申請入學']])
+const canon=c=>aliases.get(c)||c,id=r=>JSON.stringify([r[0],canon(r[1]),r[2]])
+function validate(rows){
+ const seen=new Set(),lengths=new Map()
+ if(!Array.isArray(rows)||rows.length>20000)throw Error('逐日資料格式異常')
+ for(const r of rows){
+  if(!Array.isArray(r)||r.length<4||r.length>369||!Number.isInteger(r[0])||r[0]<96||r[0]>150||!r.slice(1,3).every(s=>typeof s==='string'&&s.trim()===s&&s.length&&s.length<150&&!/^[=+@-]/.test(s))||!r.slice(3).every(x=>Number.isSafeInteger(x)&&x>=0&&x<10000000))throw Error('逐日報名欄位不完整或數值異常')
+  const k=JSON.stringify([r[0],canon(r[1])])
+  if(seen.has(id(r))||lengths.has(k)&&lengths.get(k)!==r.length)throw Error('同一管道系所重複或天數不一致，請核對 '+r.slice(0,3).join(' '))
+  seen.add(id(r));lengths.set(k,r.length)
+ }
+ return rows
+}
+const load=()=>validate(JSON.parse(localStorage.getItem(key)||'[]'))
+const headers=n=>['學年度','招生別','系所','合計',...Array.from({length:n},(_,i)=>'第'+(i+1)+'天')]
+function sheets(){
+ const rows=load()
+ return rows.length?[{name:'逐日報名',headers:headers(Math.max(...rows.map(r=>r.length-3))),rows:rows.map(([y,c,d,...a])=>[y,c,d,sum(a),...a])}]:[]
+}
+function parse([h,...rows]){
+ if(!rows.length||h.length<5||JSON.stringify(h)!==JSON.stringify(headers(h.length-4)))throw Error('逐日報名表頭或內容不完整')
+ return validate(rows.map(([y,c,d,t,...a])=>{
+  while(a.length&&String(a.at(-1)??'').trim()==='')a.pop()
+  if(a.length>h.length-4||![y,t,...a].every(x=>/^\d+$/.test(x))||sum(a.map(Number))!==Number(t))throw Error('逐日報名加總或天數異常，請核對 '+y+' '+d)
+  return [+y,c,d,...a.map(Number)]
+ }))
+}
+function stage(updates,rows,mode){
+ let result=rows
+ if(mode==='merge'){const map=new Map(load().map(r=>[id(r),r]));for(const r of rows)map.set(id(r),r);result=[...map.values()]}
+ updates.set(key,JSON.stringify(validate(result)))
+}
+root.innerHTML=`<div class="panel-head"><div><h2>報名進度分析</h2>
+<p>校務研究資料庫 · 依報名日序統計人次，含尚未繳費者。與准考證產號及年度結算分開。</p></div>
+<label class="btn secondary">載入逐日 JSON<input class="sr-only" id="dr-file" type="file" accept=".json"></label></div>
+<div role="status" id="dr-note"></div>
+<div class="dr-filters">${[['y','學年度'],['c','招生別'],['d','系所或類別'],['n','觀察至'],['k','截止前區間']].map(([i,l])=>'<label>'+l+'<select id="dr-'+i+'"></select></label>').join('')}</div>
+<div id="dr-main"></div>`
+function choose(i,list,def){
+ const el=get(i),old=el.value
+ el.innerHTML=list.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('')
+ el.value=list.some(([v])=>String(v)===old)?old:String(def??list[0]?.[0]??'')
+ return el.value
+}
+const table=(head,body)=>'<div class="dr-scroll" tabindex="0"><table><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+body.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+function plot(label,values,color){
+ const high=Math.max(1,...values),x=i=>values.length===1?320:55+i*530/(values.length-1),y=v=>179-135*v/high
+ return `<div tabindex="0"><h3>${label}</h3><svg viewBox="0 0 640 216" role="img" aria-label="${label}，第1天起依序為 ${values.join('、')} 人次">
+ <path d="M35 179H608 M35 111H608 M35 44H608" fill="none" stroke="currentColor" opacity=".16"/>
+ <polyline points="${values.map((v,i)=>x(i)+','+y(v)).join(' ')}" stroke="${color}" stroke-width="3" fill="none"/>
+ ${values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color}"><title>第${i+1}天 · ${v}人次</title></circle><text x="${x(i)}" y="${y(v)-12-(values.length>10&&i%2?17:0)}">${fmt(v)}</text><text x="${x(i)}" y="204" opacity=".7">${i+1}</text>`).join('')}</svg></div>`
+}
+let records=[]
+function draw(reset=false){
+ const main=get('main')
+ root.querySelector('.dr-filters').hidden=!records.length
+ if(!records.length){main.innerHTML='<p>請從資料明細匯入含「逐日報名」工作表的完整 Excel，或載入本機逐日 JSON。</p>';return}
+ const years=[...new Set(records.map(r=>r[0]))].sort((a,b)=>b-a)
+ const y=+choose('y',years.map(x=>[x,x+' 學年度']))
+ const cs=[...new Set(records.filter(r=>r[0]===y).map(r=>r[1]))]
+ const c=choose('c',cs.map(x=>[canon(x),x]))
+ const group=records.filter(r=>canon(r[1])===c),now=group.filter(r=>r[0]===y)
+ const d=choose('d',[['','全部系所'],...now.map(r=>[r[2],r[2]])])
+ const days=now[0].length-3
+ if(reset)get('n').innerHTML=''
+ const n=+choose('n',Array.from({length:days},(_,i)=>[i+1,'第 '+(i+1)+' 天']),days)
+ const k=+choose('k',[1,2,3,5].map(i=>[i,'最後 '+i+' 天']),2)
+ function series(year,dept){
+  const a=group.filter(r=>r[0]===year&&(!dept||r[2]===dept))
+  return a.length?a[0].slice(3).map((_,i)=>sum(a.map(r=>r[i+3]))):null
+ }
+ const history=years.filter(v=>v<=y).map(v=>[v,series(v,d)]).filter(x=>x[1])
+ const daily=history[0][1].slice(0,n),cum=daily.map((_,i)=>sum(daily.slice(0,i+1))),total=sum(daily)
+ const share=a=>a.length>=k&&sum(a)?sum(a.slice(-k))/sum(a):null
+ const at=a=>a?.length>=n?sum(a.slice(0,n)):null,prev=at(series(y-1,d))
+ const sample=history.slice(1).filter(([,a])=>a.length===days&&at(a)>0).slice(0,5)
+ const rates=sample.map(([,a])=>at(a)/sum(a)).sort((a,b)=>a-b),mid=Math.floor(rates.length/2)
+ const median=rates.length%2?rates[mid]:(rates[mid-1]+rates[mid])/2
+ const estimate=n===days?total:rates.length>=2&&total>0?Math.round(total/median):null
+ const delta=v=>v==null?'—':(v>0?'+':'')+fmt(v)
+ const rank=now.map(r=>{let cur=at(r.slice(3)),old=at(series(y-1,r[2]));return [r[2],cur,old,old==null?null:cur-old]}).sort((a,b)=>(b[3]??-Infinity)-(a[3]??-Infinity))
+ main.innerHTML=`<div class="dr-metrics">${[['第 '+n+' 天累計',fmt(total)],['較上年同期',delta(prev==null?null:total-prev)],['最後 '+k+' 天占比',n===days?pct(share(daily)):'尚未截止'],[n===days?'期末實計':'期末預估',fmt(estimate)]].map(([l,v])=>'<div>'+l+'<strong>'+v+'</strong></div>').join('')}</div>
+ <p>共 ${days} 個報名日。切換觀察日可回看當時預估。依校方最後有紀錄日作為期末，未提供實際截止日期。</p>
+ <div class="dr-grid">${plot('每日新增人次',daily,'#268779')}${plot('累計報名人次',cum,'#b47b36')}</div>
+ <details><summary>查看每日數字</summary>${table(['報名日','新增','累計'],daily.map((v,i)=>[i+1,v,cum[i]]))}</details>
+ <h3>期末預估依據</h3><p>${n===days?'已顯示全期實計。選擇較早的觀察日可試算。':estimate==null?'至少需要兩個同天數且同期已有報名的歷年樣本，以及當年非零累計。':'累計 '+fmt(total)+' ÷ 歷年同期完成比例中位數 '+pct(median)+'，約 '+fmt(estimate)+' 人次。參考 '+sample.map(r=>r[0]).join('、')+' 學年度。'} 只取過去最近五個符合條件的年度，預估不寫入正式統計。</p>
+ <h3>歷年同期與截止前集中度</h3><p>按第 ${n} 天比較，報名期較短者不補值。歷年期末依完整報表計算，未滿 ${k} 天不計集中度。</p>
+ ${table(['年度','原招生別','天數','同期累計','期末人次','末 '+k+' 天人次','末段占比'],history.map(([v,a])=>[v,group.find(r=>r[0]===v)[1],a.length,fmt(at(a)),v===y&&n<days?'—':fmt(sum(a)),a.length<k||v===y&&n<days?'—':fmt(sum(a.slice(-k))),v===y&&n<days?'—':pct(share(a))]))}
+ <h3>各系所同期增減排名</h3><p>同管道所有系所，按較 ${y-1} 學年度增減人次排序。僅比較同名系所，缺少同期資料者列於末尾。</p>
+ ${table(['排名','系所或類別','本年累計','上年同期','增減人次','成長率'],rank.map(([name,v,o,diff],i)=>[o==null?'—':rank.findIndex(r=>r[3]===diff)+1,name,fmt(v),fmt(o),delta(diff),o?pct(diff/o):'—']))}
+ <p>無報表的年度或管道不列入。學士班與單獨招生、個人申請與申請入學、研究所同類考試歷年名稱按校方管道對照。102 年考試入學對應舞蹈七年一貫制。轉學考獨立呈現。</p>`
+}
+function render(){records=load();draw(true)}
+root.querySelector('.dr-filters').onchange=e=>draw(['dr-c','dr-y','dr-d'].includes(e.target.id))
+get('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return
+ try{
+  if(file.size>2000000)throw Error('檔案過大')
+  const updates=new Map(),rows=validate(JSON.parse(await file.text()))
+  if(!rows.length)throw Error('沒有逐日資料')
+  stage(updates,rows,'merge')
+  if(!confirm('合併 '+rows.length+' 筆逐日系所紀錄？僅更新相同年度、管道、系所的進度，不影響正式報名人數。'))return
+  localStorage.setItem(key,updates.get(key));render();get('note').textContent='本機已儲存 '+records.length+' 筆年度系所紀錄'
+ }catch(err){get('note').textContent='無法匯入。'+err.message}finally{e.target.value=''}
+}
+window.dailyReports={key,sheets,parse,stage,render}
+window.addEventListener('storage',e=>{if(e.key===key)render()})
+render()
+})()
+

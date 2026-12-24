@@ -194,3 +194,22 @@ dialog.ep-transfer button:disabled{opacity:.5}
 #transfers th{position:sticky;top:0;background:var(--paper,#fff)}
 body.night #transfers th{background:#14273d;color:#fff}
 @media print{#transfers .ep-chart,#transfers .tr-key{display:none}#transfers th{position:static}}
+#daily{grid-column:1/-1;min-width:0;max-width:100%}
+#daily p,#daily summary{line-height:1.75;font-size:14px}
+#daily h3{margin:24px 0 8px;font-size:18px}
+#daily summary,#daily label.btn{cursor:pointer}
+#daily .dr-filters:not([hidden]),#daily .dr-metrics,#daily .dr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:16px;margin:20px 0}
+#daily .dr-filters label{min-width:0;font-size:14px;font-weight:600}
+#daily select{display:block;width:100%;margin-top:6px;min-height:40px}
+#daily .dr-metrics{background:#21897910;border-block:1px solid #21897944;padding:18px;font-size:14px}
+#daily strong{display:block;font-size:clamp(22px,2vw,32px);font-variant-numeric:tabular-nums;margin-top:6px}
+#daily .dr-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,445px),1fr))}
+#daily .dr-grid>div,#daily .dr-scroll{overflow:auto;min-width:0}
+#daily svg{width:100%;min-width:0;display:block}
+#daily text{font:15px system-ui;fill:currentColor;text-anchor:middle}
+#daily table{min-width:620px;width:100%;font-variant-numeric:tabular-nums}
+#daily td,#daily th{position:static;white-space:nowrap;padding:10px;text-align:right}
+#daily :is(th,td):nth-child(2){text-align:left}
+#daily label:focus-within{outline:2px solid currentColor}
+
+@media(max-width:600px){#daily .dr-grid{grid-template-columns:minmax(0,1fr)}#daily svg{min-width:490px}#daily .dr-filters:not([hidden]){grid-template-columns:minmax(0,1fr)}}
