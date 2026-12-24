@@ -529,7 +529,7 @@ function closingPanel(){
  $('close-year').onchange=e=>{closeYear=+e.target.value;closeMessage='';closingPanel()}
  $('close-channel').onchange=e=>{closeChannel=e.target.value;closeMessage='';closingPanel()}
  if($('close-login'))$('close-login').onclick=goManage
- if($('close-roll'))$('close-roll').onclick=()=>{location.hash='downloads';$('rollFrom').value=closeYear-1;$('rollFrom').closest('details').open=true;requestAnimationFrame(()=>$('rollStart').focus())}
+ if($('close-roll'))$('close-roll').onclick=()=>{location.hash='data-detail';$('rollFrom').value=closeYear-1;$('rollFrom').closest('details').open=true;requestAnimationFrame(()=>$('rollStart').focus())}
  if(!ready)return
  $('close-check').onchange=e=>{$('close-save').disabled=!e.target.checked}
  $('close-save').onclick=()=>{
@@ -1203,6 +1203,8 @@ function showArrival(root,m,scope){
  section('系所正取報到率排行',ranking+'<p>正取報到人數 ÷ 錄取名額。無錄取名額者不計比率。</p>'+composition(units))+
  section('備取遞補深度排行','<p>原表順位和實際遞補報到人數分列。名單餘額以名單人數減最後順位估算，未扣除其他放棄或失去資格者。</p>'+grid('系所與組別 原表順位 備取名單 備取報到 順位使用率 名單餘額估計 狀態',mix))+
  section('招生報到健康度四象限',dots.length?'<p>橫軸為產號人數 ÷ 原名額，中央為系所平均 '+num(mean,' 倍')+'。縱軸為正取報到率，分界 '+arLimits[0]+'%。圓點大小代表原名額。</p><div class="ia-map" style="--split:'+(100-arLimits[0])+'%"><small>低競爭 · 高報到</small><small>高競爭 · 高報到</small><small>低競爭 · 低報到</small><small>高競爭 · 低報到</small>'+scatter+'</div><p id="ar-point" aria-live="polite">點選圓點查看系所。</p>'+grid('系所 原名額 競爭倍率 正取報到率 名額達成率',dots.map(u=>[u.name,u.q,num(u.ratio,' 倍'),pct(u.direct,u.offers),pct(u.reported,u.q)])):'<p>尚無可核對完整名額、產號及錄取的系所。</p>')
+ const gaps=units.filter(u=>u.gap>0).sort((a,b)=>b.gap-a.gap)
+ host.insertAdjacentHTML('beforeend',section('缺額分析',gaps.length?grid('系所 錄取 報到 缺額 缺額率',gaps.map(u=>[u.name,u.offers,u.reported,u.gap,pct(u.gap,u.offers)])):'<p>目前篩選範圍沒有列出正缺額。</p>'))
  host.querySelectorAll('[data-point]').forEach(b=>b.onclick=()=>{host.querySelector('#ar-point').textContent=b.title})
  host.querySelector('#ar-export').onclick=()=>arrivalWorkbook(m,scope)
  host.querySelector('form').onsubmit=e=>{

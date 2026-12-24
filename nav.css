@@ -1,0 +1,98 @@
+body{--nv-ink:#18384b;--nv-paper:#fffefa;--nv-edge:#d8e1df;--nv-active:#07665d;--nv-gold:#bd914b}
+body.night{--nv-ink:#f0f6fa;--nv-paper:#112d3a;--nv-edge:#3a5661;--nv-active:#91e3cf;--nv-gold:#ecc88c}
+#nvDock,#nvEmpty,#nvDialog,.nv-pager,#nvRoll{color:var(--nv-ink);background:var(--nv-paper)}
+#nvDock{position:sticky;top:0;z-index:35;display:flex;align-items:center;gap:8px;padding:0 12px;margin:0 0 14px;border-bottom:1px solid var(--nv-edge);box-shadow:0 6px 14px #102d3908;max-width:100%;min-width:0}
+#nvDock nav{display:flex;overflow:auto;min-width:0;flex:1;scrollbar-width:thin;position:relative}
+#nvDock button,#nvDialog button,.nv-pager button,#main button.nv-zoom{border:0;background:transparent;color:var(--nv-ink);cursor:pointer;font:inherit;font-weight:600;font-size:14px;white-space:nowrap;padding:10px 13px;box-shadow:none}
+#nvDock nav button{font-size:15px;letter-spacing:.035em;height:50px;border-bottom:3px solid transparent;border-radius:0}
+#nvDock button[aria-pressed=true]{border-color:var(--nv-gold);color:var(--nv-active);font-weight:800}
+#nvDock button:hover,#nvDialog button:hover,.nv-pager button:enabled:hover,#main button.nv-zoom:hover{background:#3b9c8818}
+#nvDock #nvFind,#main button.nv-zoom,.nv-pager button,#nvDialog header button{font-size:13px;border:1px solid var(--nv-edge);padding:6px 12px;border-radius:7px;min-height:32px;height:auto;color:var(--nv-active)}
+#nvDialog{width:min(1100px,94vw);max-height:90dvh;border:1px solid var(--nv-edge);border-radius:16px;padding:0;box-shadow:0 18px 90px #021e3540}
+#nvDialog::backdrop{background:#071e32a6}
+#nvDialog header,.nv-pager{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--nv-edge);padding:12px}
+#nvDialog header{position:sticky;top:0;justify-content:space-between;background:var(--nv-paper);z-index:1}
+#nvDialog>div{padding:18px;overflow:auto}
+#nvDialog:has(input[type=search]){width:min(540px,94vw)}
+#nvDialog input[type=search]{width:100%;padding:12px;margin-bottom:10px;background:inherit;color:inherit;border:1px solid var(--nv-edge);border-radius:7px}
+#nvDialog input+div button{display:block;text-align:left;width:100%;white-space:normal;border-bottom:1px solid var(--nv-edge)}
+#nvDialog>div>svg,#nvDialog>div>canvas,#nvDialog>div>div>svg{width:100%;height:auto;min-width:720px}
+#nvDialog>div:not(:has(input)){font-size:19px;min-height:40vh}
+#nvUp{position:fixed;bottom:22px;right:22px;background:#12394a;color:#fff;border:1px solid #d5b270;border-radius:50%;font-size:24px;width:46px;height:46px;cursor:pointer;z-index:50}
+#nvEmpty,#nvRoll{padding:20px;border-radius:10px;margin-bottom:16px}
+#main .nv-pager{font-size:13px;position:sticky;left:0;width:fit-content;max-width:100%;padding:8px;gap:8px}
+#main .nv-pager select{display:inline-block;width:78px;min-width:0;height:34px;padding:2px 6px}
+#main .nv-pager label{display:flex;align-items:center;gap:6px}
+.nv-pager button:disabled{opacity:.45;cursor:default}
+#main button.nv-zoom{display:block;margin:6px 0 8px auto}
+#main .nv-summary{grid-column:1/-1;padding:14px 0;overflow:auto}
+#main .nv-summary td,#main .nv-summary th{padding:12px;text-align:left;white-space:nowrap}
+#main .nv-summary table{width:100%;font-variant-numeric:tabular-nums}
+#nvDock button:focus-visible,#nvDialog button:focus-visible{outline:2px solid var(--nv-active);outline-offset:-3px}
+@media screen{
+ body:not(.presenting) #main [data-nv-off],body:not(.presenting) #main [data-nv-row],.presenting :is(#nvDock,.nv-zoom,.nv-pager),#nvUp[hidden]{display:none!important}
+ body:not(.presenting) #main :is(.tool-card,.st-card,.viz-grid>.panel,.report-layout>div,.quota-card):not([data-nv-off]){grid-column:1/-1}
+ body:not(.presenting) #main .report-layout{display:grid;grid-template-columns:minmax(0,1fr)}
+ body:not(.presenting) #main .nv-pin{position:sticky;top:51px;z-index:21;background:var(--nv-paper);border-bottom:1px solid var(--nv-edge);padding:10px 12px;max-height:32vh;overflow:auto;scrollbar-width:thin;box-shadow:0 5px 14px #15374708}
+ #main :is(.panel,.ep,.shell,.dashboard-page,.feature-content):has(.nv-pin){overflow:visible;min-width:0}
+ #main :is(.tool-card,.st-card,.ep,.panel){scroll-margin-top:200px}
+ #main .edition{border-bottom:1px solid var(--nv-edge)}
+ #main #editionTitle{letter-spacing:.04em}
+ body:not(.night) #main .panel{box-shadow:0 6px 22px #14394a08;border-color:#dbe4e3}
+ #main tbody tr:nth-child(even){background-color:#547c9008}
+ #main tbody tr:hover{background-color:#c9ab6617}
+ #main #nvRoll summary{cursor:pointer;font-size:18px;font-weight:700}
+ #main #nvRoll .tools{display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin:18px 0}
+}
+@media(max-width:760px){
+ #nvDock{padding:0 4px;gap:3px}
+ #nvDock nav button{font-size:14px;padding-inline:10px}
+ #main .nv-pin{max-height:25dvh!important}
+ #nvDock #nvFind{padding:5px}
+ #main .nv-pager{gap:4px;font-size:12px}
+ #main .nv-pager button{padding:4px}
+}
+@media print{#nvDock,#nvDialog,#nvUp,#nvEmpty,#nvRoll,.nv-zoom,.nv-pager,.nv-summary{display:none!important}}
+
+@media screen{
+ #nvDialog .ep .ia{min-width:720px}
+ #nvDialog table{border-collapse:collapse;width:100%}
+ #nvDialog td,#nvDialog th{padding:10px;border-bottom:1px solid var(--nv-edge);white-space:nowrap}
+ #nvDialog .ia-duo{display:block}
+ #main #customList>.nv-pager{grid-column:1/-1;position:sticky;top:0;z-index:2}
+ #main #nvColleges{min-width:0}
+ #main #strategy .st-card:not([data-nv-off]){grid-column:1/-1}
+ #main .nv-pin select{max-width:100%}
+ #main .nv-pin :is(label,.field){min-width:0}
+ #main .nv-pin{scrollbar-color:#92afa9 transparent}
+ #main .nv-summary h3{margin:6px 0 16px}
+ #main [data-page=toolkit] .tool-grid{min-width:0}
+ #main .dr-check .dr-metrics strong{font-size:clamp(17px,1.6vw,25px)}
+ #main .nv-pin:focus-within{border-bottom-color:var(--nv-gold)}
+}
+@media screen and (max-width:760px){
+ #main :is(.dr-filters,.ep-controls,.quota-controls,.quota-detail-controls,.st-tools).nv-pin:not([hidden]),#main .nv-pin .filters{display:flex!important;flex-wrap:nowrap!important;gap:10px;max-width:100%;overflow-x:auto}
+ #main :is(.dr-filters,.ep-controls,.quota-controls,.quota-detail-controls,.st-tools).nv-pin>*,#main .nv-pin .filters>*{flex:0 0 154px}
+ #main .nv-pin .filter-actions{flex-basis:auto}
+ #main #nvDock{max-width:100%}
+}
+
+body #main [data-nv-ui][hidden],body #main #nvEmpty[hidden]{display:none!important}
+#main #detailCards>.nv-pager,#main #quotaDetailCards>.nv-pager{grid-column:1/-1}
+#main #nvDataLinks{padding:12px 0}
+#main #nvDataLinks button{margin:4px}
+#main #nvDock button{cursor:pointer}
+#main .nv-pager label{flex-flow:row nowrap;white-space:nowrap}
+#main .nv-pager select{padding:4px 8px}
+#main .nv-pager button{font-size:13px}
+@media print{#nvDataLinks{display:none!important}}
+
+#nvDialog .ep .ia-duo article{margin-bottom:22px}
+#nvDialog .ep .ia-map{min-height:430px}
+#nvDialog .ep .ep-chart{min-height:370px}
+#nvDialog .ep .ia-grid,#nvDialog .heatmap-wrap,#nvDialog .health-wrap{max-height:none}
+#nvDialog .nv-zoom{display:none}
+#main #nvRoll[data-nv-off]{display:none!important}
+@media screen and (min-width:1200px){
+ #main .ep>.ep-controls.nv-pin{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+}

@@ -143,6 +143,10 @@ function draw(reset=false){
  <h3>期末預估依據</h3><p>${n===days?'已顯示全期逐日合計。選擇較早的觀察日可試算。':estimate==null?'至少需要兩個同天數且同期已有報名的歷年樣本，以及當年非零累計。':'累計 '+fmt(total)+' ÷ 歷年同期完成比例中位數 '+pct(median)+'，約 '+fmt(estimate)+' 人次。參考 '+sample.map(r=>r[0]).join('、')+' 學年度。'} 只取過去最近五個符合條件的年度，預估不寫入正式統計。</p>
  <h3>歷年同期與截止前集中度</h3><p>按第 ${n} 天比較，報名期較短者不補值。逐日合計與 EIP 均列全期人次，集中度只採逐日資料，未滿 ${k} 天不計集中度。</p>
  ${table(['年度','原招生別','天數','同期累計','逐日合計','EIP 最終報名','差異','末 '+k+' 天人次','末段占比'],history.map(([v,a])=>[v,group.find(r=>r[0]===v)[1],a.length,fmt(at(a)),fmt(sum(a)),fmt(audit.lookup(v,c,d)[1]),signed(audit.lookup(v,c,d)[2]),a.length<k||v===y&&n<days?'—':fmt(sum(a.slice(-k))),v===y&&n<days?'—':pct(share(a))]))}
+ <section class="dr-close"><h3>最後一天、三天及五天的報名集中度</h3>
+ <p>比較各年度最後幾天占全期逐日合計的比例。天數不足、合計為零或觀察日未到期末時不計。</p>
+ ${table(['年度','逐日合計','最後一天','最後三天','最後五天'],history.map(([v,a])=>[v,fmt(sum(a)),...[1,3,5].map(i=>a.length<i||!sum(a)||v===y&&n<days?'—':fmt(sum(a.slice(-i)))+' 人次 · '+pct(sum(a.slice(-i))/sum(a)))]))}
+ </section>
  <h3>各系所同期增減排名</h3><p>同管道所有系所，按較 ${y-1} 學年度增減人次排序。僅比較同名系所，缺少同期資料者列於末尾。</p>
  ${table(['排名','系所或類別','本年累計','上年同期','增減人次','成長率'],rank.map(([name,v,o,diff],i)=>[o==null?'—':rank.findIndex(r=>r[3]===diff)+1,name,fmt(v),fmt(o),delta(diff),o?pct(diff/o):'—']))}
  <p>無報表的年度或管道不列入。學士班與單獨招生、個人申請與申請入學、研究所同類考試歷年名稱按校方管道對照。102 年考試入學對應舞蹈七年一貫制。轉學考獨立呈現。</p>`

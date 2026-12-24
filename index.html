@@ -860,7 +860,7 @@ body.admission-report-print #admissionPrintReport.unitPrint{display:block!import
 body[data-active-page="warnings"] #strategy .st-card:nth-child(4){grid-column:auto}
 body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1}
 @media(max-width:1180px){#stBody{grid-template-columns:minmax(0,1fr)}}
-</style><link rel="stylesheet" href="progress.css"></head>
+</style><link rel="stylesheet" href="progress.css"><link rel="stylesheet" href="nav.css"></head>
 <body>
 <a class="skip" href="#main">跳到主要內容</a>
 <div class="brand-stack" id="brandStack">
@@ -3225,6 +3225,7 @@ if(advanced){
     if(!source)return null;
     const clone=source.cloneNode(true);
     clone.hidden=false;
+    clone.querySelectorAll('[data-nv-ui]').forEach(e=>e.remove());
     if(className)clone.classList.add(className);
     clone.querySelectorAll('button,input').forEach(element=>element.remove());
     clone.querySelectorAll('select').forEach(select=>{
@@ -4661,6 +4662,11 @@ if(advanced){
     if(!rows.length||state.college!=='全部'||state.department!=='全部'||details.some(hasInlineEdit))rows=details;
     return {rows,applicants:sum(rows,'applicants'),quota:sum(rows,'quota'),admitted:completeMetricSum(rows,'admitted'),adopted:completeMetricSum(rows,'adopted'),pending:rows.some(r=>r.status==='進行中'),missingAdmitted:rows.some(r=>!hasNumber(r.admitted)),missingAdopted:rows.some(r=>!hasNumber(r.adopted))};
   }
+  function navTable(id,parent,heading,headers,rows){
+    let box=$(id);
+    if(!box){box=document.createElement('div');box.className='nv-summary';box.id=id;$(parent).append(box)}
+    box.innerHTML='<h3>'+heading+'</h3>'+(rows.length?'<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(String(v??'—'))+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>目前篩選條件下沒有可列示的紀錄。</p>');
+  }
   function renderKpis(){
     const k=aggregate();const comp=ratio(k.applicants,k.quota),admit=hasNumber(k.admitted)?ratio(k.admitted,k.applicants):NaN,fill=hasNumber(k.adopted)?ratio(k.adopted,k.quota):NaN,vacancy=hasNumber(k.adopted)?Math.max(k.quota-k.adopted,0):NaN;
     $('kApplicants').textContent=fmt(k.applicants);$('kQuota').textContent=fmt(k.quota);$('kAdmitted').textContent=fmt(k.admitted);$('kAdopted').textContent=fmt(k.adopted);$('kCompetition').textContent=mult(comp);$('kAdmitRate').textContent=pct(admit);$('kFill').textContent=pct(fill);$('kVacancy').textContent=fmt(vacancy);$('admittedFoot').textContent=STATUS_SCOPE_LABELS[state.status];$('adoptedFoot').textContent=k.missingAdopted?'待補，不納入比率':k.pending?'暫採最終線上報到':'正式註冊／報到';
@@ -4710,6 +4716,11 @@ if(advanced){
     const admissionLoss=m.applicants&&Number.isFinite(m.admitted)?1-m.admitted/m.applicants:NaN,registrationLoss=Number.isFinite(m.admitted)&&m.admitted&&Number.isFinite(m.adopted)?1-m.adopted/m.admitted:NaN;$('funnelSummary').textContent='報名至錄取流失 '+pct(admissionLoss)+'；錄取至註冊報到流失 '+pct(registrationLoss)+'。'+(k.missingAdopted?'註冊報到待補，未知值未當成 0。':k.pending?'本年度尚在進行中，註冊報到暫採目前可用數值。':'');
   }
   function renderHealthMatrix(){
+    const campus=allAnnual().filter(r=>r.year===state.year&&statusMatches(r));
+    navTable('nvLevels','overview','各學制年度總計（依學年度與資料狀態）',['學制','名額','報名','錄取','註冊報到'],campus.map(r=>[r.level,r.quota,r.applicants,r.admitted,r.adopted]));
+    const channelRows=allChannelDetails().filter(r=>r.year===state.year&&statusMatches(r)&&(r.level===state.level||state.level===GRADUATE_TOTAL_LEVEL&&['碩士班','博士班','碩士在職專班'].includes(r.level))&&(state.college==='全部'||state.college===r.college)&&departmentMatchesFilter(r.department)&&(state.channel==='全部'||state.channel===r.channel));
+    navTable('nvChannels','overview','招生管道與系所明細',['管道','系所','名額','報名','錄取','註冊報到'],channelRows.map(r=>[r.channel,r.department,r.quota,r.applicants,r.admitted,r.adopted]));
+    navTable('nvColleges','overview','學院與系所招生表現',['學院','系所','名額','報名','錄取','註冊報到'],selectedDetails().map(r=>[r.college,r.department,r.quota,r.applicants,r.admitted,r.adopted]));
     let rows=aggregateDepartmentRows(selectedDetails()).map(row=>({...row,signal:healthSignal(row)}));const maxApplicants=Math.max(...rows.map(row=>row.applicants),1);
     if(vizState.healthSort==='order')rows.sort((a,b)=>compareDepartments(a.department,b.department,state.level));
     else if(vizState.healthSort==='competition')rows.sort((a,b)=>b.competition-a.competition||compareDepartments(a.department,b.department,state.level));
@@ -4986,6 +4997,7 @@ if(advanced){
   function renderQuotaDetail(){
     if(!MODEL.quota_detail)return;setupQuotaDetailControls();const records=quotaDetailRows(),summaryRows=quotaDetailRows({ignoreScope:true}),pivot=buildQuotaDetailPivot(records),internal=sum(summaryRows.filter(row=>row.scope==='總量內名額'),'quota'),external=sum(summaryRows.filter(row=>row.scope==='外加名額'),'quota'),units=new Set(summaryRows.map(row=>row.level+'｜'+row.department+'｜'+row.group));
     const cards=[{label:'招生名額總量',value:fmt(internal),detail:quotaDetailState.year+' 學年度總量內名額',tone:'good'},{label:'外加名額',value:fmt(external),detail:'原住民、境外生等外加管道',tone:'warn'},{label:'系所／組數',value:fmt(units.size),detail:'依目前學制與系所篩選',tone:'good'},{label:'招生管道欄',value:fmt(pivot.columns.length),detail:'依名額性質分組後的欄數',tone:'good'}];$('quotaDetailKpis').innerHTML=cards.map(card=>'<article class="quota-stat '+card.tone+'"><div class="label">'+esc(card.label)+'</div><div class="value">'+esc(card.value)+'</div><div class="detail">'+esc(card.detail)+'</div></article>').join('');
+    navTable('nvQuota','quota-archive','特殊計畫名額',['招生管道','系所','組別','名額'],summaryRows.filter(r=>/領航|青年儲蓄|特殊計畫/.test([r.channel,r.group].join(' '))).map(r=>[r.channel,r.department,r.group,r.quota]));
     $('quotaDetailContext').textContent=quotaDetailState.year+'學年度｜'+(quotaDetailState.level==='全部'?'全部學制':quotaDetailState.level)+(quotaDetailState.scope==='全部'?'':'｜'+quotaDetailState.scope)+(quotaDetailState.department==='全部'?'':'｜'+quotaDetailState.department)+(quotaDetailState.channel==='全部'?'':'｜'+quotaDetailState.channel);$('quotaDetailRowCount').textContent='共 '+pivot.rows.length+' 個系所／組｜'+pivot.columns.length+' 個管道欄';
     if(Number(quotaDetailState.year)===116&&records.some(r=>r.department==='舞蹈學系七年一貫制(學士班)')){
       $('quotaDetailContext').textContent+='。舞蹈學系學士班的 30 名為名額調查表原值。對外招生另計一年級男女各 15 名、四年級男女共用 4 名及原住民外加 2 名，請勿與原表相加。';
@@ -5881,5 +5893,5 @@ if(advanced){
   }
 })();
 </script>
-<script src="batches.js"></script><script src="progress.js"></script><script src="daily.js"></script></body>
+<script src="batches.js"></script><script src="progress.js"></script><script src="daily.js"></script><script src="nav.js"></script></body>
 </html>
