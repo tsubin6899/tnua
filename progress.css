@@ -223,3 +223,25 @@ body.night #transfers th{background:#14273d;color:#fff}
 #daily #dr-lines .dy-focus{outline:2px solid var(--nv-active);outline-offset:-2px}
 #daily #dr-lines td.dy-high{background:#f6dfac!important;color:#623d03!important;font-weight:800}
 #daily #dr-years{margin-bottom:28px}
+#daily .dy-head,#daily .dy-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+#daily .dy-head h3{margin:0;letter-spacing:.04em}
+#daily #dr-export{background:#09665d;color:white;border:0;border-radius:8px;min-height:44px;padding:10px 19px;cursor:pointer;font-size:15px;font-weight:700}
+#daily #dr-export:hover{background:#094d48}
+#dr-studio{margin:20px 0 30px;border-radius:15px;overflow:hidden;border:1px solid var(--nv-edge);background:var(--nv-paper)}
+#daily .dy-summary{background:#12364a;color:#fff;padding:22px 5%;border-bottom:3px solid #ba985f}
+#daily .dy-summary small{color:#c4dcde;font-size:13px;letter-spacing:.05em}
+#daily .dy-summary strong{display:block;color:white;font-size:clamp(19px,2vw,27px);margin-top:5px;font-variant-numeric:tabular-nums}
+#daily .dy-summary div:first-child strong{color:#f4d69d}
+.dy-stage{position:relative}
+#daily .dy-stage .dr-scroll{padding:8px 12px}
+#daily .dy-chart{cursor:crosshair;display:block}
+#daily .dy-tip{position:absolute;top:12px;background:#102e40f7;color:white;pointer-events:none;max-height:92%;overflow:auto;padding:12px 16px;border-radius:9px;font-size:13px;font-variant-numeric:tabular-nums;box-shadow:0 8px 24px #1232;line-height:1.45}
+#daily .dy-tip div{display:flex;gap:20px;justify-content:space-between}
+#daily .dy-tip b{color:#f3d397}
+#daily .dy-legend{padding:12px 20px;margin:0;gap:8px;border-top:1px solid var(--nv-edge)}
+#daily .dy-legend button{font-size:13px;padding:5px 10px;border-left-width:3px}
+#daily .dy-legend button[aria-pressed=true]{background:#08766c;color:white;outline:none}
+#daily #dr-studio>p{margin:0;padding:4px 20px 16px;font-size:13px}
+@media(max-width:620px){#daily .dy-summary div:first-child{width:100%}#daily .dy-stage .dr-scroll{padding:0}}
+@media print{#dr-export,.dy-tip{display:none!important}}
+@media(pointer:coarse){#daily .dy-tip{pointer-events:auto}}

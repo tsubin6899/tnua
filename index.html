@@ -2209,7 +2209,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
     return { hasDaily:sheets.some(s=>s.name==='逐日報名'), hasProgress, sheetName: selected.name, headerRow, rows:[...rows,...systemRows], admissionRows:rows.length, systemRows:systemRows.length };
   }
 
-  global.TNUAXlsx = Object.freeze({ HEADERS, INPUT_HEADERS, DETAIL_HEADERS, SYSTEM_HEADERS, LEVELS, createWorkbook, createRewardWorkbook, createDetailWorkbook, createRegistrarWorkbook, fillQuotaAllocation, fillMoe25Workbook, fillMoe24Workbook, readAdmissionFeatures, parseWorkbook });
+  global.TNUAXlsx = Object.freeze({ zipStore, columnName, inlineCell, formulaCell, HEADERS, INPUT_HEADERS, DETAIL_HEADERS, SYSTEM_HEADERS, LEVELS, createWorkbook, createRewardWorkbook, createDetailWorkbook, createRegistrarWorkbook, fillQuotaAllocation, fillMoe25Workbook, fillMoe24Workbook, readAdmissionFeatures, parseWorkbook });
 })(window);
 
 </script>

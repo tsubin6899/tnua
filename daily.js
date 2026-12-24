@@ -100,16 +100,129 @@ function reconciliation(audit,y,c,d){
  ${here.length?list(here):''}
  ${all.length?`<details><summary>歷年差異明細 · ${all.length} 項（${[...audit.flagged].sort((a,b)=>a-b).join('、')} 學年度）</summary>${list(all)}</details>`:''}</section>`
 }
+function exportDaily(rows,scope){
+ const {zipStore,columnName:col,inlineCell:cell,formulaCell:formula}=window.TNUAXlsx
+ const ns='http://schemas.openxmlformats.org/',rel=ns+'officeDocument/2006/relationships',ss=ns+'spreadsheetml/2006/main',draw=ns+'drawingml/2006/'
+ const files=[],types=[]
+ function add(name,data,type){
+  files.push({name,data})
+  if(type)types.push(`<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.${type}+xml"/>`)
+ }
+ function links(name,items){
+  add(name,`<Relationships xmlns="${ns}package/2006/relationships">${items.map(([t,v],i)=>`<Relationship Id="rId${i+1}" Type="${rel}/${t}" Target="${v}"/>`).join('')}</Relationships>`)
+ }
+ const names=['每日新增','每日累計']
+ links('_rels/.rels',[['officeDocument','xl/workbook.xml']])
+ links('xl/_rels/workbook.xml.rels',[['worksheet','worksheets/sheet1.xml'],['worksheet','worksheets/sheet2.xml'],['styles','styles.xml']])
+ add('xl/workbook.xml',`<workbook xmlns="${ss}" xmlns:r="${rel}"><sheets>${names.map((v,i)=>`<sheet name="${v}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`,'spreadsheetml.sheet.main')
+ const fonts=['19394C','FFFFFF','EAD2A4','FFFFFF','08675E'],fills=['143449','087668','F0F6F6','F9EDD3','E3F2EF']
+ const styles=[[0,0],[1,2],[2,2],[3,3],[0,0],[0,4],[4,5],[4,6]]
+ add('xl/styles.xml',`<styleSheet xmlns="${ss}"><fonts count="5">${fonts.map((v,i)=>`<font>${i?'<b/>':''}<sz val="${i===1?16:11}"/><color rgb="FF${v}"/><name val="Microsoft JhengHei"/></font>`).join('')}</fonts>
+ <fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fills.map(v=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${v}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills>
+ <borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+ <cellXfs count="8">${styles.map(([font,fill],i)=>`<xf numFmtId="${i>=4?3:0}" fontId="${font}" fillId="${fill}" borderId="0" xfId="0" applyAlignment="1" applyFill="1" applyFont="1" applyNumberFormat="1"><alignment horizontal="${i===1||i===2?'left':'center'}" vertical="center" wrapText="1"/></xf>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,'spreadsheetml.styles')
+ const days=Math.max(...rows.map(r=>r.raw.length)),end=Math.max(9,rows.length)
+ names.forEach((name,i)=>{
+  const id=i+1,first=22
+  const data=rows.map(r=>{let v=0;return r.raw.map(x=>i?v+=x:x)})
+  const row=(k,h,cells)=>`<row r="${k}" ht="${h}" customHeight="1">${cells}</row>`
+  let body=row(1,36,cell('A1',`   ${name}報名人次   ｜   歷年同期`,1))+row(2,36,cell('A2','   '+scope,2))+row(3,28,cell('A3','   國立臺北藝術大學   ／   依報名日序對齊，空白表示無紀錄。僅採原始逐日資料，不含 EIP 差額。',2))
+  body+=row(21,28,['報名日',...rows.map(r=>r.year+' 學年度')].map((v,j)=>cell(col(j)+'21',v,3)).join(''))
+  for(let j=0;j<days;j++){
+   const k=first+j
+   body+=row(k,23,cell('A'+k,`第 ${j+1} 天`,7)+rows.map((r,t)=>{
+    const c=col(t+1),ref=c+k,v=data[t][j],style=j%2?5:4
+    if(v==null)return cell(ref,null,style)
+    return i?formula(ref,`SUM('每日新增'!${c}$22:${c}${k})`,v,style):cell(ref,v,v&&v===Math.max(...r.raw)?6:style)
+   }).join(''))
+  }
+  body+=row(first+days,29,cell('A'+(first+days),'期間合計',3)+rows.map((r,j)=>{
+   const c=col(j+1),last=c+(21+r.raw.length)
+   return formula(c+(first+days),i?last:`SUM(${c}22:${last})`,r.total,7)
+  }).join(''))
+  add(`xl/worksheets/sheet${id}.xml`,`<worksheet xmlns="${ss}" xmlns:r="${rel}"><sheetPr><tabColor rgb="${i?'FFB88B45':'FF087668'}"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="1" ySplit="3" topLeftCell="B4" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/><cols><col min="1" max="${end+1}" width="15" customWidth="1"/></cols><sheetData>${body}</sheetData><mergeCells count="3">${[1,2,3].map(k=>`<mergeCell ref="A${k}:${col(end)}${k}"/>`).join('')}</mergeCells><pageMargins left=".25" right=".25" top=".4" bottom=".4" header=".2" footer=".2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><drawing r:id="rId1"/></worksheet>`,'spreadsheetml.worksheet')
+  links(`xl/worksheets/_rels/sheet${id}.xml.rels`,[['drawing',`../drawings/drawing${id}.xml`]])
+  links(`xl/drawings/_rels/drawing${id}.xml.rels`,[['chart',`../charts/chart${id}.xml`]])
+  const anchor=(tag,x,y)=>`<xdr:${tag}><xdr:col>${x}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${y}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:${tag}>`
+  add(`xl/drawings/drawing${id}.xml`,`<xdr:wsDr xmlns:xdr="${draw}spreadsheetDrawing" xmlns:a="${draw}main" xmlns:r="${rel}"><xdr:twoCellAnchor>${anchor('from',0,3)}${anchor('to',end+1,20)}<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="${name}折線圖"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${draw}chart"><c:chart xmlns:c="${draw}chart" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`,'drawing')
+  function ref(type,c,values){
+   return `<c:${type}Ref><c:f>'${name}'!$${c}$22:$${c}$${21+values.length}</c:f><c:${type}Cache>${type==='num'?'<c:formatCode>#,##0</c:formatCode>':''}<c:ptCount val="${values.length}"/>${values.map((v,j)=>`<c:pt idx="${j}"><c:v>${v}</c:v></c:pt>`).join('')}</c:${type}Cache></c:${type}Ref>`
+  }
+  const series=rows.map((r,j)=>`<c:ser><c:idx val="${j}"/><c:order val="${j}"/><c:tx><c:v>${r.year} 學年度</c:v></c:tx><c:spPr><a:ln w="${j?20000:39000}"><a:solidFill><a:srgbClr val="${r.color.slice(1).toUpperCase()}"/></a:solidFill></a:ln></c:spPr><c:marker><c:symbol val="${!j||data[j].length===1?'circle':'none'}"/><c:size val="5"/></c:marker><c:cat>${ref('str','A',data[j].map((_,k)=>`第 ${k+1} 天`))}</c:cat><c:val>${ref('num',col(j+1),data[j])}</c:val><c:smooth val="0"/></c:ser>`).join('')
+  add(`xl/charts/chart${id}.xml`,`<c:chartSpace xmlns:c="${draw}chart" xmlns:a="${draw}main"><c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:layout/><c:lineChart><c:grouping val="standard"/>${series}<c:axId val="1"/><c:axId val="2"/></c:lineChart><c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:axPos val="b"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/></c:scaling><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln><a:solidFill><a:srgbClr val="DFE9EA"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="#,##0" sourceLinked="0"/><c:crossAx val="1"/><c:crossBetween val="midCat"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/></c:legend><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>`,'drawingml.chart')
+ })
+ add('[Content_Types].xml',`<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${types.join('')}</Types>`)
+ const link=document.createElement('a')
+ link.download=('歷年逐日報名_'+scope.replace(/[\\/:*?"<>|]/g,'_')).slice(0,155)+'.xlsx'
+ link.href=URL.createObjectURL(new Blob([zipStore(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+function drawComparison(rows,count,metric,c,d,limit){
+ const peak=Math.max(...rows.map(r=>Math.max(...r.values)))
+ const scale=10**Math.floor(Math.log10(Math.max(1,peak/5)))
+ const step=[1,1.5,2,2.5,3,4,5,6,8,10].map(v=>Math.ceil(v*scale)).find(v=>v*5>=peak)
+ const width=Math.max(850,110+count*58)
+ const x=i=>count===1?width/2:72+i*(width-125)/(count-1),y=v=>302-50*v/step
+ const host=get('studio')
+ const scope=`${c} · ${d||'全部系所'} · ${rows.at(-1).year}–${rows[0].year} 學年度 · ${limit}`
+ get('export').onclick=()=>exportDaily(rows,scope)
+ host.innerHTML=`<div class="dy-summary"></div><div class="dy-stage"><div class="dr-scroll" tabindex="0"><svg class="dy-chart" role="img" aria-label="歷年每日${metric}人次，詳細數字見下表" viewBox="0 0 ${width} 350" style="min-width:${width}px;width:100%;height:auto">
+ <defs><linearGradient id="dyTint" x2="0" y2="1"><stop stop-color="#12a899" stop-opacity=".19"/><stop offset="1" stop-color="#12a899" stop-opacity="0"/></linearGradient></defs>
+ <text x="35" y="23">人次</text>
+ ${Array.from({length:6},(_,i)=>`<path d="M62 ${y(i*step)}H${width-30}" stroke="currentColor" opacity=".14" stroke-dasharray="${i?'4 5':'none'}"/><text x="32" y="${y(i*step)+4}">${fmt(i*step)}</text>`).join('')}
+ ${Array.from({length:count},(_,i)=>`<text x="${x(i)}" y="330">第 ${i+1} 天</text>`).join('')}
+ <path class="dy-area" fill="url(#dyTint)"/>
+ ${rows.map(r=>`<g data-series="${r.year}"><polyline points="${r.values.map((v,i)=>`${x(i)},${y(v)}`).join(' ')}" fill="none" stroke-linejoin="round"/>${r.values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="4"><title>${r.year} 學年度 · 第 ${i+1} 天${metric} ${fmt(v)} 人次</title></circle>`).join('')}</g>`).join('')}
+ <path class="dy-rule" stroke="currentColor" opacity=".32" stroke-dasharray="4 3" />
+ </svg></div><div class="dy-tip" hidden></div></div>
+ <div class="dy-legend">${rows.map(r=>`<button type="button" data-year="${r.year}" aria-pressed="false">${r.year} 學年度</button>`).join('')}</div>
+ <p>點選年度切換主線，金線代表前一個有紀錄的年度。移到圖上或輕觸查看當天人次。Excel 包含所選範圍內全部年度的新增與累計，切換主線不會縮小匯出範圍。</p>`
+ const svg=host.querySelector('svg'),tip=host.querySelector('.dy-tip'),rule=svg.querySelector('.dy-rule')
+ const groups=[...svg.querySelectorAll('g')],buttons=[...host.querySelectorAll('button')]
+ const trs=[...get('lines').querySelectorAll('tbody tr')]
+ let active=0
+ function select(j){
+  active=j
+  const r=rows[j],top=Math.max(...r.raw),k=r.raw.indexOf(top)
+  host.querySelector('.dy-summary').innerHTML=`<div><small>每日${metric}　／　${rows.length} 個年度</small><strong>${r.year} 學年度</strong></div><div><small>期間合計</small><strong>${fmt(r.total)} 人次</strong></div><div><small>單日新增高峰${top?' · 第 '+(k+1)+' 天':''}</small><strong>${fmt(top)} 人次</strong></div>`
+  svg.querySelector('.dy-area').setAttribute('d',`M${x(0)} 302 `+r.values.map((v,i)=>`L${x(i)} ${y(v)}`).join(' ')+` L${x(r.values.length-1)} 302 Z`)
+  groups.forEach((g,i)=>{
+   const main=i===j,prior=i===j+1,color=main?'#078c80':prior?'#c48a36':'#92a6b7'
+   g.setAttribute('stroke',color);g.setAttribute('stroke-width',main?'3.8':prior?'2.6':'1.5')
+   g.setAttribute('opacity',main||prior?'1':'.48')
+   g.querySelectorAll('circle').forEach(dot=>{dot.setAttribute('fill',main?'#fff':color);dot.setAttribute('r',main?'4.5':prior?'2.4':'1.6')})
+   buttons[i].style.setProperty('--line',color)
+   buttons[i].setAttribute('aria-pressed',String(main))
+   trs[i].classList.toggle('dy-focus',main)
+  })
+  if(groups[j+1])svg.insertBefore(groups[j+1],rule)
+  svg.insertBefore(groups[j],rule)
+  tip.hidden=true;rule.removeAttribute('d')
+ }
+ buttons.forEach((b,i)=>b.onclick=()=>select(i))
+ function show(e){
+  const rect=svg.getBoundingClientRect(),day=Math.max(0,Math.min(count-1,Math.round(((e.clientX-rect.left)*width/rect.width-72)*(count-1)/(width-125))))
+  rule.setAttribute('d',`M${x(day)} 40V302`)
+  tip.hidden=false
+  tip.innerHTML=`<b>第 ${day+1} 天 · ${metric}人次</b>`+[...rows.slice(active,active+2),...rows.filter((r,i)=>i!==active&&i!==active+1)].map(r=>`<div>${r.year} 學年 <strong>${fmt(r.values[day])}</strong></div>`).join('')
+  const box=host.querySelector('.dy-stage').getBoundingClientRect()
+  tip.style.left=e.clientX-box.left>box.width/2?'8px':Math.max(8,box.width-tip.offsetWidth-8)+'px'
+ }
+ svg.onpointermove=e=>{if(e.pointerType!=='touch')show(e)};svg.onclick=show
+ svg.onpointerleave=()=>{tip.hidden=true;rule.removeAttribute('d')}
+ tip.onclick=svg.onpointerleave
+ select(0)
+}
 const lineOptions={kind:'day',span:'0',limit:'all'}
 function yearLines(history,c,d,n){
  const host=get('years')
- host.innerHTML=`<h3>歷年逐日報名比較</h3><p>${esc(c)} ｜ ${esc(d||'全部系所')} · 以報名首日對齊，列出所選學年度及之前有紀錄的年度。系所以同名比對。</p>
+ host.innerHTML=`<div class="dy-head"><h3>歷年逐日報名比較</h3><button type="button" id="dr-export">↓　下載 Excel</button></div><p>${esc(c)} ｜ ${esc(d||'全部系所')} · 以報名首日對齊，列出所選學年度及之前有紀錄的年度。系所以同名比對。</p>
  <div class="dy-tools"><label>統計方式<select id="dr-kind"><option value="day">每日新增</option><option value="sum">每日累計</option></select></label>
  <label>比較年度<select id="dr-span"><option value="0">全部年度</option><option value="5">最近五個有資料年度</option><option value="3">最近三個有資料年度</option></select></label>
  <label>顯示期間<select id="dr-limit"><option value="all">完整報名期</option><option value="to">觀察至第 ${n} 天</option></select></label></div>
  <div id="dr-lines"></div>`
  const colors=['#00786c','#b97121','#4867bf','#bb4672','#7556b4','#538325','#af4537','#267598','#8f6244','#017f9c','#826b19','#91669b','#355f43','#b84998','#43627b','#955e14']
- let focused=null
+
  function paint(){
   const cumulative=lineOptions.kind==='sum',metric=cumulative?'累計':'新增'
   const rows=history.slice(0,+lineOptions.span||history.length).map(([year,source],i)=>{
@@ -118,17 +231,9 @@ function yearLines(history,c,d,n){
    const values=raw.map(v=>{total+=v;return cumulative?total:v})
    return {year,raw,total,values,color:colors[i%colors.length]}
   })
-  const count=Math.max(...rows.map(r=>r.raw.length)),width=Math.max(860,80+count*50)
-  const peak=Math.max(...rows.map(r=>Math.max(...r.values))),step=Math.max(1,Math.ceil(peak/5))
-  const x=i=>count===1?width/2:66+i*(width-98)/(count-1),y=v=>272-v*46/step
+  const count=Math.max(...rows.map(r=>r.raw.length))
   const out=get('lines')
-  out.innerHTML=`<p>點選年度可突顯折線，再點一次恢復全部。折線在各年度最後有紀錄日停止，缺少紀錄以「—」表示，0 表示該項統計為零。</p>
-  <div class="dy-legend">${rows.map(r=>`<button type="button" data-year="${r.year}" style="--line:${r.color}" aria-pressed="false">${r.year} 學年度</button>`).join('')}</div>
-  <div class="dr-scroll" tabindex="0"><svg class="dy-chart" role="img" aria-label="各學年度每日${metric}人次，詳細數字見下表" viewBox="0 0 ${width} 318" style="min-width:${width}px;width:100%;height:auto">
-  <text x="32" y="18">人次</text>
-  ${Array.from({length:6},(_,i)=>`<path d="M60 ${y(i*step)}H${width-18}" stroke="currentColor" opacity=".14"/><text x="30" y="${y(i*step)+5}">${fmt(i*step)}</text>`).join('')}
-  ${Array.from({length:count},(_,i)=>`<text x="${x(i)}" y="301">第${i+1}天</text>`).join('')}
-  ${rows.slice().reverse().map(r=>`<g data-series="${r.year}" fill="${r.color}"><polyline points="${r.values.map((v,i)=>`${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${r.color}" stroke-width="${r===rows[0]?3.6:2}"/>${r.values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="4"><title>${r.year} 學年度 · 第 ${i+1} 天${metric} ${fmt(v)} 人次</title></circle>`).join('')}</g>`).join('')}</svg></div>
+  out.innerHTML=`<div id="dr-studio"></div>
   <h3>各學年度每日${metric}人次</h3><p>合計、日均及單日高峰均採顯示期間的原始新增數。金色標示單日新增最高的日期，不將 EIP 差額補入任何一天。</p>
   ${table(['學年度',...Array.from({length:count},(_,i)=>'第 '+(i+1)+' 天'),'合計','日均','單日高峰'],rows.map(r=>[r.year,...Array.from({length:count},(_,i)=>fmt(r.values[i])),fmt(r.total),(r.total/r.raw.length).toFixed(1),fmt(Math.max(...r.raw))]))}`
   const trs=[...out.querySelectorAll('tbody tr')]
@@ -136,18 +241,8 @@ function yearLines(history,c,d,n){
    const top=Math.max(...r.raw)
    if(top>0)r.raw.forEach((v,i)=>{if(v===top)trs[j].cells[i+1].classList.add('dy-high')})
   })
-  const buttons=[...out.querySelectorAll('[data-year]')]
-  function highlight(year){
-   focused=focused===year?null:year
-   buttons.forEach((b,i)=>{
-    const on=focused===b.dataset.year
-    b.setAttribute('aria-pressed',String(on))
-    trs[i].classList.toggle('dy-focus',on)
-   })
-   for(const g of out.querySelectorAll('[data-series]'))g.style.opacity=!focused||g.dataset.series===focused?1:.12
-  }
-  buttons.forEach(b=>b.onclick=()=>highlight(b.dataset.year))
-  focused=null
+  drawComparison(rows,count,metric,c,d,lineOptions.limit==='to'?'至第 '+n+' 天':'完整報名期')
+
  }
  for(const key of Object.keys(lineOptions)){
   const el=get(key);el.value=lineOptions[key]
