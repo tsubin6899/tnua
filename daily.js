@@ -164,7 +164,7 @@ function drawComparison(rows,count,metric,c,d,limit){
  const width=Math.max(850,110+count*58)
  const x=i=>count===1?width/2:72+i*(width-125)/(count-1),y=v=>302-50*v/step
  const host=get('studio')
- const scope=`${c} · ${d||'全部系所'} · ${rows.at(-1).year}–${rows[0].year} 學年度 · ${limit}`
+ const scope=`${c} · ${d||'全部系所'} · ${rows.map(r=>r.year).join('、')} 學年度 · ${limit}`
  get('export').onclick=()=>exportDaily(rows,scope)
  host.innerHTML=`<div class="dy-summary"></div><div class="dy-stage"><div class="dr-scroll" tabindex="0"><svg class="dy-chart" role="img" aria-label="歷年每日${metric}人次，詳細數字見下表" viewBox="0 0 ${width} 350" style="min-width:${width}px;width:100%;height:auto">
  <defs><linearGradient id="dyTint" x2="0" y2="1"><stop stop-color="#12a899" stop-opacity=".19"/><stop offset="1" stop-color="#12a899" stop-opacity="0"/></linearGradient></defs>
@@ -176,7 +176,7 @@ function drawComparison(rows,count,metric,c,d,limit){
  <path class="dy-rule" stroke="currentColor" opacity=".32" stroke-dasharray="4 3" />
  </svg></div><div class="dy-tip" hidden></div></div>
  <div class="dy-legend">${rows.map(r=>`<button type="button" data-year="${r.year}" aria-pressed="false">${r.year} 學年度</button>`).join('')}</div>
- <p>點選年度切換主線，金線代表前一個有紀錄的年度。移到圖上或輕觸查看當天人次。Excel 包含所選範圍內全部年度的新增與累計，切換主線不會縮小匯出範圍。</p>`
+ <p>點選圖例可切換重點年度，移到圖上或輕觸查看當天人次。Excel 依上方勾選的年度匯出每日新增與累計。</p>`
  const svg=host.querySelector('svg'),tip=host.querySelector('.dy-tip'),rule=svg.querySelector('.dy-rule')
  const groups=[...svg.querySelectorAll('g')],buttons=[...host.querySelectorAll('button')]
  const trs=[...get('lines').querySelectorAll('tbody tr')]
@@ -185,12 +185,13 @@ function drawComparison(rows,count,metric,c,d,limit){
   active=j
   const r=rows[j],top=Math.max(...r.raw),k=r.raw.indexOf(top)
   host.querySelector('.dy-summary').innerHTML=`<div><small>每日${metric}　／　${rows.length} 個年度</small><strong>${r.year} 學年度</strong></div><div><small>期間合計</small><strong>${fmt(r.total)} 人次</strong></div><div><small>單日新增高峰${top?' · 第 '+(k+1)+' 天':''}</small><strong>${fmt(top)} 人次</strong></div>`
+  svg.querySelectorAll('stop').forEach(stop=>stop.setAttribute('stop-color',r.color))
   svg.querySelector('.dy-area').setAttribute('d',`M${x(0)} 302 `+r.values.map((v,i)=>`L${x(i)} ${y(v)}`).join(' ')+` L${x(r.values.length-1)} 302 Z`)
   groups.forEach((g,i)=>{
-   const main=i===j,prior=i===j+1,color=main?'#078c80':prior?'#c48a36':'#92a6b7'
-   g.setAttribute('stroke',color);g.setAttribute('stroke-width',main?'3.8':prior?'2.6':'1.5')
-   g.setAttribute('opacity',main||prior?'1':'.48')
-   g.querySelectorAll('circle').forEach(dot=>{dot.setAttribute('fill',main?'#fff':color);dot.setAttribute('r',main?'4.5':prior?'2.4':'1.6')})
+   const main=i===j,color=rows[i].color
+   g.setAttribute('stroke',color);g.setAttribute('stroke-width',main?'3.8':'2.4')
+   g.setAttribute('opacity',main?'1':'.9')
+   g.querySelectorAll('circle').forEach(dot=>{dot.setAttribute('fill',main?'#fff':color);dot.setAttribute('r',main?'4.5':'2.4')})
    buttons[i].style.setProperty('--line',color)
    buttons[i].setAttribute('aria-pressed',String(main))
    trs[i].classList.toggle('dy-focus',main)
@@ -213,23 +214,41 @@ function drawComparison(rows,count,metric,c,d,limit){
  tip.onclick=svg.onpointerleave
  select(0)
 }
+let customYears=new Set()
 const lineOptions={kind:'day',span:'0',limit:'all'}
 function yearLines(history,c,d,n){
  const host=get('years')
  host.innerHTML=`<div class="dy-head"><h3>歷年逐日報名比較</h3><button type="button" id="dr-export">↓　下載 Excel</button></div><p>${esc(c)} ｜ ${esc(d||'全部系所')} · 以報名首日對齊，列出所選學年度及之前有紀錄的年度。系所以同名比對。</p>
  <div class="dy-tools"><label>統計方式<select id="dr-kind"><option value="day">每日新增</option><option value="sum">每日累計</option></select></label>
- <label>比較年度<select id="dr-span"><option value="0">全部年度</option><option value="5">最近五個有資料年度</option><option value="3">最近三個有資料年度</option></select></label>
+ <label>快速選取<select id="dr-span"><option value="custom">自訂年度</option><option value="0">全部年度</option><option value="5">最近五個有資料年度</option><option value="3">最近三個有資料年度</option></select></label>
  <label>顯示期間<select id="dr-limit"><option value="all">完整報名期</option><option value="to">觀察至第 ${n} 天</option></select></label></div>
+ <fieldset class="dy-picker"><legend>比較學年度</legend>
+ <div class="dy-actions"><button type="button" id="dr-all">全選</button><button type="button" id="dr-clear">全部取消</button><span id="dr-selected" role="status"></span></div>
+ <div id="dr-options"></div></fieldset>
  <div id="dr-lines"></div>`
  const colors=['#00786c','#b97121','#4867bf','#bb4672','#7556b4','#538325','#af4537','#267598','#8f6244','#017f9c','#826b19','#91669b','#355f43','#b84998','#43627b','#955e14']
 
+ const palette=new Map(history.map(([year],i)=>[year,colors[i]||'#'+((0x315d83+i*0x659c31)&0xffffff).toString(16).padStart(6,'0')]))
+ get('options').innerHTML=history.map(([year])=>`<label style="--line:${palette.get(year)}"><input type="checkbox" value="${year}">${year} 學年度</label>`).join('')
+ const checks=[...get('options').querySelectorAll('input')]
+ const preset=()=>new Set(history.slice(0,+lineOptions.span||history.length).map(([year])=>year))
  function paint(){
   const cumulative=lineOptions.kind==='sum',metric=cumulative?'累計':'新增'
-  const rows=history.slice(0,+lineOptions.span||history.length).map(([year,source],i)=>{
+  const chosen=lineOptions.span==='custom'?customYears:preset()
+  const selected=history.filter(([year])=>chosen.has(year))
+  for(const el of checks)el.checked=chosen.has(+el.value)
+  get('selected').textContent='已選 '+selected.length+' / '+history.length+' 個年度'
+  get('export').disabled=!selected.length
+  if(!selected.length){
+   get('export').onclick=null
+   get('lines').innerHTML='<p role="status">請勾選至少一個有資料的學年度，即可查看圖表與下載 Excel。</p>'
+   return
+  }
+  const rows=selected.map(([year,source])=>{
    const raw=source.slice(0,lineOptions.limit==='to'?n:source.length)
    let total=0
    const values=raw.map(v=>{total+=v;return cumulative?total:v})
-   return {year,raw,total,values,color:colors[i%colors.length]}
+   return {year,raw,total,values,color:palette.get(year)}
   })
   const count=Math.max(...rows.map(r=>r.raw.length))
   const out=get('lines')
@@ -244,9 +263,16 @@ function yearLines(history,c,d,n){
   drawComparison(rows,count,metric,c,d,lineOptions.limit==='to'?'至第 '+n+' 天':'完整報名期')
 
  }
+ get('options').onchange=()=>{
+  customYears=new Set(checks.filter(el=>el.checked).map(el=>+el.value))
+  get('span').value=lineOptions.span='custom'
+  paint()
+ }
+ get('all').onclick=()=>{get('span').value=lineOptions.span='0';paint()}
+ get('clear').onclick=()=>{customYears.clear();get('span').value=lineOptions.span='custom';paint()}
  for(const key of Object.keys(lineOptions)){
   const el=get(key);el.value=lineOptions[key]
-  el.onchange=()=>{lineOptions[key]=el.value;paint()}
+  el.onchange=()=>{if(key==='span'&&el.value==='custom')customYears=preset();lineOptions[key]=el.value;paint()}
  }
  paint()
 }
@@ -291,7 +317,7 @@ function draw(reset=false){
  <div class="dr-grid">${plot('每日新增人次',daily,'#268779')}${plot('累計報名人次',cum,'#b47b36')}</div>
  <details><summary>查看每日數字</summary>${table(['報名日','新增','累計'],daily.map((v,i)=>[i+1,v,cum[i]]))}</details>
  <h3>期末預估依據</h3><p>${n===days?'已顯示全期逐日合計。選擇較早的觀察日可試算。':estimate==null?'至少需要兩個同天數且同期已有報名的歷年樣本，以及當年非零累計。':'累計 '+fmt(total)+' ÷ 歷年同期完成比例中位數 '+pct(median)+'，約 '+fmt(estimate)+' 人次。參考 '+sample.map(r=>r[0]).join('、')+' 學年度。'} 只取過去最近五個符合條件的年度，預估不寫入正式統計。</p>
- <div><section id="dr-years"></section><h3>同期與截止前集中度摘要</h3></div><p>按第 ${n} 天比較，報名期較短者不補值。逐日合計與 EIP 均列全期人次，集中度只採逐日資料，未滿 ${k} 天不計集中度。</p>
+ <div><section id="dr-years"></section><h3>全部歷年同期與截止前集中度摘要</h3></div><p>按第 ${n} 天比較，報名期較短者不補值。逐日合計與 EIP 均列全期人次，集中度只採逐日資料，未滿 ${k} 天不計集中度。</p>
  ${table(['年度','原招生別','天數','同期累計','逐日合計','EIP 最終報名','差異','末 '+k+' 天人次','末段占比'],history.map(([v,a])=>[v,group.find(r=>r[0]===v)[1],a.length,fmt(at(a)),fmt(sum(a)),fmt(audit.lookup(v,c,d)[1]),signed(audit.lookup(v,c,d)[2]),a.length<k||v===y&&n<days?'—':fmt(sum(a.slice(-k))),v===y&&n<days?'—':pct(share(a))]))}
  <section class="dr-close"><h3>最後一天、三天及五天的報名集中度</h3>
  <p>比較各年度最後幾天占全期逐日合計的比例。天數不足、合計為零或觀察日未到期末時不計。</p>

@@ -245,3 +245,14 @@ body.night #transfers th{background:#14273d;color:#fff}
 @media(max-width:620px){#daily .dy-summary div:first-child{width:100%}#daily .dy-stage .dr-scroll{padding:0}}
 @media print{#dr-export,.dy-tip{display:none!important}}
 @media(pointer:coarse){#daily .dy-tip{pointer-events:auto}}
+#daily .dy-picker{min-width:0;margin:18px 0;padding:14px 18px 18px;border:1px solid var(--nv-edge);border-radius:12px;background:var(--nv-paper)}
+#daily .dy-picker legend{font-weight:700;padding:0 8px;color:var(--nv-ink)}
+#daily .dy-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+#daily .dy-actions button{background:transparent;color:var(--nv-active);border:1px solid var(--nv-edge);border-radius:7px;padding:6px 14px;cursor:pointer}
+#daily #dr-selected{margin-left:auto;font-size:14px}
+#daily #dr-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:8px}
+#daily #dr-options label{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--nv-ink);cursor:pointer;padding:9px 7px;border:1px solid var(--nv-edge);border-radius:7px;white-space:nowrap}
+#daily #dr-options label:has(:checked){box-shadow:inset 3px 0 var(--line);background:color-mix(in srgb,var(--line) 7%,var(--nv-paper))}
+#daily #dr-options input{margin:0 0 0 3px;accent-color:var(--line);width:16px;height:16px;min-height:0;cursor:pointer}
+#daily #dr-export:disabled{opacity:.45;cursor:not-allowed}
+#daily .dy-legend button[aria-pressed=true]{background:var(--nv-paper);color:var(--nv-ink);outline:2px solid var(--line)}
