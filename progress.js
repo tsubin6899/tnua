@@ -1345,7 +1345,7 @@ function draw(){
  const matched=ys.flatMap(r=>r.rows.filter(row=>row[1]===unit))
  const narrowed=page==='checkup'||(unit&&unit!=='全部'&&!['warnings','strategy'].includes(page))
  const scope=narrowed?matched:ys.filter(r=>r.c!=='test').flatMap(r=>r.rows)
- const name=(page==='overview'?'EIP 參考（僅依年度及系所）':'')+(narrowed?esc(unit):'全校')
+ const name=(['overview','report'].includes(page)?'EIP 參考（僅依年度及系所）':'')+(narrowed?esc(unit):'全校')
  const info=scope.length?name+'跨管道人次　報名 '+sum(scope,3)+'　已繳費 '+sum(scope,4)+'　已產出准考證號 '+sum(scope,5):name+'無同名明細'
  summary.hidden=false
  summary.innerHTML='<b>招生進度 · 第 '+revision+' 版</b>　'+year+' 年度 '+info+'　<a href="#applications">報名與繳費 ↗</a>　<a href="#arrival">116 甄試全校報到 '+totalArrival+' ↗</a>'

@@ -4768,50 +4768,56 @@ if(advanced){
     rows.forEach(row=>{if(!years.has(row.year))years.set(row.year,[]);years.get(row.year).push(row)});
     return [...years.entries()].map(([year,items])=>({year,applicants:sum(items,'applicants'),quota:sum(items,'quota'),admitted:completeMetricSum(items,'admitted'),adopted:completeMetricSum(items,'adopted')})).sort((a,b)=>a.year-b.year);
   }
+  let decisionPeriods;
   function reportHistory(){
-    const narrowed=state.college!=='全部'||state.department!=='全部';
-    if(narrowed){
-      const exact=detailPool().filter(row=>row.level===state.level&&(state.college==='全部'||row.college===state.college)&&departmentMatchesFilter(row.department));
-      const grouped=groupedHistory(exact);
-      if(grouped.length>=2)return {rows:grouped,basis:'目前學院／系所',fallback:false};
-    }
-    const annual=annualRowsForState().sort((a,b)=>a.year-b.year);
-    return {rows:[...new Map(annual.map(row=>[row.year,row])).values()],basis:narrowed?'同學制與招生管道的全校':'同學制與招生管道',fallback:narrowed};
+    if(decisionPeriods)return decisionPeriods;
+    const year=state.year,rows=[],departments=[];
+    const years=new Set([year,...filteredHistoryDetails().map(r=>r.year)]);
+    if(state.college==='全部'&&state.department==='全部')annualRowsForState().forEach(r=>years.add(r.year));
+    try{
+      for(const y of [...years].filter(y=>y<=year).sort((a,b)=>b-a)){
+        state.year=y;
+        const total=aggregate();
+        if(!total.rows.length)continue;
+        rows.unshift({...total,year:y});
+        departments.push(...aggregateDepartmentRows(selectedDetails()));
+        if(rows.length===3)break;
+      }
+    }finally{state.year=year}
+    return decisionPeriods={rows,departments};
   }
   function signedRate(current,reference){if(!Number.isFinite(current)||!Number.isFinite(reference)||reference===0)return '無可比前期';const change=(current-reference)/Math.abs(reference);return (change>=0?'+':'')+(change*100).toFixed(1)+'%'}
   function metricSignal(key,current,previous){
     if(key==='applicants'){if(!Number.isFinite(previous)||previous===0)return '尚無可比前期';const change=(current-previous)/Math.abs(previous);return change<=-.1?'較前期明顯下降':change<0?'較前期小幅下降':change>=.1?'較前期明顯成長':'與前期大致持平'}
     if(key==='competition')return !Number.isFinite(current)?'缺少名額，無法計算':current<2?'競爭偏弱，宜檢視招生觸及':current<5?'具基本競爭度':'競爭度高，可追蹤報名轉換品質';
     if(key==='admitRate')return !Number.isFinite(current)?'缺少報名資料':current>.6?'錄取率偏高，宜搭配競爭倍率判讀':current<.2?'錄取選擇性高':'錄取率落在中間區間';
-    if(key==='fill')return !Number.isFinite(current)?'缺少名額，無法計算':current<.9?'低於 90%，列為優先改善':current<.95?'介於 90–95%，持續追蹤':'達 95% 以上，報到穩定';
-    if(key==='vacancy')return current>0?'仍有 '+fmt(current)+' 名缺額':'目前無缺額';
+    if(key==='fill')return !Number.isFinite(current)?'名額或報到資料不足':current<.9?'低於 90%，列為優先改善':current<.95?'介於 90–95%，持續追蹤':'達 95% 以上，報到穩定';
+    if(key==='vacancy')return !Number.isFinite(current)?'註冊報到資料待補':current>0?'仍有 '+fmt(current)+' 名缺額':'目前無缺額';
     return '—';
   }
   function departmentVacancies(){
-    const grouped=new Map();
-    selectedDetails().forEach(row=>{const department=canonicalDepartment(row.department)||'未填系所';if(department==='全校'||!hasNumber(row.adopted))return;const vacancy=Math.max(n(row.quota)-n(row.adopted),0);if(vacancy<=0)return;const current=grouped.get(department)||{department,vacancy:0};current.vacancy+=vacancy;grouped.set(department,current)});
-    return [...grouped.values()].sort((a,b)=>compareDepartments(a.department,b.department,state.level));
+    return aggregateDepartmentRows(selectedDetails()).filter(r=>r.vacancy>0).sort((a,b)=>compareDepartments(a.department,b.department,state.level));
   }
   function renderVacancyBreakdown(){
     const details=selectedDetails(),rows=departmentVacancies(),host=$('vacancyBreakdown');
     if(!details.length){host.className='vacancy-breakdown empty';host.innerHTML='<div class="vacancy-breakdown-head"><div><div class="vacancy-heading"><span aria-hidden="true">?</span>缺額學系</div><div class="vacancy-subtitle">'+state.year+' 學年度目前缺少可供拆分的系所明細。</div></div></div>';return}
     if(details.some(row=>!hasNumber(row.adopted))){host.className='vacancy-breakdown empty';host.innerHTML='<div class="vacancy-breakdown-head"><div><div class="vacancy-heading"><span aria-hidden="true">…</span>缺額資料待補</div><div class="vacancy-subtitle">至少一筆註冊報到尚未填入，因此不將空值當成 0，也不顯示可能誤導的缺額合計。</div></div></div>';return}
-    if(!rows.length){host.className='vacancy-breakdown good';host.innerHTML='<div class="vacancy-breakdown-head"><div><div class="vacancy-heading"><span aria-hidden="true">✓</span>本篩選範圍無系所缺額</div><div class="vacancy-subtitle">'+state.year+' 學年度各系所的註冊報到均達招生名額。</div></div><div class="vacancy-total">總缺額 <strong>0</strong> 名</div></div>';return}
-    const total=sum(rows,'vacancy');host.className='vacancy-breakdown';host.innerHTML='<div class="vacancy-breakdown-head"><div><div class="vacancy-heading"><span aria-hidden="true">!</span>'+state.year+' 學年度缺額學系</div><div class="vacancy-subtitle">依目前學制、招生管道、學院與系所篩選即時計算。</div></div><div class="vacancy-total">總缺額 <strong>'+fmt(total)+'</strong> 名</div></div><div class="vacancy-list">'+rows.map(row=>'<div class="vacancy-item"><span>'+esc(row.department)+'</span><strong>'+fmt(row.vacancy)+' 名</strong></div>').join('')+'</div><div class="vacancy-caption">計算口徑：各系招生名額減註冊報到；只加總正缺額，不以其他系超額報到互抵。</div>';
+    if(!rows.length){host.className='vacancy-breakdown good';host.innerHTML='<div class="vacancy-breakdown-head"><div><div class="vacancy-heading"><span aria-hidden="true">✓</span>本篩選範圍無系所缺額</div><div class="vacancy-subtitle">'+state.year+' 學年度各系所的註冊報到均達招生名額。</div></div><div class="vacancy-total">各系缺額合計 <strong>0</strong> 名</div></div>';return}
+    const total=sum(rows,'vacancy');host.className='vacancy-breakdown';host.innerHTML='<div class="vacancy-breakdown-head"><div><div class="vacancy-heading"><span aria-hidden="true">!</span>'+state.year+' 學年度缺額學系</div><div class="vacancy-subtitle">依目前學制、招生管道、學院與系所篩選即時計算。</div></div><div class="vacancy-total">各系缺額合計 <strong>'+fmt(total)+'</strong> 名</div></div><div class="vacancy-list">'+rows.map(row=>'<div class="vacancy-item"><span>'+esc(row.department)+'</span><strong>'+fmt(row.vacancy)+' 名</strong></div>').join('')+'</div><div class="vacancy-caption">計算口徑：各系招生名額減註冊報到；只加總正缺額，不以其他系超額報到互抵。</div>';
   }
   function renderDecisionReport(){
     const k=aggregate(),current=metricsFor(k),history=reportHistory(),upto=history.rows.filter(row=>row.year<=state.year),previousRow=[...upto].reverse().find(row=>row.year<state.year),previous=previousRow?metricsFor(previousRow):null,lastThree=upto.slice(-3),optionalRows=selectedDetails().length?selectedDetails():k.rows;
-    const campusScope=state.college==='全部'&&state.department==='全部',waitlisted=campusScope?optionalSum(selectedTotals(),'waitlisted'):optionalSum(optionalRows,'waitlisted'),admittedTotal=optionalRows.length?completeMetricSum(optionalRows,'admitted'):null,shortfall=admittedTotal==null?null:sum(optionalRows,'quota')-admittedTotal,returned=optionalTotalFlowOut(optionalRows);
+    const campusScope=state.college==='全部'&&state.department==='全部',waitlisted=optionalSum(k.rows,'waitlisted'),shortfall=hasNumber(k.admitted)?k.quota-k.admitted:null,returned=optionalTotalFlowOut(optionalRows);
     const context=[state.year+' 學年度',state.level,state.channel==='全部'?'全部招生管道':state.channel,state.college==='全部'?'全部學院':state.college,state.department==='全部'?'全部系所':state.department].join('｜');
-    $('reportScope').textContent=context+'；本期數值採目前篩選，歷史比較採可取得的相同範圍。';
+    $('reportScope').textContent=context+'；本期數值採目前篩選，歷史比較採可取得的相同範圍。'+(k.pending?'本期進行中，尚未結算。':'');
     renderVacancyBreakdown();
     if(!k.rows.length){$('reportSnapshot').innerHTML='<div class="report-stat warn"><div class="label">目前狀態</div><div class="value">無資料</div><div class="detail">請切換篩選條件或新增資料。</div></div>';$('reportBenchmark').innerHTML='<tr><td colspan="5">目前篩選沒有可產生統計報告的資料。</td></tr>';$('reportActions').innerHTML='<div class="report-action"><strong><span class="priority low">資料</span>補齊可比較資料</strong><p>至少需要本期名額、報名與註冊報到資料，才能判讀競爭與到位風險。</p></div>';$('reportNote').textContent='未提供的欄位不補估。';return}
     const applicantChange=previous?signedRate(current.applicants,previous.applicants):'無前期',applicantTone=previous&&previous.applicants?((current.applicants-previous.applicants)/previous.applicants<=-.1?'alert':current.applicants>=previous.applicants?'good':'warn'):'warn',fillTone=!Number.isFinite(current.fill)?'warn':current.fill<.9?'alert':current.fill<.95?'warn':'good',gapTone=current.vacancy>0||(shortfall!=null&&shortfall>0)?'alert':'good',reserveTone=(returned!=null&&returned>0)?'warn':'good';
     const cards=[
       {label:'較前期報名變化',value:applicantChange,detail:'本期 '+fmt(current.applicants)+' 人'+(previous?'；前期 '+previousRow.year+' 學年度 '+fmt(previous.applicants)+' 人':'；尚無可比前期'),tone:applicantTone},
       {label:'報到穩定度',value:pct(current.fill),detail:'註冊報到 '+fmt(current.adopted)+'／名額 '+fmt(current.quota)+'；缺額 '+fmt(current.vacancy)+' 名',tone:fillTone},
-      {label:'缺額／錄取不足額',value:fmt(current.vacancy)+'／'+(shortfall==null?'—':fmt(shortfall)),detail:shortfall==null?'目前缺少名額或錄取資料':'錄取不足額＝招生名額－錄取人數；負數代表超額錄取',tone:gapTone},
-      {label:'備取人數／總流用出',value:(waitlisted==null?'—':fmt(waitlisted))+'／'+(returned==null?'—':fmt(returned)),detail:campusScope?'全校備取依各招生管道加總；總流用出尚未區分時點':'總流用出只供核對；請在精確資料明細拆分放榜前／後',tone:reserveTone},
+      {label:'整體淨缺額／錄取不足額',value:fmt(current.vacancy)+'／'+(shortfall==null?'—':fmt(shortfall)),detail:shortfall==null?'目前缺少名額或錄取資料':'錄取不足額＝招生名額－錄取人數；負數代表超額錄取',tone:gapTone},
+      {label:'備取人數／總流用出',value:(waitlisted==null?'—':fmt(waitlisted))+'／'+(returned==null?'—':fmt(returned)),detail:campusScope?'備取依目前篩選總計；總流用出尚未區分時點':'總流用出只供核對；請在精確資料明細拆分放榜前／後',tone:reserveTone},
     ];
     $('reportSnapshot').innerHTML=cards.map(card=>'<article class="report-stat '+card.tone+'"><div class="label">'+esc(card.label)+'</div><div class="value">'+esc(card.value)+'</div><div class="detail">'+esc(card.detail)+'</div></article>').join('');
     const averages={};['applicants','competition','admitRate','fill','vacancy'].forEach(key=>averages[key]=mean(lastThree.map(row=>metricsFor(row)[key])));
@@ -4820,10 +4826,10 @@ if(advanced){
       {label:'競爭倍率',key:'competition',format:mult},
       {label:'錄取率',key:'admitRate',format:pct},
       {label:'報到率',key:'fill',format:pct},
-      {label:'缺額人數',key:'vacancy',format:fmt},
+      {label:'整體淨缺額',key:'vacancy',format:fmt},
     ];
     $('reportBenchmark').innerHTML=metricRows.map(item=>'<tr><td><strong>'+item.label+'</strong></td><td class="num">'+item.format(current[item.key])+'</td><td class="num">'+(previous?item.format(previous[item.key]):'—')+'</td><td class="num">'+item.format(averages[item.key])+'</td><td class="signal">'+esc(metricSignal(item.key,current[item.key],previous?.[item.key]))+'</td></tr>').join('');
-    const actions=[];const add=(priority,title,body)=>actions.push({priority,title,body});
+    const actions=[];const add=(priority,title,body)=>actions.push({priority,title,body:(k.pending?'進行中，依目前資料暫估。':'')+body});
     if(Number.isFinite(current.fill)&&current.fill<.9)add('high','建立錄取至註冊的逐段追蹤','目前報到率 '+pct(current.fill)+'、缺額 '+fmt(current.vacancy)+' 名；按通知、意願確認、繳件與註冊節點列出流失名單，安排分批聯繫。');
     else if(Number.isFinite(current.fill)&&current.fill<.95)add('medium','提前追蹤報到落差','目前報到率 '+pct(current.fill)+'；在截止日前追蹤未完成報到者，並預先整理可遞補名單。');
     if(Number.isFinite(current.competition)&&current.competition<2)add('high','強化低競爭管道的有效觸及','競爭倍率僅 '+mult(current.competition)+'；優先檢查目標學生輪廓、宣傳來源與報名頁轉換，避免只增加曝光而未增加報名。');
@@ -4832,23 +4838,25 @@ if(advanced){
     if(shortfall!=null&&shortfall>0)add('high','優先處理錄取不足額','招生名額減錄取人數後仍有 '+fmt(shortfall)+' 名不足額；檢視甄審門檻、報考資格與名額配置，並依規定確認可流回名額。');
     if(returned!=null&&returned>0)add('medium','拆分總流用出的發生時點','目前總流用出 '+fmt(returned)+' 名；請在精確資料明細分別登錄放榜前與放榜後流用出，並同步填入承接管道的流用入。');
     if(waitlisted!=null&&waitlisted>0&&Number.isFinite(current.fill)&&current.fill<.95)add('medium','提高備取轉換效率','目前備取 '+fmt(waitlisted)+' 人；建立即時遞補順位與聯繫紀錄，縮短缺額發生到遞補通知的時間。');
+    if(!Number.isFinite(current.adopted)||!Number.isFinite(current.admitted))add('medium','補齊錄取與註冊報到資料','資料尚未完整，請先確認缺漏欄位再判讀招生結果。');
+    if(!actions.length&&k.pending)add('medium','持續追蹤招生進度','待各階段完成後，再確認報到與缺額。');
     if(!actions.length)add('low','維持穩定並把資源投向成長','目前未出現明顯缺額或大幅下滑；持續追蹤高競爭系所的來源品質，並複製有效招生活動。');
     const order={high:0,medium:1,low:2},labels={high:'優先',medium:'追蹤',low:'維持'};actions.sort((a,b)=>order[a.priority]-order[b.priority]);
     $('reportActions').innerHTML=actions.slice(0,4).map(action=>'<article class="report-action"><strong><span class="priority '+action.priority+'">'+labels[action.priority]+'</span>'+esc(action.title)+'</strong><p>'+esc(action.body)+'</p></article>').join('');
     const periodText=lastThree.length?lastThree.map(row=>row.year).join('、')+' 學年度':'無可比年度';
-    $('reportNote').textContent='比較基準：'+history.basis+'；近 3 期為 '+periodText+'。'+(history.fallback?'目前學院／系所缺少至少 2 期可比資料，因此歷史欄改採全校基準。':'')+' 全校備取採招生管道加總；錄取與註冊不足額依目前名額、錄取及註冊報到數計算。建議供資源排序參考，不取代招生規章與正式核定。';
+    $('reportNote').textContent='比較範圍為 '+context+'。近 3 期採 '+periodText+'，各指標僅平均有資料的期別。'+(!previous?'同範圍尚無可比前期。':'')+(k.pending?'本期仍在進行中，數字與建議均為暫估。':'')+'摘要缺額按篩選範圍淨額計算，缺額分析只加總各系正缺額。建議供資源排序參考，不取代招生規章與正式核定。';
   }
   let svgSequence=0;
   function svgBase(title,desc,width=720,height=330,style=''){const id='chart-'+(++svgSequence);return '<svg class="chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-labelledby="'+id+'-title '+id+'-desc"'+(style?' style="'+style+'"':'')+'><title id="'+id+'-title">'+esc(title)+'</title><desc id="'+id+'-desc">'+esc(desc)+'</desc>'}
   function renderRiskRanking(){
-    const history=departmentYearHistory(),periods=[...new Set(history.map(row=>row.year))].sort((a,b)=>a-b).slice(-3),grouped=new Map();history.forEach(row=>{if(!grouped.has(row.department))grouped.set(row.department,[]);grouped.get(row.department).push(row)});let rows=[];
-    for(const [department,series] of grouped){const current=series.find(row=>row.year===state.year);if(!current)continue;const prior=series.filter(row=>row.year<state.year).slice(-2),periodRows=series.filter(row=>periods.includes(row.year)),priorApplicants=mean(prior.map(row=>row.applicants)),priorFill=mean(prior.map(row=>row.fill)),vacancyYears=periodRows.filter(row=>row.vacancy>0).length,totalVacancy=sum(periodRows,'vacancy'),applicantChange=priorApplicants>0?(current.applicants-priorApplicants)/priorApplicants:NaN,fillChange=Number.isFinite(priorFill)?current.fill-priorFill:NaN;rows.push({department,current,periodCount:periodRows.length,vacancyYears,totalVacancy,applicantChange,fillChange})}
-    if(vizState.riskMetric==='vacancy')rows.sort((a,b)=>b.vacancyYears-a.vacancyYears||b.totalVacancy-a.totalVacancy||compareDepartments(a.department,b.department,state.level));
+    const history=reportHistory().departments,periods=reportHistory().rows.map(r=>r.year),grouped=new Map();history.forEach(row=>{if(!grouped.has(row.department))grouped.set(row.department,[]);grouped.get(row.department).push(row)});let rows=[];
+    for(const [department,series] of grouped){const current=series.find(row=>row.year===state.year);if(!current)continue;const prior=series.filter(row=>row.year<state.year).slice(-2),periodRows=series.filter(row=>periods.includes(row.year)&&Number.isFinite(row.vacancy)),priorApplicants=mean(prior.map(row=>row.applicants)),priorFill=mean(prior.map(row=>row.fill)),vacancyYears=periodRows.filter(row=>row.vacancy>0).length,totalVacancy=sum(periodRows,'vacancy'),applicantChange=priorApplicants>0?(current.applicants-priorApplicants)/priorApplicants:NaN,fillChange=Number.isFinite(priorFill)?current.fill-priorFill:NaN;rows.push({department,current,periodCount:periodRows.length,vacancyYears,totalVacancy,applicantChange,fillChange})}
+    if(vizState.riskMetric==='vacancy')rows=rows.filter(row=>row.periodCount).sort((a,b)=>b.vacancyYears-a.vacancyYears||b.totalVacancy-a.totalVacancy||compareDepartments(a.department,b.department,state.level));
     else if(vizState.riskMetric==='applicants')rows=rows.filter(row=>Number.isFinite(row.applicantChange)).sort((a,b)=>a.applicantChange-b.applicantChange||compareDepartments(a.department,b.department,state.level));
     else rows=rows.filter(row=>Number.isFinite(row.fillChange)).sort((a,b)=>a.fillChange-b.fillChange||compareDepartments(a.department,b.department,state.level));
     const visible=rows.slice(0,15),maxMagnitude=Math.max(...visible.map(row=>vizState.riskMetric==='vacancy'?row.vacancyYears:Math.abs(vizState.riskMetric==='applicants'?row.applicantChange:row.fillChange)),1e-6),format=row=>vizState.riskMetric==='vacancy'?row.vacancyYears+'/'+row.periodCount+' 年':vizState.riskMetric==='applicants'?((row.applicantChange>=0?'+':'')+(row.applicantChange*100).toFixed(1)+'%'):((row.fillChange>=0?'+':'')+(row.fillChange*100).toFixed(1)+' 個百分點'),isGood=row=>vizState.riskMetric==='vacancy'?row.vacancyYears===0:(vizState.riskMetric==='applicants'?row.applicantChange>=0:row.fillChange>=0);
     $('riskList').innerHTML=visible.length?visible.map(row=>{const magnitude=vizState.riskMetric==='vacancy'?row.vacancyYears:Math.abs(vizState.riskMetric==='applicants'?row.applicantChange:row.fillChange);return '<div class="risk-row"><div class="risk-name">'+esc(row.department)+'</div><div class="risk-track" aria-hidden="true"><div class="risk-fill '+(isGood(row)?'good':'')+'" style="width:'+Math.max(magnitude/maxMagnitude*100,magnitude?4:0).toFixed(1)+'%"></div></div><div class="risk-value">'+format(row)+'</div></div>'}).join(''):'<div class="chart-empty">目前沒有足夠的近三年系所資料</div>';
-    const metricText=vizState.riskMetric==='vacancy'?'各年度註冊不足額大於 0 的次數':vizState.riskMetric==='applicants'?'本期報名相較前兩期平均': '本期報到率相較前兩期平均';$('riskSummary').textContent=(periods.length?'比較年度：'+periods.join('、')+'。':'')+metricText+'；顯示風險最高 '+Math.min(15,rows.length)+' 個系所，完整年度數值請見趨勢熱圖。';
+    const metricText=vizState.riskMetric==='vacancy'?'缺額期數／有註冊資料期數':vizState.riskMetric==='applicants'?'本期報名相較前兩期可用資料平均': '本期報到率相較前兩期可用資料平均';$('riskSummary').textContent=(periods.length?'比較年度：'+periods.join('、')+'。':'')+metricText+'；顯示風險最高 '+Math.min(15,rows.length)+' 個系所，完整年度數值請見趨勢熱圖。';
   }
   function trendSeries(){
     const narrowed=state.college!=='全部'||state.department!=='全部';
@@ -5325,6 +5333,7 @@ if(advanced){
     $('rewardNote').textContent='本頁資料狀態獨立於全站篩選。計算口徑：學士班的「報名人數」只加總單獨招生、申請入學；招生名額、錄取人數與註冊人數則加總總量內全部招生管道。碩士班與博士班加總甄試入學、一般考試；碩士在職專班若未提供管道明細，則以系所明細視為一般考試資料計算；七年一貫制合計男、女生資料。外加名額均不納入。';
   }
   function renderAll(){
+    decisionPeriods=null;
     refreshQuota116();
     refreshIssued();
     if(!featureBody.dataset.dirty||featureBody.dataset.dirty!=='true')renderAdmissionFeatures();
