@@ -292,7 +292,7 @@ function enhance(){
  for(const r of roots){
   for(const b of all('.nv-zoom',r))if(!b._chart?.isConnected)b.remove();else b.hidden=!!b._chart.closest('[data-nv-off],[hidden]')
   for(const b of all('.nv-pager',r))if(!b._table?.isConnected)b.remove();else b.hidden=!!b._table.closest('[data-nv-off],[hidden]')
-  for(const t of all('table,#customList,#detailCards,#quotaDetailCards',r))if(!t.closest('[data-nv-off],[hidden]'))pager(t)
+  for(const t of all('table:not(.dc-scroll table),#customList,#detailCards,#quotaDetailCards',r))if(!t.closest('[data-nv-off],[hidden]'))pager(t)
   for(const chart of all('svg[viewBox],canvas,.ia-map,.ia-heat,.ep-chart,.tr-lines,.tr-heat,.ia-trend,.heatmap-wrap,.ia-list,.ia-duo,.funnel-chart,.health-wrap',r)){
    if(chart.closest('button,dialog,[data-nv-off],[hidden],.nav-icon,.title-icon')||chart.matches('svg')&&chart.viewBox.baseVal.width<100)continue
    if(chart.parentElement.closest('.ia-map,.ia-heat,.ep-chart,.tr-lines,.tr-heat,.ia-trend,.heatmap-wrap,.ia-list,.ia-duo,.funnel-chart,.health-wrap'))continue

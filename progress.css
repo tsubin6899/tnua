@@ -266,3 +266,19 @@ body.night #transfers th{background:#14273d;color:#fff}
 #daily #dr-departments .dy-tip strong{flex:none}
 #daily #dr-departments .dy-summary>div{max-width:100%;overflow-wrap:anywhere}
 #daily #dc-lines :is(th,td):first-child{max-width:clamp(100px,26vw,260px);white-space:normal;text-align:left}
+#daily .dc-mode{display:flex;gap:5px;flex-wrap:wrap;padding:5px;border-radius:10px;background:#678e941a;width:fit-content;margin:18px 0}
+#daily .dc-mode button,#daily .dc-scroll button{font:inherit;font-weight:600;color:inherit;border:none;background:none;cursor:pointer;padding:8px 14px;border-radius:7px}
+#daily .dc-mode button[aria-pressed=true]{background:#09665d;color:white}
+#daily #dc-options:has(.dc-scroll){display:block}
+#daily .dc-scroll{overflow:auto;max-height:395px;isolation:isolate;border:1px solid var(--nv-edge);border-radius:8px}
+#daily .dc-scroll table{border-collapse:separate;border-spacing:0;min-width:100%;width:max-content}
+#daily .dc-scroll :is(td,th){padding:0;text-align:center;border-bottom:1px solid var(--nv-edge);background:var(--nv-paper);color:var(--nv-ink)}
+#daily .dc-scroll thead th{position:sticky;top:0;z-index:2;background:#15394b;color:white}
+#daily .dc-scroll th:first-child{position:sticky;left:0;z-index:1;text-align:left;max-width:clamp(110px,28vw,255px);white-space:normal}
+#daily .dc-scroll thead th:first-child{z-index:3;padding:10px}
+#daily .dc-scroll button{font-size:14px;text-align:left;padding:10px}
+#daily .dc-scroll button:hover{background:#6abfa538}
+#daily #dc-options .dc-scroll label{display:flex;justify-content:center;min-width:51px;min-height:43px;cursor:pointer;border:0;border-radius:0;box-shadow:none}
+#daily #dc-options .dc-scroll input{margin:0;width:18px;height:18px}
+#daily .dc-scroll tbody tr:hover td{background:#3e97891a}
+@media(max-width:600px){#daily .dc-scroll th:first-child{max-width:120px}#daily .dy-picker:has(.dc-scroll){padding:8px}}
