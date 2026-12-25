@@ -128,9 +128,11 @@ function areas(k){
   unit('.ep>h3,.ep>.ep-scroll,.ep>.ep-management',6)
  }else if(k==='daily'){
   pin=$('.dr-filters')
+  $('#dr-d').parentElement.toggleAttribute('data-nv-off',tab===4)
   if(!$('#dr-main>.dr-check')){unit('#dr-main>*','0 1 2 3 4 5');return}
   kids('#dr-main',[5,0,0,0,0,0,3,3,1,1,1,2,4,4,4,4])
   if($('#dr-n').disabled)unit('#dr-main>*','0 1 2 3 4 5')
+  unit('#dr-departments',4)
   unit('#dr-main>.dr-metrics','0 2 3')
   if(!$('#dr-n').disabled)unit('#dr-main>.dr-check>details',5)
  }else if(k==='transfers'){
