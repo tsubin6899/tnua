@@ -1100,78 +1100,119 @@ function arTotal(rows){
  const [offers,reported,gap,direct,reserve]=[4,5,6,7,8].map(i=>sum(rows,i))
  return {offers,reported,gap,direct,reserve,added:reported-direct,rate:rate(direct,offers),fill:rate(reported,offers)}
 }
+function arrivalStatus(part){
+ return part.length===1?part[0][9]:part.map(r=>(r[2]||'未分組')+'：'+(r[9]||'—')).join(' ／ ')
+}
 function arModel(raw,all,sources,y,s,college,rounds,active,status){
+ const grouped=s.detail==='組別',level=grouped?'組別':'系所'
  const key=r=>JSON.stringify([r[1],r[2]])
+ const label=r=>grouped?r[1]+' · '+(r[2]||'未分組'):r[1]
  const selected=new Set(raw.map(key))
  const split=rows=>rows.map(([d,g,...v])=>[s.channel,d,g,'',...v])
+ const clean=d=>d.replace(/\([甲乙]\)$/,'')
+ const normalize=g=>String(g||'').normalize('NFKC').replace(/\s/g,'')
+ // REC250 can combine several R009 majors in one reporting group.
+ const pools=[...(insightSeries(sources,y,s,[],'名額池').get(y)?.values()||[])]
+ const owners=new Map()
+ for(const pool of pools){
+  const candidates=all.filter(r=>clean(r[1])===clean(pool.d))
+  for(const row of pool.rows){
+   const major=normalize(row[2])
+   let matches=candidates.filter(r=>normalize(r[2])===major)
+   if(!matches.length&&major){
+    const track=major.match(/^([甲乙丙丁戊己庚辛壬癸]組)/)?.[1]
+    if(track)matches=candidates.filter(r=>normalize(r[2]).includes(track))
+   }
+   if(matches.length===1)owners.set(row,key(matches[0]))
+  }
+ }
+ function linked(part){
+  const keys=new Set(part.map(key)),departments=new Set(part.map(r=>clean(r[1])))
+  const full=new Set([...departments].filter(d=>all.every(r=>clean(r[1])!==d||keys.has(key(r)))))
+  const covered=new Set(),matched=[],rows=[]
+  for(const pool of pools){
+   const d=clean(pool.d)
+   if(!departments.has(d))continue
+   if(!full.has(d)&&pool.rows.some(r=>!owners.has(r)))return {}
+   const subset=pool.rows.filter(r=>full.has(d)||keys.has(owners.get(r)))
+   if(!subset.length)continue
+   if(full.has(d))part.filter(r=>clean(r[1])===d).forEach(r=>covered.add(key(r)))
+   else subset.forEach(r=>covered.add(owners.get(r)))
+   rows.push(...subset)
+   matched.push({pool,whole:subset.length===pool.rows.length})
+  }
+  if(!rows.length||covered.size!==keys.size)return {}
+  // A shared quota is counted only once and only for complete pools.
+  const q=matched.every(v=>v.whole&&v.pool.q!=null)?matched.reduce((n,v)=>n+v.pool.q,0):null
+  return {q,a:sum(rows,3),b:sum(rows,4),z:sum(rows,5),pending:matched.some(v=>v.pool.wait)}
+ }
+ function unit(part,name){
+  const total=arTotal(part),apps=linked(part),{q,z,pending}=apps
+  return {...total,...apps,part,name,college:college(part[0][1]),dept:part[0][1],group:grouped?part[0][2]||'未分組':'',
+   ratio:q&&!pending&&z!=null?z/q:null,reach:rate(total.reported,q),diff:q==null?null:q-total.offers}
+ }
+ const id=r=>grouped?key(r):r[1]
+ const units=uniq(raw.map(id)).map(k=>{
+  const part=raw.filter(r=>id(r)===k)
+  return {...unit(part,label(part[0])),id:k}
+ })
+ const colleges=uniq(units.map(t=>t.college)).map(c=>unit(units.filter(t=>t.college===c).flatMap(t=>t.part),c))
+ const total=unit(raw,'合計')
+ const ranks=units.slice().sort((a,b)=>(b.rate??-1)-(a.rate??-1))
  const series=rounds.map(e=>{
   const part=split(e.rows).filter(r=>selected.has(key(r)))
-  return {...e,part,...(part.length===raw.length?arTotal(part):{})}
+  const lookup=new Map(part.map(r=>[key(r),r]))
+  const details=units.map(u=>{
+   const rows=u.part.map(r=>lookup.get(key(r)))
+   return {name:u.name,dept:u.dept,group:u.group,...(rows.every(Boolean)?{...arTotal(rows),order:arrivalStatus(rows)}:{order:'快照資料不全'})}
+  })
+  return {...e,details,...(details.every(v=>v.reported!=null)?arTotal(part):{})}
  })
- const clean=d=>d.replace(/\([甲乙]\)$/,'')
- const admission=[...(insightSeries(sources,y,s,[],'名額池').get(y)?.values()||[])]
- const units=uniq(raw.map(r=>clean(r[1]))).map(name=>{
-  const part=raw.filter(r=>clean(r[1])===name)
-  const complete=part.length===all.filter(r=>clean(r[1])===name).length
-  const apps=admission.filter(t=>clean(t.d)===name)
-  const sums=k=>complete&&apps.length&&apps.every(t=>t[k]!=null)?apps.reduce((n,t)=>n+t[k],0):null
-  const q=sums('q'),z=sums('z'),pending=apps.some(t=>t.wait)
-  const total=arTotal(part)
-  return {...total,name,college:college(name),part,q,z,a:sums('a'),b:sums('b'),pending,
-   ratio:q&&!pending&&z!=null?z/q:null,reach:rate(total.reported,q),diff:q==null?null:q-total.offers}
- })
- const totals=(list,name)=>{
-  const value=k=>list.every(t=>t[k]!=null)?list.reduce((n,t)=>n+t[k],0):null
-  const q=value('q'),total=arTotal(list.flatMap(t=>t.part))
-  return {...total,name,q,a:value('a'),b:value('b'),z:value('z'),reach:rate(total.reported,q),diff:q==null?null:q-total.offers}
- }
- const colleges=uniq(units.map(t=>t.college)).map(c=>totals(units.filter(t=>t.college===c),c))
- const total=totals(units,'合計')
- const ranks=units.slice().sort((a,b)=>(b.rate??-1)-(a.rate??-1))
- const depth=raw.map(r=>{
-  const match=/^備取(\d+)$/.exec(r[9])
-  const position=match?Number(match[1]):r[9]==='正取'?0:null
-  const remaining=position!=null&&position<=r[8]?r[8]-position:null
-  return {r,name:r[1]+' '+(r[2]||''),position,remaining,use:remaining==null?null:rate(position,r[8]),state:status(r)}
- }).sort((a,b)=>(b.position??-1)-(a.position??-1))
+ const timeline=series.flatMap((e,i)=>[e,...e.details].map((v,j)=>{
+  const prev=series[i-1]
+  return [e.label,v.dept||'合計',v.group||'',v.offers,v.direct,v.added,v.reported,v.gap,delta(v.reported,j?prev?.details[j-1]?.reported:prev?.reported),v.order||'']
+ }))
  const warnings=[]
- for(const t of units){
+ const depth=units.map(t=>{
   if(t.diff)warnings.push([t.name,'名額差異待確認','原名額 '+t.q+'，錄取 '+t.offers+'。請核對流用或不足額錄取'])
   if(t.offers>=arLimits[2]&&t.rate<arLimits[0])warnings.push([t.name,'正取報到率偏低',pct(t.direct,t.offers)])
- }
- for(const {r,name,remaining,use,position} of depth){
-  if(r[6])warnings.push([name,remaining===0||!r[8]?'備取名單已用盡或未列備取':remaining!=null&&remaining<r[6]?'備取可能不足':'尚有缺額','缺 '+r[6]+' 名'])
-  if(use!=null&&use>=arLimits[1])warnings.push([name,'備取順位使用率偏高',r[9]+' ／ 名單 '+r[8]+' 人'])
-  if(position!=null&&(position>r[8]||position<r[5]-r[7]))warnings.push([name,'順位待核對','請確認原表順位與備取名單'])
- }
- return {total,units,colleges,ranks,depth,warnings,series,raw,active}
+  const items=t.part.map(r=>{
+   const match=/^備取(\d+)$/.exec(r[9])
+   const position=match?Number(match[1]):r[9]==='正取'?0:null
+   const remaining=position!=null&&position<=r[8]?r[8]-position:null
+   const use=remaining==null?null:rate(position,r[8])
+   const warn=(reason,text)=>warnings.push([t.name,reason,(!grouped&&r[2]?r[2]+' · ':'')+text])
+   if(r[6])warn(remaining===0||!r[8]?'備取名單已用盡或未列備取':remaining!=null&&remaining<r[6]?'備取可能不足':'尚有缺額','缺 '+r[6]+' 名')
+   if(use!=null&&use>=arLimits[1])warn('備取順位使用率偏高',r[9]+' ／ 名單 '+r[8]+' 人')
+   if(position!=null&&(position>r[8]||position<r[5]-r[7]))warn('順位待核對','請確認原表順位與備取名單')
+   return {position,remaining,use}
+  })
+  const perList=k=>items.length===1?items[0][k]:items.map((v,i)=>(t.part[i][2]||'未分組')+'：'+num(v[k],k==='use'?'%':'')).join(' ／ ')
+  return {position:Math.max(...items.map(v=>v.position??-1)),values:[t.name,arrivalStatus(t.part)||'—',t.reserve,t.added,items.length===1?num(perList('use'),'%'):perList('use'),perList('remaining'),status([,,,,t.offers,t.reported,t.gap,t.direct])]}
+ }).sort((a,b)=>b.position-a.position).map(v=>v.values)
+ return {total,units,colleges,ranks,depth,warnings,series,raw,active,level,timeline}
 }
 function arrivalWorkbook(m,scope){
- const {total:t,units,colleges,ranks,depth,warnings,series,raw}=m
+ const {total:t,units,colleges,ranks,depth,warnings,level,timeline}=m
  const tab=(name,headers,body)=>analysisSheet(name,scope,headers.split(' '),body)
  const summary=v=>[v.name,v.q,v.offers,v.direct,v.added,v.reported,v.gap,pct(v.direct,v.offers),pct(v.reported,v.offers),pct(v.reported,v.q)]
  const heads='名稱 原名額 錄取 正取報到 備取報到 總報到 缺額 正取報到率 報到完成率 名額達成率'
- const timeline=series.flatMap((e,i)=>{
-  const before=series[i-1]
-  return [[e.label,'合計','',e.offers,e.direct,e.added,e.reported,e.gap,delta(e.reported,before?.reported),''],
-   ...e.part.map(r=>[e.label,r[1],r[2],r[4],r[7],r[5]-r[7],r[5],r[6],delta(r[5],before?.part.find(p=>p[1]===r[1]&&p[2]===r[2])?.[5]),r[9]])]
- })
  const sheets=[
   tab('01 報到分析總覽','指標 數值 說明',[
    ['原招生名額',t.q,'部分組別無獨立名額時留空'],['錄取人數',t.offers,'報到表錄取名額'],['正取報到',t.direct,pct(t.direct,t.offers)],['備取遞補報到',t.added,'總報到減正取報到'],['總報到',t.reported,'不等同註冊人數'],['尚有缺額',t.gap,'錄取減總報到'],['報到完成率',pct(t.reported,t.offers),'總報到 ÷ 錄取'],['原名額達成率',pct(t.reported,t.q),'總報到 ÷ 原名額'],['原名額與報到差額',delta(t.q,t.reported),'含名額差異，非全數報到流失'],['提醒項目',warnings.length,'詳見第 10 表']]),
-  tab('02 正備取報到明細','系所 組別 錄取 總報到 缺額 正取報到 備取名單 原表狀態 備取報到',raw.map(r=>[r[1],r[2],...r.slice(4),r[5]-r[7]])),
+  tab('02 正備取報到明細','系所 組別 錄取 總報到 缺額 正取報到 備取名單 原表狀態 備取報到',units.map(v=>[v.dept,v.group,v.offers,v.reported,v.gap,v.direct,v.reserve,arrivalStatus(v.part),v.added])),
   tab('03 學院統計',heads,colleges.map(summary)),
-  tab('04 系所統計',heads,units.map(summary)),
-  tab('05 正取報到率排行','名次 系所 錄取 正取報到 正取報到率',ranks.map((v,i)=>[v.rate==null?'—':i+1,v.name,v.offers,v.direct,pct(v.direct,v.offers)])),
-  tab('06 備取遞補分析','系所及組別 原表順位 備取名單 備取報到 順位使用率 名單餘額估計 狀態',depth.map(v=>[v.name,v.r[9],v.r[8],v.r[5]-v.r[7],num(v.use,'%'),v.remaining,v.state])),
+  tab('04 '+level+'統計',heads,units.map(summary)),
+  tab('05 正取報到率排行','名次 '+level+' 錄取 正取報到 正取報到率',ranks.map((v,i)=>[v.rate==null?'—':i+1,v.name,v.offers,v.direct,pct(v.direct,v.offers)])),
+  tab('06 備取遞補分析',level+' 原表順位 備取名單 備取報到 順位使用率 名單餘額估計 狀態',depth),
   tab('07 各輪報到變化','快照 系所 組別 錄取 正取報到 備取報到 總報到 缺額 報到淨增減 原表狀態',timeline),
-  tab('08 招生轉換分析','系所 報名 繳費 產號 競爭倍率 錄取 正取報到 備取報到 總報到 正取報到率',units.map(v=>[v.name,v.a,v.b,v.z,num(v.ratio,' 倍'),v.offers,v.direct,v.added,v.reported,pct(v.direct,v.offers)])),
-  tab('09 名額差異','系所 原名額 錄取 原名額減錄取 總報到 錄取後缺額 原名額減報到 名額達成率',units.map(v=>[v.name,v.q,v.offers,v.diff,v.reported,v.gap,delta(v.q,v.reported),pct(v.reported,v.q)])),
-  tab('10 異常預警','系所及組別 提醒 觀察值',warnings.length?warnings:[['—','無符合目前門檻的項目','—']])
+  tab('08 招生轉換分析',level+' 報名 繳費 產號 競爭倍率 錄取 正取報到 備取報到 總報到 正取報到率',units.map(v=>[v.name,v.a,v.b,v.z,num(v.ratio,' 倍'),v.offers,v.direct,v.added,v.reported,pct(v.direct,v.offers)])),
+  tab('09 名額差異',level+' 原名額 錄取 原名額減錄取 總報到 錄取後缺額 原名額減報到 名額達成率',units.map(v=>[v.name,v.q,v.offers,v.diff,v.reported,v.gap,delta(v.q,v.reported),pct(v.reported,v.q)])),
+  tab('10 異常預警',level+' 提醒 觀察值',warnings.length?warnings:[['—','無符合目前門檻的項目','—']])
  ]
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([ctx().xlsx(sheets,compareStyles())],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
- a.download=scope.split(' ／ ').slice(0,3).join('_')+'_正備取報到分析.xlsx'
+ a.download=scope.split(' ／ ').slice(0,3).join('_')+'_'+level+'_正備取報到分析.xlsx'
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function roundPlot(series){
@@ -1195,7 +1236,7 @@ function roundPlot(series){
  return '<div class="ia-trend">'+svg+'</svg></div>'+labels.map((v,i)=>'<b style="color:'+colors[i]+'">● '+v+'</b>').join('　')
 }
 function showArrival(root,m,scope){
- const {total:t,units,colleges,ranks,depth,warnings,series,raw,active}=m
+ const {total:t,units,colleges,ranks,depth,warnings,series,level}=m
  const host=document.createElement('section')
  host.className='ia ar'
  root.querySelector('.ep-kpi').after(host)
@@ -1205,7 +1246,7 @@ function showArrival(root,m,scope){
  const composition=items=>items.map(v=>'<div class="ar-row"><span>'+esc(v.name)+'</span><span class="ar-stack">'+[v.direct,v.added,v.gap].map((n,i)=>'<i style="width:'+(100*n/Math.max(v.offers,1))+'%;background:'+['#156e65','#c08830','#bc493d'][i]+'"></i>').join('')+'</span><b>'+[v.direct,v.added,v.gap].join(' ／ ')+'</b></div>').join('')
  const steps=[['報名',t.a],['繳費',t.b],['已產出准考證號',t.z],['錄取',t.offers],['正取報到',t.direct]]
  const funnel=steps.map(([title,v],i)=>'<div class="ia-line"><span>'+title+'</span><b>'+num(v)+'</b>'+bar(v,Math.max(t.a,t.offers),i<3?'#285d89':'#08796f')+'<small>'+pct(v,t.a)+'</small></div>').join('')
- const timeline=series.map((r,i)=>[r.label,r.direct,r.added,r.reported,r.gap,num(delta(r.reported,series[i-1]?.reported),'',true)])
+ const trend=points=>roundPlot(points)+grid('快照 正取 備取 總報到 缺額 淨增減',points.map((r,i)=>[r.label,r.direct,r.added,r.reported,r.gap,num(delta(r.reported,points[i-1]?.reported),'',true)]))
  const dots=units.filter(u=>u.ratio!=null&&u.rate!=null)
  const mean=dots.length?dots.reduce((a,b)=>a+b.ratio,0)/dots.length:0
  const max=Math.max(1,...dots.map(u=>Math.abs(u.ratio-mean)))
@@ -1216,18 +1257,24 @@ function showArrival(root,m,scope){
  }).join('')
  const flags=warnings.length?grid('系所或組別 觀察項目 說明',warnings):'<p>目前沒有符合門檻的項目。</p>'
  const ranking=ranks.map(u=>'<div class="ar-row"><span>'+esc(u.name)+'</span>'+bar(u.rate,100,u.rate<arLimits[0]?'#b45845':'#17776a')+'<b>'+pct(u.direct,u.offers)+'</b></div>').join('')
- const mix=depth.map(({name,r,remaining,use,state})=>[name,r[9]||'—',r[8],r[5]-r[7],num(use,'%'),remaining,state])
- host.innerHTML='<header><h3>報到與遞補分析</h3><button type="button" id="ar-export">下載完整正備取分析 Excel（10 張）</button></header>'+
+ const breakdown=grid(level+' 原名額 報名 繳費 產號 錄取 正取報到 備取報到 總報到 缺額',units.map(v=>[v.name,v.q,v.a,v.b,v.z,v.offers,v.direct,v.added,v.reported,v.gap]))
+ host.innerHTML='<header><h3>報到與遞補分析 · '+level+'彙整</h3><button type="button" id="ar-export">下載完整正備取分析 Excel（10 張）</button></header>'+
  '<p>'+esc(scope)+'</p><p>正取報到與備取報到合計為總報到。原名額與錄取差額 '+num(t.diff)+' 名，請另核對流用或不足額錄取。未取得完整系所名額時不推算達成率。</p>'+
  '<div class="ia-duo"><article><h4>報到組成</h4><p>正取 ／ 備取 ／ 缺額</p>'+composition([t,...colleges])+'</article><article><h4>招生轉換漏斗</h4>'+funnel+'<p>正取 '+t.direct+' ＋ 備取 '+t.added+' ＝ 總報到 '+t.reported+'。百分比以報名人數為基準。</p></article></div>'+
- section('各輪報到變化',roundPlot(series)+'<p>'+(series.length===1?'僅有一次快照，後續匯入後可比較。':'')+'依匯入順序編號，同一批系組逐次比較。淨變化無法區分新增報到與放棄人數。</p>'+grid('快照 正取 備取 總報到 缺額 淨增減',timeline))+
+ '<section class="ia-breakdown"><h4>'+level+'報到組成 · '+units.length+' 項</h4><p>正取 ／ 備取 ／ 缺額。共用名額未完整選取或無法確實對應時以「—」表示。</p>'+composition(units)+breakdown+'</section>'+
+ section('各輪報到變化','<label>趨勢範圍<select id="ar-trend-unit"><option value="">全部選取項目</option>'+units.map((u,i)=>'<option value="'+i+'">'+esc(u.name)+'</option>').join('')+'</select></label><div id="ar-plot">'+trend(series)+'</div>'+'<p>'+(series.length===1?'僅有一次快照，後續匯入後可比較。':'')+'依匯入順序編號，同一批系組逐次比較。淨變化無法區分新增報到與放棄人數。</p>'+grid('快照 系所 組別 錄取 正取報到 備取報到 總報到 缺額 淨增減 原表狀態',m.timeline.filter(r=>r[1]!=='合計')))+
  section('預警與待核對事項 · '+warnings.length+' 項',flags+'<form id="ar-settings">'+['正取報到率下限 %','備取順位使用率上限 %','正取率提醒最低錄取人數'].map((name,i)=>'<label>'+name+' <input required type="number" min="1" max="100" value="'+arLimits[i]+'"></label>').join('')+'<button>套用本機門檻</button></form>')+
- section('系所正取報到率排行',ranking+'<p>正取報到人數 ÷ 錄取名額。無錄取名額者不計比率。</p>'+composition(units))+
- section('備取遞補深度排行','<p>原表順位和實際遞補報到人數分列。名單餘額以名單人數減最後順位估算，未扣除其他放棄或失去資格者。</p>'+grid('系所與組別 原表順位 備取名單 備取報到 順位使用率 名單餘額估計 狀態',mix))+
- section('招生報到健康度四象限',dots.length?'<p>橫軸為產號人數 ÷ 原名額，中央為系所平均 '+num(mean,' 倍')+'。縱軸為正取報到率，分界 '+arLimits[0]+'%。圓點大小代表原名額。</p><div class="ia-map" style="--split:'+(100-arLimits[0])+'%"><small>低競爭 · 高報到</small><small>高競爭 · 高報到</small><small>低競爭 · 低報到</small><small>高競爭 · 低報到</small>'+scatter+'</div><p id="ar-point" aria-live="polite">點選圓點查看系所。</p>'+grid('系所 原名額 競爭倍率 正取報到率 名額達成率',dots.map(u=>[u.name,u.q,num(u.ratio,' 倍'),pct(u.direct,u.offers),pct(u.reported,u.q)])):'<p>尚無可核對完整名額、產號及錄取的系所。</p>')
+ section(level+'正取報到率排行',ranking+'<p>正取報到人數 ÷ 錄取名額。無錄取名額者不計比率。</p>'+composition(units))+
+ section('備取遞補深度排行','<p>原表順位和實際遞補報到人數分列。多組時依最深順位排序，各組順位與剩餘名單分開呈現。名單餘額以名單人數減最後順位估算，未扣除其他放棄或失去資格者。</p>'+grid(level+' 原表順位 備取名單 備取報到 順位使用率 名單餘額估計 狀態',depth))+
+ section('招生報到健康度四象限',dots.length?'<p>橫軸為產號人數 ÷ 原名額，中央為'+level+'平均 '+num(mean,' 倍')+'。縱軸為正取報到率，分界 '+arLimits[0]+'%。圓點大小代表原名額。</p><div class="ia-map" style="--split:'+(100-arLimits[0])+'%"><small>低競爭 · 高報到</small><small>高競爭 · 高報到</small><small>低競爭 · 低報到</small><small>高競爭 · 低報到</small>'+scatter+'</div><p id="ar-point" aria-live="polite">點選圓點查看'+level+'。共用名額未完整選取的項目不計倍率。</p>'+grid(level+' 原名額 競爭倍率 正取報到率 名額達成率',dots.map(u=>[u.name,u.q,num(u.ratio,' 倍'),pct(u.direct,u.offers),pct(u.reported,u.q)])):'<p>尚無可核對完整名額、產號及錄取的項目。</p>')
  const gaps=units.filter(u=>u.gap>0).sort((a,b)=>b.gap-a.gap)
- host.insertAdjacentHTML('beforeend',section('缺額分析',gaps.length?grid('系所 錄取 報到 缺額 缺額率',gaps.map(u=>[u.name,u.offers,u.reported,u.gap,pct(u.gap,u.offers)])):'<p>目前篩選範圍沒有列出正缺額。</p>'))
+ host.insertAdjacentHTML('beforeend',section('缺額分析',gaps.length?grid(level+' 錄取 報到 缺額 缺額率',gaps.map(u=>[u.name,u.offers,u.reported,u.gap,pct(u.gap,u.offers)])):'<p>目前篩選範圍沒有列出正缺額。</p>'))
  host.querySelectorAll('[data-point]').forEach(b=>b.onclick=()=>{host.querySelector('#ar-point').textContent=b.title})
+ host.querySelector('#ar-trend-unit').onchange=e=>{
+  const index=e.target.value
+  const points=index===''?series:series.map(v=>({...v.details[+index],label:v.label}))
+  host.querySelector('#ar-plot').innerHTML=trend(points)
+ }
  host.querySelector('#ar-export').onclick=()=>arrivalWorkbook(m,scope)
  host.querySelector('form').onsubmit=e=>{
   e.preventDefault()
@@ -1342,11 +1389,7 @@ function draw(){
  const ar=reg&&raw.length?arModel(raw,allArrival,linkedSources,y,s,college,snapshots,active,status):null
  const metrics=reg?[['原招生名額',ar?.total.q??'—'],['錄取',a],['正取報到',d],['備取報到',b-d],['總報到',b],['缺額',c],['正取報到率',pct(d,a)],['報到完成率',pct(b,a)],['原名額達成率',pct(b,ar?.total.q)]]:[['報名',a],['已繳費',b],['已產出准考證號',c],['繳費率',pct(b,a)],['產號率（占繳費）',waits?'待產號':pct(c,b)]]
  const heads=['招生項目','系所','組別／主修','代碼'].slice(0,n).concat(reg?['錄取','正取報到','備取報到¹','總報到','缺額','正取率','含遞補','備取名單人數','名額情形','狀態']:['報名','已繳費','已產出准考證號','報名−繳費','繳費−已產出准考證號','繳費率','註記'])
- const departmentStatus=r=>{
- const groups=raw.filter(v=>v[1]===r[1])
- if(groups.length===1)return groups[0][9]
- return groups.map(v=>(v[2]||'未分組')+'：'+(v[9]||'—')).join('／')
- }
+ const departmentStatus=r=>arrivalStatus(raw.filter(v=>v[1]===r[1]))
  const table=rows.map(r=>{
  const [a,b,c,d,k,z]=r.slice(4)
  return r.slice(0,n).concat(reg?[a,d,b-d,b,c,pct(d,a),pct(b,a),k,status(r),n===4?z:departmentStatus(r)]:[a,b,c,a-b,b-c,pct(b,a),waitingChannels.has(r[0])?'待產號':note(y,r[0],sources.find(v=>v.c===r[0]).tot)||(c>b||b>a?'數值待查':'')])
@@ -1394,7 +1437,7 @@ function draw(){
  root.querySelector('header').after(link)
  }
  if(!reg)renderComparison(root,reports,y,s,tests,stamp)
- if(ar)showArrival(root,ar,[y+'學年度',s.channel,active.label,s.level,s.college,s.department,s.group,s.status].filter(Boolean).join(' ／ '))
+ if(ar)showArrival(root,ar,[y+'學年度',s.channel,active.label,ar.level+'彙整',s.level,s.college,s.department,s.group,s.status].filter(Boolean).join(' ／ '))
  manage(root,s,page,y,reg,stamp,xlsx)
 
  $('ep-export').textContent='匯出目前篩選'
