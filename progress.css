@@ -297,3 +297,7 @@ body.night #transfers th{background:#14273d;color:#fff}
  #daily #dr-studio .dy-chart text{font-size:17px}
  #dr-studio .dy-panel h4{font-size:15px;margin-left:10px}
 }
+#applications .ia-breakdown{margin:16px 0 22px}
+#applications .ia-breakdown h4{border-left:3px solid #b98d48;padding-left:10px;font-size:16px}
+#applications .ia-breakdown td:not(:first-child){min-width:120px;width:21%;font-variant-numeric:tabular-nums}
+#applications .ia-breakdown .ia-track{margin-top:6px}

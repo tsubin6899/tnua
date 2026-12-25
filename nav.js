@@ -121,7 +121,7 @@ function areas(k){
  if(k==='applications'||k==='arrival'){
   const app=k==='applications'
   pin=$('#'+k+' .ep-controls')
-  unit('.ep>.ep-kpi,.ia>.ia-duo,.ia>p,.ia>.ia-stage,.ia>label',0)
+  unit('.ep>.ep-kpi,.ia>.ia-breakdown,.ia>.ia-duo,.ia>p,.ia>.ia-stage,.ia>label',0)
   part('.ia>details',app?[4,5,2,3,3,4]:[4,5,1,2,1,3])
   if(app)part('.ep>p',[null,1]);unit('.ep-compare',1);unit('#dance-quota',2);unit('details.ep-warn',5)
   unit('.ep>details:not(.ep-warn,.ep-management,.ep-compare,#dance-quota)',4)

@@ -717,7 +717,14 @@ function seatKey(y,c,row){
  const part=channel==='單獨招生'&&['電影創作學系','美術學系'].includes(name)?String(g).match(/[甲乙]類/)?.[0]||'':''
  return [JSON.stringify([name,channel,part]),null,name,channel,part]
 }
-function insightSeries(reports,y,s,tests){
+function analysisLevel(s){
+ return ['管道','系所','組別'].includes(s.detail)?s.detail:'組別'
+}
+function analysisDepartment(y,c,d,id){
+ const dance=y===116&&d.startsWith('舞蹈學系')&&annualRecords.dance116(c,id)
+ return dance?'舞蹈學系（'+dance.label+'）':d
+}
+function insightSeries(reports,y,s,tests,detail=analysisLevel(s)){
  const quotas=new Map()
  for(const q of annualRecords.quotaRows()){
   const key=JSON.stringify([+q.year,q.department,q.channel,q.channel==='單獨招生'?q.group||'':''])
@@ -735,13 +742,18 @@ function insightSeries(reports,y,s,tests){
    base.set(key,seat);seat.count++
    if(!tests.every(fn=>fn([r.c,d,g,id,a,b,z])))continue
    if(!byYear.has(r.y))byYear.set(r.y,new Map())
-   const pool=byYear.get(r.y),k=JSON.stringify([r.c,d,key])
-   const entry=pool.get(k)||{k,step,c:r.c,d,category:fixed?key:ch+(part?" "+part:""),seat,rows:[],a:0,b:0,z:0,wait:r.tot[1]>0&&r.tot[2]===0,closed:closed.has(r.y+'|'+r.c)}
+   const dept=detail==='系所'?analysisDepartment(r.y,r.c,d,id):d
+   const identity=detail==='管道'?[r.c]:detail==='系所'?[r.c,dept]:detail==='組別'?[r.c,d,id,(g||'').normalize('NFKC').replace(/\s/g,'')]:[r.c,d,key]
+   const pool=byYear.get(r.y),k=JSON.stringify(identity)
+   const entry=pool.get(k)||{k,step,c:r.c,d:dept,seats:new Map(),rows:[],a:0,b:0,z:0,wait:r.tot[1]>0&&r.tot[2]===0,closed:closed.has(r.y+'|'+r.c)}
+   entry.seats.set(seat,(entry.seats.get(seat)||0)+1)
    entry.rows.push(row);entry.a+=a;entry.b+=b;entry.z+=z;pool.set(k,entry)
   }
  }
  for(const [yr,pool] of byYear)for(const t of pool.values()){
-  t.q=t.rows.length===t.seat.count?t.seat.quota:null
+  // A shared quota counts once, only when the entire seat pool is represented.
+  const seats=[...t.seats]
+  t.q=seats.every(([seat,n])=>n===seat.count&&seat.quota>0)?seats.reduce((v,[seat])=>v+Number(seat.quota),0):null
   t.pay=rate(t.b,t.a)
   t.issue=t.wait?null:rate(t.z,t.b)
   t.effective=t.wait?null:rate(t.z,t.a)
@@ -749,7 +761,8 @@ function insightSeries(reports,y,s,tests){
   const last=byYear.get(yr-1)?.get(t.k)
   t.last=last
   t.changes=[delta(t.a,last?.a),delta(t.b,last?.b),rate(delta(t.a,last?.a),last?.a),rate(delta(t.b,last?.b),last?.b),t.wait||last?.wait?null:rate(delta(t.z,last?.z),last?.z),delta(t.pay,last?.pay)]
-  t.label=t.d+' · '+t.category
+  const [code,,major]=t.rows[0]
+  t.label=detail==='管道'?t.c:[!s.channel?t.c:'',t.d,detail==='組別'?[(major||'未分組'),code].filter(Boolean).join(' '):''].filter(Boolean).join(' · ')
   t.stage=t.closed?'已結算':t.wait?'待產號':!t.a?'尚無報名':!t.b?'待繳費':!t.z?'待核對':t.z<t.b?'已有產號 · 差額待核':'已產號'
   if(!t.closed&&t.step!==processSteps[0])t.stage=t.step+(t.wait?' · 待產號':'')
   t.incomplete=!t.closed&&processSteps.slice(1,6).includes(t.step)
@@ -806,6 +819,7 @@ function insightTrend(history,y){
  return svg+'</svg><p>'+compareNames.map((v,i)=>'<b style="color:'+inks[i]+'">● '+v+'</b>').join('　')+'　前五年平均報名 '+num(avg)+'　與平均差 '+num(delta(history.find(([yr])=>yr===y)?.[1].a,avg),'',true)+'</p>'
 }
 function renderInsights(box,reports,y,s,tests,stamp,scope,comparisons,waiting){
+ const detail=analysisLevel(s)
  const series=insightSeries(reports,y,s,tests)
  const history=[...series].sort(([a],[b])=>a-b).map(([yr,pool])=>[yr,insightTotal(pool)])
  const current=insightTotal(series.get(y)),prior=insightTotal(series.get(y-1))
@@ -860,15 +874,18 @@ function renderInsights(box,reports,y,s,tests,stamp,scope,comparisons,waiting){
    return u?[u.a,u.pay,u.issue,u.ratios[0],u.changes[2]][hm]:null
   }))
   const peak=Math.max(1,...values.flat().map(v=>Math.abs(v||0)))
-  const heat=grid(['系所與管道',...years],rows.map((t,i)=>[drill(t),...values[i].map(v=>'<span class="ia-tile" style="background:rgba('+(v<0?'185,83,70':'12,134,119')+','+(v==null?0:.05+.4*Math.abs(v)/peak)+')">'+num(v,['','%','%',' 倍','%'][hm])+'</span>')]))
-  host.innerHTML='<header><h3>招生進度分析　'+y+' 學年度</h3><button type="button" id="ia-export">下載完整招生分析報表 · 10 張</button></header><div class="ia-stage">'+stages+'</div>'+manual+'<p>依所選快照判讀，尚未結算的數字僅供進度參考。報名、繳費、審查與考試是否截止，須以校方公告為準。</p>'+
+  const heat=grid([detail,...years],rows.map((t,i)=>[drill(t),...values[i].map(v=>'<span class="ia-tile" style="background:rgba('+(v<0?'185,83,70':'12,134,119')+','+(v==null?0:.05+.4*Math.abs(v)/peak)+')">'+num(v,['','%','%',' 倍','%'][hm])+'</span>')]))
+  const maxCount=Math.max(1,...rows.map(t=>Math.max(t.a,t.b,t.z)))
+  const breakdown=grid([detail,...compareNames],rows.map(t=>[drill(t),...countKeys.map((k,i)=>num(t[k])+(i===2&&t.wait?' 待產號':'')+meter(t[k],maxCount,inks[i]))]))
+  host.innerHTML='<header><h3>招生進度分析　'+y+' 學年度 · '+detail+'彙整</h3><button type="button" id="ia-export">下載完整招生分析報表 · 10 張</button></header><div class="ia-stage">'+stages+'</div>'+manual+'<p>依所選快照判讀，尚未結算的數字僅供進度參考。報名、繳費、審查與考試是否截止，須以校方公告為準。</p>'+
+   '<section class="ia-breakdown"><h4>'+detail+'比較 · '+rows.length+' 項</h4>'+breakdown+'</section>'+
    '<div class="ia-duo"><article><h4>招生轉換漏斗</h4>'+summary+'<p>未繳費 '+num(current.a-current.b)+' 人（'+num(rate(current.a-current.b,current.a),'%')+'）<br>繳費後尚未產號 '+(current.wait?'待產號，暫不計流失':num(current.b-current.z)+' 人')+'　有效報名率 '+(current.wait?'—':num(rate(current.z,current.a),'%'))+'</p></article><article><h4>與前一學年度比較</h4>'+bars+'<p>繳費率變化 '+num(delta(current.pay,prior?.pay),' 個百分點',true)+'</p></article></div>'+
    panel('歷年趨勢','<label>趨勢與熱力圖期間 <select id="ia-years">'+[3,5,10,1000].map(n=>'<option value="'+n+'" '+(insightUI.years===n?'selected':'')+'>'+(n===1000?'全部年度':'近 '+n+' 年')+'</option>').join('')+'</select></label><div class="ia-trend">'+insightTrend(history,y)+'</div><p>缺少資料的年份不連線。含待產號的年度不繪製產號點。</p>')+
-   panel('招生預警與重點觀察 · '+flags.length+' 項','<p>待產號、尚無繳費及小樣本暫不列入一般預警。名額不足與產號率僅在標記考試完成或結算後檢查。快照日期可能不同。</p><details><summary>調整本機提醒門檻</summary><form id="ia-settings">'+thresholdLabels.map((label,i)=>'<label>'+label+' <input type="number" required min="1" max="100" value="'+limits[i]+'"></label>').join('')+'<button>套用門檻</button></form></details>'+(flags.length?grid(['系所與管道','觀察項目','報名增減','繳費率'],flags.map(([t,f])=>[drill(t),f,num(t.changes[2],'%',true),num(t.pay,'%')])):'<p>目前沒有符合門檻的項目。</p>'))+
-   panel('名額與競爭倍率','<p>每個名額對應的報考人次。名額未明或僅選取共用名額中的部分組別時，不推算倍率。</p>'+grid(['系所與管道','名額','報名','繳費','已產號','報名倍率','繳費倍率','產號倍率','狀態'],rows.map(t=>[drill(t),num(t.q),t.a,t.b,t.z,...t.ratios.map(ratio),stage(t)])))+
-   panel('系所增減排行','<select aria-label="排行指標" id="ia-rank">'+opts(rankingNames,metric)+'</select><div class="ia-list">'+(rank||'沒有可比較的系所')+'</div>')+
-   panel('招生健康度四象限','<p>橫軸為報名增減率，中央為 0%。縱軸為繳費率，分界為 '+limits[3]+'%。圓點大小代表報名人數，點選可查看組別。</p>'+(dots.length?scatter:'沒有可比較的系所'))+
-   panel('歷年熱力圖','<select id="ia-heat" aria-label="熱力圖指標">'+opts(heatNames,hm)+'</select><p>以本年度系所為準，顏色越深代表數值絕對值越大，紅色表示負值。</p>'+heat)
+   panel('招生預警與重點觀察 · '+flags.length+' 項','<p>待產號、尚無繳費及小樣本暫不列入一般預警。名額不足與產號率僅在標記考試完成或結算後檢查。快照日期可能不同。</p><details><summary>調整本機提醒門檻</summary><form id="ia-settings">'+thresholdLabels.map((label,i)=>'<label>'+label+' <input type="number" required min="1" max="100" value="'+limits[i]+'"></label>').join('')+'<button>套用門檻</button></form></details>'+(flags.length?grid([detail,'觀察項目','報名增減','繳費率'],flags.map(([t,f])=>[drill(t),f,num(t.changes[2],'%',true),num(t.pay,'%')])):'<p>目前沒有符合門檻的項目。</p>'))+
+   panel('名額與競爭倍率','<p>每個名額對應的報考人次。名額未明或僅選取共用名額中的部分組別時，不推算倍率。</p>'+grid([detail,'名額','報名','繳費','已產號','報名倍率','繳費倍率','產號倍率','狀態'],rows.map(t=>[drill(t),num(t.q),t.a,t.b,t.z,...t.ratios.map(ratio),stage(t)])))+
+   panel(detail+'增減排行','<select aria-label="排行指標" id="ia-rank">'+opts(rankingNames,metric)+'</select><div class="ia-list">'+(rank||'沒有可比較的項目')+'</div>')+
+   panel('招生健康度四象限','<p>橫軸為報名增減率，中央為 0%。縱軸為繳費率，分界為 '+limits[3]+'%。圓點大小代表報名人數，點選可查看組別。</p>'+(dots.length?scatter:'沒有可比較的項目'))+
+   panel('歷年熱力圖','<select id="ia-heat" aria-label="熱力圖指標">'+opts(heatNames,hm)+'</select><p>以本年度所選層級為準，顏色越深代表數值絕對值越大，紅色表示負值。</p>'+heat)
   for(const k of ['rank','heat','years'])host.querySelector('#ia-'+k).onchange=e=>{
    insightUI[k]=+e.target.value;paint();host.querySelector('#ia-'+k).focus({preventScroll:true})
   }
@@ -909,7 +926,7 @@ function analysisSheet(name,scope,heads,body){
 }
 function downloadAnalysis({y,scope,stamp,comparisons,rows,history,current,prior,flags,sorted,metric,reports,tests,s}){
  const title=y+' 學年度　'+scope+'　｜　'+stamp+'　｜　進度快照，非同日比較'
- const tab=(name,headers,body)=>analysisSheet(name,title,headers.split(' '),body)
+ const tab=(name,headers,body)=>analysisSheet(name,title,headers.replace('系所與類別',analysisLevel(s)+'彙整').split(' '),body)
  const overview=countKeys.map((k,i)=>{
   const wait=i===2&&(current.wait||prior?.wait)
   return [compareNames[i],prior?.[k],current[k],wait?'待產號':delta(current[k],prior?.[k]),wait?'待產號':num(rate(delta(current[k],prior?.[k]),prior?.[k]),'%'),'■'.repeat(Math.round(14*current[k]/Math.max(1,current.a)))]
@@ -921,7 +938,7 @@ function downloadAnalysis({y,scope,stamp,comparisons,rows,history,current,prior,
   ...comparisons().map((sheet,i)=>({...sheet,name:'0'+(i+2)+' '+sheet.name+'比較'})),
   tab('05 招生轉換分析','招生管道 系所與類別 報名 繳費 已產號 未繳費 繳費率 繳費後未產號 產號率 有效報名率 進度',rows.map(t=>[t.c,t.label,t.a,t.b,t.z,t.a-t.b,num(t.pay,'%'),t.wait?'待產號':t.b-t.z,t.wait?'待產號':num(t.issue,'%'),num(t.effective,'%'),t.stage])),
   tab('06 招生競爭倍率','管道 系所與類別 名額 報名倍率 繳費倍率 產號倍率 進度',rows.map(t=>[t.c,t.label,t.q,...t.ratios.map(v=>num(v,' 倍')),t.stage])),
-  tab('07 系所增減排行','名次 管道 系所與類別 '+rankingNames.join(' '),sorted.map((t,i)=>[i+1,t.c,t.label,...t.changes.map((v,j)=>j===4&&t.wait?'待產號':j<2?v:num(v,j===5?' 點':'%'))])),
+  tab('07 '+analysisLevel(s)+'增減排行','名次 管道 系所與類別 '+rankingNames.join(' '),sorted.map((t,i)=>[i+1,t.c,t.label,...t.changes.map((v,j)=>j===4&&t.wait?'待產號':j<2?v:num(v,j===5?' 點':'%'))])),
   tab('08 歷年趨勢','學年度 報名 繳費 已產號 繳費率 產號率',history.map(([yr,t])=>[yr,t.a,t.b,t.z,num(t.pay,'%'),t.wait?'待產號':num(rate(t.z,t.b),'%')])),
   tab('09 異常預警','管道 系所與類別 觀察項目 報名增減 繳費率',flags.length?flags.map(([t,f])=>[t.c,t.label,f,num(t.changes[2],'%'),num(t.pay,'%')]):[['—','—','目前沒有符合門檻的項目','—','—']]),
   tab('10 系組原始資料','管道 系所 組別 代碼 報名 繳費 已產號',raw)
@@ -935,16 +952,18 @@ const compareNames=['報名人數','已繳費人數','已產出准考證號人�
 let compareIndex=0,compareOpen=true
 const comparisonHint='依本機 EIP 快照統計，兩年進度可能不同。— 表示缺少對應資料或前一年為零而無法計算百分比。'
 function comparisonData(reports,y,s,tests){
+ const detail=analysisLevel(s)
  const groups=new Map()
  for(const year of [y,y-1]){
   for(const report of reports.filter(r=>r.y===year&&(!s.channel||s.channel===r.c))){
    for(const [code,dept,major,...counts] of report.rows){
     if(!tests.every(fn=>fn([report.c,dept,major,code,...counts])))continue
-    const key=JSON.stringify([report.c,dept])
-    if(!groups.has(key))groups.set(key,{channel:report.c,dept,items:new Map()})
+    const name=detail==='管道'?report.c:detail==='系所'?analysisDepartment(year,report.c,dept,code):dept
+    const key=JSON.stringify([report.c,name])
+    if(!groups.has(key))groups.set(key,{channel:report.c,dept:name,items:new Map()})
     const items=groups.get(key).items
-    const id=JSON.stringify([code,(major||'').normalize('NFKC').replace(/\s/g,'')])
-    if(!items.has(id))items.set(id,{code,name:dept+' '+(major||'')})
+    const id=detail!=='組別'?key:JSON.stringify([code,(major||'').normalize('NFKC').replace(/\s/g,'')])
+    if(!items.has(id))items.set(id,detail==='組別'?{code,name:dept+' '+(major||'')}:{code:'',name})
     const item=items.get(id),side=year===y?'now':'prev'
     item[side]=counts.map((v,i)=>v+(item[side]?.[i]||0))
    }
@@ -952,7 +971,7 @@ function comparisonData(reports,y,s,tests){
  }
  return Array.from(groups.values(),g=>({...g,items:Array.from(g.items.values())}))
 }
-function comparisonRows(groups,index,all,pending){
+function comparisonRows(groups,index,all,pending,detail){
  const rows=[],totals=[]
  const add=(code,name,prev,now,kind='',start=0)=>{
   const change=prev==null||now==null?null:now-prev
@@ -968,11 +987,13 @@ function comparisonRows(groups,index,all,pending){
    channel=group.channel
    add('',channel,null,null,'channel')
   }
+  channel=group.channel
   const start=rows.length+5
   const list=group.items.map(item=>add(item.code,item.name,item.prev?.[index],item.now?.[index]))
+  if(detail!=='組別'){totals.push(...list);continue}
   totals.push(add('小計',group.dept+' 小計',count(list,2),count(list,3),'sub',start))
  }
- if(totals.length)add('總計','全部系組',count(totals,2),count(totals,3),'total',5)
+ if(totals.length)add('總計','全部'+detail,count(totals,2),count(totals,3),'total',5)
  return rows
 }
 function comparisonCell(v,i){
@@ -989,10 +1010,11 @@ function renderComparison(root,reports,y,s,tests,stamp){
  box.open=compareOpen
  box.ontoggle=()=>{compareOpen=box.open}
  const title=(s.channel||'全部招生管道')+' · '+(s.department||'全部系所')
- const scope=[title,s.level,s.college,s.group].filter(Boolean).join(' ／ ')
- const headers=['代碼','主修名稱',y-1+' 學年度',y+' 學年度','增減人數','增減百分比']
+ const detail=analysisLevel(s)
+ const scope=[title,s.level,s.college,s.group,detail+'彙整'].filter(Boolean).join(' ／ ')
+ const headers=['代碼',detail==='組別'?'主修名稱':detail,y-1+' 學年度',y+' 學年度','增減人數','增減百分比']
  const waiting=pendingChannels(reports,y)
- const data=compareNames.map((_,i)=>comparisonRows(groups,i,!s.channel,waiting))
+ const data=compareNames.map((_,i)=>comparisonRows(groups,i,!s.channel&&detail!=='管道',waiting,detail))
  const pending=data[2].at(-1)?.values[5]==='待產號'
  const hint=i=>i===2&&pending?'含待產號管道，保留快照數值，暫不計算相關增減。 '+comparisonHint:comparisonHint
  box.innerHTML='<summary>前一學年度比較　'+(y-1)+' → '+y+'</summary><div class="yc-tools"><div>'+compareNames.map((name,i)=>'<button type="button" data-metric="'+i+'">'+name+'</button>').join('')+'</div><button type="button" id="yc-download" '+(!groups.length?'disabled':'')+'>下載比較 Excel（3 張工作表）</button></div><p>'+esc(scope)+'　·　'+esc(stamp)+'</p><div class="yc-result" aria-live="polite"></div><p>'+comparisonHint+'</p>'
@@ -1087,7 +1109,7 @@ function arModel(raw,all,sources,y,s,college,rounds,active,status){
   return {...e,part,...(part.length===raw.length?arTotal(part):{})}
  })
  const clean=d=>d.replace(/\([甲乙]\)$/,'')
- const admission=[...(insightSeries(sources,y,s,[]).get(y)?.values()||[])]
+ const admission=[...(insightSeries(sources,y,s,[],'名額池').get(y)?.values()||[])]
  const units=uniq(raw.map(r=>clean(r[1]))).map(name=>{
   const part=raw.filter(r=>clean(r[1])===name)
   const complete=part.length===all.filter(r=>clean(r[1])===name).length
