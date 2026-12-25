@@ -80,16 +80,24 @@ function trGrade(y,dept,grade,a){
 const trNo=(yr,lv)=>yr>=101&&yr<=103&&lv==='大三'
 const trStats=list=>[5,6,7].map(i=>list.length?sum(list,i):null)
 const trFmt=n=>n==null?'—':typeof n==='number'?n.toLocaleString('zh-TW'):esc(n)
-function transferAnalysis(rows,pool,selected,channels,f){
- const years=channels.map(r=>r.y),levels=f.eq?[f.eq]:[...trLevels,...(pool.some(r=>r[11]==='待確認')?['待確認']:[])]
- const at=(yr,lv)=>pool.filter(r=>r[0]===yr&&(!lv||r[11]===lv))
- const state=(yr,lv,list)=>trNo(yr,lv)?'未招生':!list.length?'待確認':sum(list,5)?'有報名':'報名 0 人'
+// Only the previous-year comparison may look outside the current year selection.
+const trDimensions=[[1,'dept'],[11,'eq'],[10,'grade'],[3,'group']]
+function transferAnalysis(rows,selected,years,f){
+ const filtered=trDimensions.some(([,k])=>f[k])
+ const levels=filtered?uniq(selected.map(r=>r[11])).sort():[...trLevels,...(selected.some(r=>r[11]==='待確認')?['待確認']:[])]
+ const at=(yr,lv)=>selected.filter(r=>r[0]===yr&&(!lv||r[11]===lv))
+ const state=(yr,lv,list)=>trNo(yr,lv)?'未招生':!list.length?(filtered?'無符合資料':'待確認'):sum(list,5)?'有報名':'報名 0 人'
  const annual=[],changes=[],units=[]
- const allYears=f.year?[+f.year]:years.slice().reverse()
+ const trend=years.map(yr=>{
+  const list=at(yr)
+  return [yr,list.length,...trStats(list)]
+ })
  for(const yr of years)for(const lv of levels){
-  const list=at(yr,lv),v=trStats(list),old=trStats(at(yr-1,lv))
+  const list=at(yr,lv)
+  if(filtered&&!list.length)continue
+  const prev=rows.filter(r=>r[0]===yr-1&&r[11]===lv&&trDimensions.every(([i,k])=>!f[k]||r[i]===f[k]))
+  const v=trStats(list),old=trStats(prev)
   annual.push([yr,lv,state(yr,lv,list),...v.map(x=>x??'—')])
-  if(!allYears.includes(yr))continue
   for(let i=0;i<3;i++){
    const diff=delta(v[i],old[i])
    changes.push([yr,lv,compareNames[i],old[i]??'—',v[i]??'—',diff??'—',old[i]&&diff!=null?(100*diff/old[i]).toFixed(2)+'%':'—',state(yr,lv,list)])
@@ -106,27 +114,33 @@ function transferAnalysis(rows,pool,selected,channels,f){
  const cards=levels.map(lv=>{
   const list=selected.filter(r=>r[11]===lv)
   const values=trStats(list)
-  const label=lv==='大二'?'大二 · 含舞蹈五年級':lv==='大三'?'大三 · 含舞蹈六年級':'年級待確認'
+  const actual=uniq(list.map(r=>r[10]))
+  const label=lv==='待確認'?'年級待確認':actual.length===1?actual[0]+' · '+lv:lv+(actual.length>1?' · '+actual.join('、'):'')
   return '<article><b>'+label+'</b><strong>'+(list.length?trFmt(values[0])+' 人次':state(+f.year,lv,list))+'</strong>報名 ／ 繳費 ／ 產號　'+values.map(trFmt).join(' ／ ')+'</article>'
  }).join('')
  const colors=['#294e73','#128073','#ba7518','#857496']
  const axis=['全部',...levels]
  const data=years.map(yr=>axis.map((lv,i)=>trStats(at(yr,i?lv:null))[0]))
- const max=Math.max(1,...data.map(t=>t[0]||0))
- const x=i=>52+i*655/Math.max(1,years.length-1),h=v=>185-150*v/max
- let svg='<svg viewBox="0 0 748 370" role="img" aria-label="歷年報名趨勢及相當年級分布">'
+ const max=2*Math.max(1,...data.map(t=>Math.ceil(t[0]/2)))
+ const x=i=>years.length===1?380:52+i*655/Math.max(1,years.length-1),h=v=>185-150*v/max
+ let svg='<svg viewBox="0 0 748 '+(years.length===1?223:370)+'" role="img" aria-label="'+(years.length===1?years[0]+' 學年度報名人次':'歷年報名趨勢')+'及相當年級分布">'
  for(const n of [0,0.5,1])svg+='<path d="M46 '+h(max*n)+'H727" stroke="#dce6e5"/><text x="40" text-anchor="end" y="'+(h(max*n)+4)+'">'+Math.round(max*n)+'</text>'
  axis.forEach((lv,j)=>{
   data.forEach((t,i)=>{
    const v=t[j],prev=data[i-1]?.[j]
-   if(v==null)return
+   if(v==null||(!j&&(levels.length===1||years.length===1)))return
    if(prev!=null&&years[i-1]+1===years[i])svg+='<path fill="none" stroke="'+colors[j]+'" stroke-width="2" '+(!j?'stroke-dasharray="4 3"':'')+' d="M'+x(i-1)+' '+h(prev)+'L'+x(i)+' '+h(v)+'"/>'
    const tip='<title>'+years[i]+' 年 '+lv+' 報名 '+v+'</title>'
-   svg+='<circle cx="'+x(i)+'" cy="'+h(v)+'" r="'+(j?3:5)+'" fill="'+colors[j]+'">'+tip+'</circle>'
+   if(years.length>1)svg+='<circle cx="'+x(i)+'" cy="'+h(v)+'" r="'+(j?3:5)+'" fill="'+colors[j]+'">'+tip+'</circle>'
+   if(years.length===1){
+    const bx=374+(j-1-(levels.length-1)/2)*130
+    svg+='<rect x="'+(bx-34)+'" y="'+h(v)+'" width="68" height="'+(185-h(v))+'" fill="'+colors[j]+'">'+tip+'</rect><text x="'+bx+'" y="'+(h(v)-8)+'" text-anchor="middle">'+v+'</text><text x="'+bx+'" y="206" text-anchor="middle">'+lv+'</text>'
+    return
+   }
    if(j)svg+='<rect x="'+(x(i)-10)+'" y="'+(342-107*t.slice(1,j+1).reduce((a,b)=>a+b,0)/max)+'" width="20" height="'+107*v/max+'" fill="'+colors[j]+'">'+tip+'</rect>'
   })
  })
- years.forEach((yr,i)=>{svg+='<text text-anchor="middle" x="'+x(i)+'" y="207">'+yr+'</text><text text-anchor="middle" x="'+x(i)+'" y="360">'+yr+'</text>'})
+ if(years.length>1)years.forEach((yr,i)=>{svg+='<text text-anchor="middle" x="'+x(i)+'" y="207">'+yr+'</text><text text-anchor="middle" x="'+x(i)+'" y="360">'+yr+'</text>'})
  svg+='</svg>'
  const heat=levels.map(lv=>'<div><b>'+lv+'</b>'+annual.filter(r=>r[1]===lv).map(([yr,,status,v])=>'<button type="button" data-tr-year="'+yr+'" title="'+yr+' '+lv+' '+status+'" class="'+(v==='—'?(status==='未招生'?'off':'na'):v?'yes':'zero')+'">'+yr+'<br>'+(v==='—'?status:v)+'</button>').join('')+'</div>').join('')
  const sheets=[
@@ -134,8 +148,14 @@ function transferAnalysis(rows,pool,selected,channels,f){
  {name:'前一學年度比較',headers:['學年度','大學相當年級','項目','前一年','本年','增減','增減率','本年狀態'],rows:changes},
  {name:'系所倍率',headers:['學年度','系所','大學相當年級','報名','已繳費','已產出准考證號','名額','報名倍率'],rows:units.map(r=>r.slice(0,-1))}]
  const grid=(s,editable)=>'<div class="tr-grid" tabindex="0"><table><thead><tr>'+s.headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map((r,i)=>'<tr>'+r.map((v,j)=>'<td>'+(editable&&j===6&&units[i][8]?'<button type="button" data-seat="'+i+'">'+(v==='—'?'填名額':v)+'</button>':trFmt(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
- const html='<div class="tr-cards">'+cards+'</div><section class="tr-stats"><h3>報名趨勢與年級分布</h3><p>'+axis.map((v,i)=>'<b style="color:'+colors[i]+'">● '+v+'</b>').join('　')+'　依目前篩選跨年度比較，缺資料不連線。</p><div class="tr-lines">'+svg+'</div><h3>歷年招生狀態</h3><p>綠色為報名人次，金色 0 表示快照中無人報名。未招生與資料待確認不計增減。</p><div class="tr-heat">'+heat+'</div><details open><summary>前一學年度比較</summary>'+grid(sheets[1])+'</details><details open><summary>系所比較與報名倍率</summary><p>依年度、系所和相當年級登錄轉學考名額。未填名額、僅篩選部分組別或年級未明時不計倍率。</p>'+grid(sheets[2],true)+'</details></section>'
- return {html,sheets,units}
+ const legend=axis.map((v,i)=>!i&&(levels.length===1||years.length===1)?'':'<b style="color:'+colors[i]+'">● '+v+'</b>').join('　')
+ const html='<div class="tr-cards">'+cards+'</div><section class="tr-stats"><h3>報名趨勢與年級分布</h3><p>'+legend+'　'+(f.year?f.year+' 學年度報名人次，選「全部」可查看歷年趨勢。':'依目前篩選跨年度比較，缺資料不連線。')+'</p><div class="tr-lines'+(years.length===1?' tr-single':'')+'">'+svg+'</div><h3>歷年招生狀態</h3><p>綠色為報名人次，金色 0 表示快照中無人報名。未招生與資料待確認不計增減。</p><div class="tr-heat">'+heat+'</div><details open><summary>前一學年度比較</summary>'+grid(sheets[1])+'</details><details open><summary>系所比較與報名倍率</summary><p>依年度、系所和相當年級登錄轉學考名額。未填名額、僅篩選部分組別或年級未明時不計倍率。</p>'+grid(sheets[2],true)+'</details></section>'
+ const scope=trDimensions.map(([i])=>transferHeaders[i])
+ const values=trDimensions.map(([,k])=>f[k]||'全部')
+ const filters=scope.map((h,i)=>'篩選 · '+h)
+ const reports=sheets.map(sheet=>({...sheet,headers:[...sheet.headers,...filters],rows:sheet.rows.map(r=>[...r,...values])}))
+ reports.push({name:'報名趨勢與總覽',headers:['學年度','系組筆數','報名','已繳費','已產出准考證號','繳費率','准考證號產出率',...filters],rows:trend.map(([yr,n,a,b,z])=>[yr,n,a,b,z,pct(b,a),pct(z,a),...values])})
+ return {html,sheets:reports,units,trend}
 }
 function transferSheet(data,legacy=false){
  const rows=data.reports.filter(isTransfer).sort((a,b)=>b.y-a.y).flatMap(({y,c,rows})=>{
@@ -161,18 +181,19 @@ function drawTransfers(){
  if(!years.includes(f.year))f.year=''
  const select=(k,label,opts)=>'<label>'+label+'<select id="tr-'+k+'" data-filter="'+k+'"><option value="">全部</option>'+
  opts.map(v=>'<option value="'+esc(v)+'" '+(f[k]===v?'selected':'')+'>'+esc(k==='eq'&&v==='大二'?'大二（含舞蹈五年級）':k==='eq'&&v==='大三'?'大三（含舞蹈六年級）':v)+'</option>').join('')+'</select></label>'
- let controls=select('year','學年度',years.slice().reverse()),pool=rows
- for(const [i,k] of [[11,'eq'],[1,'dept'],[10,'grade'],[3,'group']]){
- const opts=uniq(pool.map(r=>r[i])).sort((a,b)=>a.localeCompare(b,'zh-TW',{numeric:true}))
- if(!opts.includes(f[k]))f[k]=''
- controls+=select(k,transferHeaders[i],opts)
- if(f[k])pool=pool.filter(r=>r[i]===f[k])
+ let controls=select('year','學年度',years.slice().reverse())
+ let selected=rows.filter(r=>!f.year||r[0]===+f.year)
+ const cleared=[]
+ for(const [i,k] of trDimensions){
+  const opts=uniq(selected.map(r=>r[i])).sort((a,b)=>a.localeCompare(b,'zh-TW',{numeric:true}))
+  if(f[k]&&!opts.includes(f[k])){cleared.push(transferHeaders[i]+'「'+f[k]+'」');f[k]=''}
+  controls+=select(k,transferHeaders[i],opts)
+  if(f[k])selected=selected.filter(r=>r[i]===f[k])
  }
- const selected=pool.filter(r=>!f.year||r[0]===+f.year)
- const trend=channels.map(r=>{
- const list=pool.filter(row=>row[0]===r.y)
- return [r.y,list.length,...[5,6,7].map(i=>sum(list,i))]
- })
+ const filtered=trDimensions.some(([,k])=>f[k])
+ const displayYears=f.year?[+f.year]:filtered?uniq(selected.map(r=>r[0])).sort((a,b)=>a-b):channels.map(r=>r.y)
+ const analysis=transferAnalysis(rows,selected,displayYears,f)
+ const {trend}=analysis
  const max=Math.max(1,...trend.map(t=>t[2]))
  const chart=trend.map(([y,n,a,b,z])=>{
  const label=y+' 學年度 '+(n?'報名 '+a+'、已繳費 '+b+'、已產出准考證號 '+z:'無符合明細')
@@ -182,16 +203,18 @@ function drawTransfers(){
  const metrics=[['報名人次',a],['已繳費',b],['已產出准考證號',z],['繳費率',pct(b,a)],['准考證號產出率',pct(z,a)]]
  const table=selected.slice()
  if(transferSort>=0)table.sort((r,s)=>transferDir*String(r[transferSort]).localeCompare(String(s[transferSort]),'zh-TW',{numeric:true}))
- const analysis=transferAnalysis(rows,pool,selected,channels,f)
  const order=[0,1,10,11,12,3,4,5,6,7,13,2,8,14,9]
  const th=order.map(i=>'<th scope="col" aria-sort="'+(i!==transferSort?'none':transferDir>0?'ascending':'descending')+'"><button data-tr-sort="'+i+'">'+transferHeaders[i]+(i===transferSort?(transferDir>0?' ↑':' ↓'):'')+'</button></th>').join('')
- const missing=channels.filter(r=>!r.rows.length).map(r=>r.y)
+ const missing=channels.filter(r=>displayYears.includes(r.y)&&!r.rows.length).map(r=>r.y)
  const title=(f.year?f.year+' 學年度':'歷年')+'轉學考'
+ const scope=trDimensions.map(([,k])=>f[k]).filter(Boolean).join(' ／ ')
  root.innerHTML='<div class="ep"><header><div><small>R009　／　獨立統計 · 不計入新生招生及年度結算</small><h2>'+title+'</h2></div><div><button id="tr-reset">重設</button><button id="tr-export" '+(!table.length?'disabled':'')+'>匯出目前篩選</button><button id="tr-print">列印</button></div></header>'+
  '<div class="ep-controls">'+controls+'</div>'+
+ (cleared.length?'<p role="status" class="ep-warn">目前條件不含 '+esc(cleared.join('、'))+'，已將該篩選重設為全部。</p>':'')+
+ (scope?'<p class="tr-scope">'+esc(title+' ／ '+scope)+'</p>':'')+
  (selected.length?'<div class="ep-kpi">'+metrics.map(([k,v])=>'<div>'+k+'<strong>'+v.toLocaleString()+'</strong></div>').join('')+'</div>':'<p class="ep-warn">此條件沒有系組明細，無法計算人數。</p>')+
  '<p>'+(missing.length?missing.join('、')+' 學年度原表無系組明細。':'')+'101–103 學年度僅招大二。106 學年度傳統音樂學系未標年級的 5 筆列入大二。舞蹈五、六年級分別相當於大二、大三。原表年級及組別另列。</p>'+analysis.html+
- '<h3>歷年趨勢</h3><p>依系所、年級及組別篩選。點選年度查看明細，再按一次回到歷年。</p><div class="ep-chart">'+chart+'</div>'+
+ '<h3>'+(f.year?f.year+' 學年度報名、繳費及產號':'歷年趨勢')+'</h3><p>依系所、年級及組別篩選。點選年度查看明細，再按一次回到歷年。</p><div class="ep-chart">'+chart+'</div>'+
  '<div class="tr-key"><span>報名</span><span>已繳費</span><span>已產出准考證號</span></div>'+
  '<h3>系組明細 · '+table.length+' 筆</h3><div class="ep-scroll" tabindex="0" aria-label="轉學考系組明細"><table><thead><tr>'+th+'</tr></thead><tbody>'+table.map(r=>'<tr>'+order.map(i=>'<td>'+esc(r[i])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'
  const render=id=>{drawTransfers();$(id)?.focus({preventScroll:true})}
@@ -212,7 +235,7 @@ function drawTransfers(){
  if(t.id==='tr-export'){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([ctx().xlsx([{name:'轉學考篩選',headers:transferHeaders,rows:table},...analysis.sheets])]))
- a.download=title+'明細.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ a.download=(title+(scope?'_'+scope.replace(/[\\/:*?"<>|／]/g,'_'):'')).slice(0,145)+'明細.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  }
  if(f.year){

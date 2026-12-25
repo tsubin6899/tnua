@@ -301,3 +301,7 @@ body.night #transfers th{background:#14273d;color:#fff}
 #applications .ia-breakdown h4{border-left:3px solid #b98d48;padding-left:10px;font-size:16px}
 #applications .ia-breakdown td:not(:first-child){min-width:120px;width:21%;font-variant-numeric:tabular-nums}
 #applications .ia-breakdown .ia-track{margin-top:6px}
+#transfers .tr-scope{color:var(--nv-active);font-weight:700;overflow-wrap:anywhere}
+#transfers .tr-single svg{min-width:0;width:100%;max-width:820px;display:block;margin:auto;font-size:16px}
+#transfers .ep-chart button:only-child{max-width:220px;margin:auto}
+@media(max-width:650px){#transfers .tr-single svg{font-size:25px}}
