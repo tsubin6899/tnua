@@ -282,3 +282,18 @@ body.night #transfers th{background:#14273d;color:#fff}
 #daily #dc-options .dc-scroll input{margin:0;width:18px;height:18px}
 #daily .dc-scroll tbody tr:hover td{background:#3e97891a}
 @media(max-width:600px){#daily .dc-scroll th:first-child{max-width:120px}#daily .dy-picker:has(.dc-scroll){padding:8px}}
+#dr-studio .dy-plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#dr-studio .dy-panel{min-width:0;position:relative;padding-top:16px}
+#dr-studio .dy-panel+.dy-panel{border-left:1px solid var(--nv-edge)}
+#dr-studio .dy-panel h4{margin:0 104px 0 18px;padding-left:10px;border-left:3px solid #159183;font-size:16px;line-height:32px;color:var(--nv-ink)}
+#dr-studio .dy-panel+.dy-panel h4{border-color:#c89a4e}
+#main #dr-studio .dy-panel .nv-zoom{position:absolute;right:12px;top:-32px;margin:0}
+#daily #dr-studio .dy-stage .dr-scroll{padding:6px 6px 10px}
+#daily #dr-studio .dy-chart text{font-size:15px}
+#daily #dr-studio .dy-tip{font-size:12px;padding:6px 10px;line-height:1.35;max-height:none;z-index:3}
+@media(max-width:760px){
+ #dr-studio .dy-plots{grid-template-columns:minmax(0,1fr)}
+ #dr-studio .dy-panel+.dy-panel{border-left:0;border-top:1px solid var(--nv-edge)}
+ #daily #dr-studio .dy-chart text{font-size:17px}
+ #dr-studio .dy-panel h4{font-size:15px;margin-left:10px}
+}

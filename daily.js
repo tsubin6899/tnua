@@ -162,35 +162,64 @@ function exportDaily(allRows,scope,byDept,cross){
  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
 function drawComparison(rows,count,metric,c,d,limit,get,schoolYear){
- const byDept=schoolYear!=null,unit=schoolYear==='cross'?'年度與系所組合':byDept?'系所':'年度',tint=byDept?'deptTint':'dyTint'
- const peak=Math.max(...rows.map(r=>Math.max(...r.values)))
- const scale=10**Math.floor(Math.log10(Math.max(1,peak/5)))
- const step=[1,1.5,2,2.5,3,4,5,6,8,10].map(v=>Math.ceil(v*scale)).find(v=>v*5>=peak)
- const width=Math.max(850,110+count*58)
- const x=i=>count===1?width/2:72+i*(width-125)/(count-1),y=v=>302-50*v/step
+ const byDept=schoolYear!=null,unit=schoolYear==='cross'?'年度與系所組合':byDept?'系所':'年度'
  const host=get('studio')
  const cross=schoolYear==='cross'
  const scope=cross?`跨年度 · ${c} · ${rows.length} 組 · ${limit}`:byDept?`${schoolYear} 學年度 · ${c} · ${rows.length} 個系所 · ${limit}`:`${c} · ${d||'全部系所'} · ${rows.map(r=>r.key).join('、')} 學年度 · ${limit}`
  get('export').onclick=()=>exportDaily(rows,scope,byDept,cross)
- host.innerHTML=`<div class="dy-summary"></div><div class="dy-stage"><div class="dr-scroll" tabindex="0"><svg class="dy-chart" role="img" aria-label="${byDept?"系所":"歷年"}每日${metric}人次，詳細數字見下表" viewBox="0 0 ${width} 350" style="min-width:${width}px;width:100%;height:auto">
+ host.innerHTML=`<div class="dy-summary"></div><div class="dy-plots"></div>
+ <div class="dy-legend">${rows.map(r=>`<button type="button" data-year="${esc(r.key)}" aria-pressed="false">${esc(r.label)}</button>`).join('')}</div>
+ <p>點選圖例可切換重點${unit}，移到圖上或輕觸查看當天人次。Excel 依上方勾選的${unit}匯出每日新增與累計。</p>`
+ const buttons=[...host.querySelectorAll('.dy-legend button')]
+ const trs=[...get('lines').querySelectorAll('tbody tr')]
+ const selectors=(byDept?[metric]:['新增','累計']).map(kind=>{
+  const panel=document.createElement('div')
+  panel.className='dy-panel'
+  host.querySelector('.dy-plots').append(panel)
+  const series=byDept?rows:rows.map(r=>{
+   let sum=0
+   return {...r,values:kind==='新增'?r.raw:r.raw.map(v=>sum+=v)}
+  })
+  return comparisonPlot(panel,series,count,kind,byDept)
+ })
+ function focusSeries(j){
+  const r=rows[j],top=Math.max(...r.raw),k=r.raw.indexOf(top)
+  if(!byDept)yearState.focused=r.key
+  host.querySelector('.dy-summary').innerHTML=`<div><small>${byDept?'每日'+metric:'歷年同期'}　／　${rows.length} 個${unit}</small><strong>${esc(r.label)}</strong></div><div><small>期間合計</small><strong>${fmt(r.total)} 人次</strong></div><div><small>單日新增高峰${top?' · 第 '+(k+1)+' 天':''}</small><strong>${fmt(top)} 人次</strong></div>`
+  buttons.forEach((button,i)=>{
+   button.style.setProperty('--line',rows[i].color)
+   button.setAttribute('aria-pressed',String(i===j))
+   trs[i].classList.toggle('dy-focus',i===j)
+  })
+  selectors.forEach(select=>select(j))
+ }
+ buttons.forEach((button,i)=>button.onclick=()=>focusSeries(i))
+ focusSeries(byDept?0:Math.max(0,rows.findIndex(r=>r.key===yearState.focused)))
+}
+function comparisonPlot(panel,rows,count,metric,byDept){
+ const tint=byDept?'deptTint':metric==='新增'?'dyDayTint':'dySumTint'
+ const peak=Math.max(...rows.map(r=>Math.max(...r.values)))
+ const scale=10**Math.floor(Math.log10(Math.max(1,peak/5)))
+ const step=[1,1.5,2,2.5,3,4,5,6,8,10].map(v=>Math.ceil(v*scale)).find(v=>v*5>=peak)
+ const width=byDept?Math.max(850,110+count*58):Math.max(480,90+count*34)
+ const x=i=>count===1?width/2:72+i*(width-125)/(count-1),y=v=>302-50*v/step
+ panel.innerHTML=`${byDept?'':'<h4>每日'+metric+'報名人數</h4>'}<div class="dy-stage"><div class="dr-scroll" tabindex="0"><svg class="dy-chart" role="img" aria-label="${byDept?"系所":"歷年"}每日${metric}人次，詳細數字見下表" viewBox="0 0 ${width} 350" style="min-width:${byDept?width:0}px;width:100%;height:auto">
  <defs><linearGradient id="${tint}" x2="0" y2="1"><stop stop-color="#12a899" stop-opacity=".19"/><stop offset="1" stop-color="#12a899" stop-opacity="0"/></linearGradient></defs>
  <text x="35" y="23">人次</text>
  ${Array.from({length:6},(_,i)=>`<path d="M62 ${y(i*step)}H${width-30}" stroke="currentColor" opacity=".14" stroke-dasharray="${i?'4 5':'none'}"/><text x="32" y="${y(i*step)+4}">${fmt(i*step)}</text>`).join('')}
- ${Array.from({length:count},(_,i)=>`<text x="${x(i)}" y="330">第 ${i+1} 天</text>`).join('')}
- <path class="dy-area" fill="url(#${tint})"/>
- ${rows.map(r=>`<g data-series="${esc(r.key)}"><polyline points="${r.values.map((v,i)=>`${x(i)},${y(v)}`).join(' ')}" fill="none" stroke-linejoin="round"/>${r.values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="4"><title>${esc(r.label)} · 第 ${i+1} 天${metric} ${fmt(v)} 人次</title></circle>`).join('')}</g>`).join('')}
+ ${Array.from({length:count},(_,i)=>`<text x="${x(i)}" y="330">${byDept?"第 "+(i+1)+" 天":i+1}</text>`).join('')}
+ ${byDept?"":'<text x="24" y="330">日序</text>'}<path class="dy-area" fill="url(#${tint})"/>
+ ${rows.map(r=>`<g data-series="${esc(r.key)}"><polyline points="${r.values.map((v,i)=>`${x(i)},${y(v)}`).join(' ')}" fill="none" stroke-linejoin="round"/>${r.values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="4"><title>${esc(r.label)} · ${byDept?"第 "+(i+1)+" 天":i+1}${metric} ${fmt(v)} 人次</title></circle>`).join('')}</g>`).join('')}
  <path class="dy-rule" stroke="currentColor" opacity=".32" stroke-dasharray="4 3" />
- </svg></div><div class="dy-tip" hidden></div></div>
- <div class="dy-legend">${rows.map(r=>`<button type="button" data-year="${esc(r.key)}" aria-pressed="false">${esc(r.label)}</button>`).join('')}</div>
- <p>點選圖例可切換重點${unit}，移到圖上或輕觸查看當天人次。Excel 依上方勾選的${unit}匯出每日新增與累計。</p>`
- const svg=host.querySelector('svg'),tip=host.querySelector('.dy-tip'),rule=svg.querySelector('.dy-rule')
- const groups=[...svg.querySelectorAll('g')],buttons=[...host.querySelectorAll('button')]
- const trs=[...get('lines').querySelectorAll('tbody tr')]
+ </svg></div><div class="dy-tip" hidden></div></div>`
+ const svg=panel.querySelector('svg'),tip=panel.querySelector('.dy-tip'),rule=svg.querySelector('.dy-rule')
+ const groups=[...svg.querySelectorAll('g')]
+
  let active=0
  function select(j){
   active=j
-  const r=rows[j],top=Math.max(...r.raw),k=r.raw.indexOf(top)
-  host.querySelector('.dy-summary').innerHTML=`<div><small>每日${metric}　／　${rows.length} 個${unit}</small><strong>${esc(r.label)}</strong></div><div><small>期間合計</small><strong>${fmt(r.total)} 人次</strong></div><div><small>單日新增高峰${top?' · 第 '+(k+1)+' 天':''}</small><strong>${fmt(top)} 人次</strong></div>`
+  const r=rows[j]
+
   svg.querySelectorAll('stop').forEach(stop=>stop.setAttribute('stop-color',r.color))
   svg.querySelector('.dy-area').setAttribute('d',`M${x(0)} 302 `+r.values.map((v,i)=>`L${x(i)} ${y(v)}`).join(' ')+` L${x(r.values.length-1)} 302 Z`)
   groups.forEach((g,i)=>{
@@ -198,27 +227,25 @@ function drawComparison(rows,count,metric,c,d,limit,get,schoolYear){
    g.setAttribute('stroke',color);g.setAttribute('stroke-width',main?'3.8':'2.4')
    g.setAttribute('opacity',main?'1':'.9')
    g.querySelectorAll('circle').forEach(dot=>{dot.setAttribute('fill',main?'#fff':color);dot.setAttribute('r',main?'4.5':'2.4')})
-   buttons[i].style.setProperty('--line',color)
-   buttons[i].setAttribute('aria-pressed',String(main))
-   trs[i].classList.toggle('dy-focus',main)
+
   })
   if(groups[j+1])svg.insertBefore(groups[j+1],rule)
   svg.insertBefore(groups[j],rule)
   tip.hidden=true;rule.removeAttribute('d')
  }
- buttons.forEach((b,i)=>b.onclick=()=>select(i))
+
  function show(e){
   const rect=svg.getBoundingClientRect(),day=Math.max(0,Math.min(count-1,Math.round(((e.clientX-rect.left)*width/rect.width-72)*(count-1)/(width-125))))
   rule.setAttribute('d',`M${x(day)} 40V302`)
   tip.hidden=false
   tip.innerHTML=`<b>第 ${day+1} 天 · ${metric}人次</b>`+[...rows.slice(active,active+2),...rows.filter((r,i)=>i!==active&&i!==active+1)].map(r=>`<div>${esc(r.label)} <strong>${fmt(r.values[day])}</strong></div>`).join('')
-  const box=host.querySelector('.dy-stage').getBoundingClientRect()
+  const box=panel.querySelector('.dy-stage').getBoundingClientRect()
   tip.style.left=e.clientX-box.left>box.width/2?'8px':Math.max(8,box.width-tip.offsetWidth-8)+'px'
  }
  svg.onpointermove=e=>{if(e.pointerType!=='touch')show(e)};svg.onclick=show
  svg.onpointerleave=()=>{tip.hidden=true;rule.removeAttribute('d')}
  tip.onclick=svg.onpointerleave
- select(0)
+ return select
 }
 const yearState={options:{kind:'day',span:'0',limit:'all'},chosen:new Set()}
 const departmentStates=new Map()
@@ -263,7 +290,7 @@ function comparisonLines(history,c,d,n,state,schoolYear){
  const host=root.querySelector(byDept?'#dc-content':'#dr-years')
  const get=id=>host.querySelector('#'+prefix+'-'+id)
  host.innerHTML=`<div class="dy-head"><h3>${cross?"跨年度系所逐日比較":byDept?"系所逐日報名比較":"歷年逐日報名比較"}</h3><button type="button" id="${prefix}-export">↓　下載 Excel</button></div><p>${esc(c)} ｜ ${cross?'本管道全部有紀錄的學年度，按報名第 1 天對齊。點選年度或系所名稱可整欄或整列切換。— 表示沒有逐日紀錄。下方排名仍依上方學年度計算。':byDept?schoolYear+' 學年度 · 可複選本管道有逐日紀錄的系所。下方同期增減排名保留全部系所。':esc(d||'全部系所')+' · 以報名首日對齊，列出所選學年度及之前有紀錄的年度。系所以同名比對。'}</p>
- <div class="dy-tools"><label>統計方式<select id="${prefix}-kind"><option value="day">每日新增</option><option value="sum">每日累計</option></select></label>
+ <div class="dy-tools"><label>${byDept?"統計方式":"下方表格顯示"}<select id="${prefix}-kind"><option value="day">每日新增</option><option value="sum">每日累計</option></select></label>
  <label ${byDept?"hidden":""}>快速選取<select id="${prefix}-span"><option value="custom">自訂年度</option><option value="0">全部年度</option><option value="5">最近五個有資料年度</option><option value="3">最近三個有資料年度</option></select></label>
  <label>顯示期間<select id="${prefix}-limit"><option value="all">完整報名期</option><option value="to">觀察至第 ${n} 天</option></select></label></div>
  <fieldset class="dy-picker"><legend>比較${cross?"學年度與系所":byDept?"系所":"學年度"}</legend>
