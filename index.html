@@ -4669,7 +4669,7 @@ if(advanced){
   }
   function renderKpis(){
     const k=aggregate();const comp=ratio(k.applicants,k.quota),admit=hasNumber(k.admitted)?ratio(k.admitted,k.applicants):NaN,fill=hasNumber(k.adopted)?ratio(k.adopted,k.quota):NaN,vacancy=hasNumber(k.adopted)?Math.max(k.quota-k.adopted,0):NaN;
-    $('kApplicants').textContent=fmt(k.applicants);$('kQuota').textContent=fmt(k.quota);$('kAdmitted').textContent=fmt(k.admitted);$('kAdopted').textContent=fmt(k.adopted);$('kCompetition').textContent=mult(comp);$('kAdmitRate').textContent=pct(admit);$('kFill').textContent=pct(fill);$('kVacancy').textContent=fmt(vacancy);$('admittedFoot').textContent=STATUS_SCOPE_LABELS[state.status];$('adoptedFoot').textContent=k.missingAdopted?'待補，不納入比率':k.pending?'暫採最終線上報到':'正式註冊／報到';
+    $('kApplicants').textContent=k.rows.length?fmt(k.applicants):'—';$('kQuota').textContent=k.rows.length?fmt(k.quota):'—';$('kAdmitted').textContent=fmt(k.admitted);$('kAdopted').textContent=fmt(k.adopted);$('kCompetition').textContent=mult(comp);$('kAdmitRate').textContent=pct(admit);$('kFill').textContent=pct(fill);$('kVacancy').textContent=fmt(vacancy);$('admittedFoot').textContent=STATUS_SCOPE_LABELS[state.status];$('adoptedFoot').textContent=k.missingAdopted?'待補，不納入比率':k.pending?'暫採最終線上報到':'正式註冊／報到';
     $('fillCard').className='kpi '+(!Number.isFinite(fill)?'':fill<.9?'alert':'good');$('vacancyCard').className='kpi '+(!Number.isFinite(vacancy)?'':vacancy>0?'alert':'good');
     let title='目前篩選沒有可計算的年度總計';let text='可切換學年度／學制，或在下方加入年度總計資料。';
     if(k.quota){
@@ -4709,19 +4709,52 @@ if(advanced){
     return {tone:'good',label:'表現穩定',score};
   }
   function renderOverviewFunnel(){
-    const k=aggregate(),m=metricsFor(k),host=$('overviewFunnel');$('funnelScope').textContent=(state.department==='全部'?'目前篩選範圍':state.department)+'｜'+state.year+' 學年度；名額作為錄取與報到的到位基準。';
+    const k=aggregate(),m=metricsFor(k),host=$('overviewFunnel');$('funnelScope').textContent=[state.level,state.channel,state.college,state.department].filter(v=>v!=='全部').join(' · ')+'｜'+state.year+' 學年度；名額作為錄取與報到的到位基準。';
     if(!k.rows.length){host.innerHTML='<div class="chart-empty">目前篩選沒有可建立招生轉換漏斗的資料</div>';$('funnelSummary').textContent='請調整篩選條件。';return}
     const stages=[{label:'報名',value:m.applicants,color:COLORS.blue,detail:'競爭 '+mult(m.competition)},{label:'錄取',value:m.admitted,color:COLORS.purple,detail:'錄取率 '+pct(m.admitRate)},{label:'註冊報到',value:m.adopted,color:COLORS.teal,detail:'報到率 '+pct(m.fill)}],max=Math.max(...stages.map(stage=>Number.isFinite(stage.value)?stage.value:0),1),admissionGap=Number.isFinite(m.admitted)?m.quota-m.admitted:NaN,registrationGap=Number.isFinite(m.adopted)?m.quota-m.adopted:NaN;
     host.innerHTML='<div class="funnel-chart" role="list" aria-label="招生轉換階段">'+stages.map(stage=>{const width=Number.isFinite(stage.value)?Math.max(stage.value/max*100,stage.value?5:0):0;return '<div class="funnel-stage" role="listitem"><div class="funnel-label">'+stage.label+'</div><div class="funnel-track"><div class="funnel-fill" style="width:'+width.toFixed(1)+'%;background:'+stage.color+'">'+fmt(stage.value)+'</div></div><div class="funnel-value"><strong>'+fmt(stage.value)+'</strong>'+stage.detail+'</div></div>'}).join('')+'</div><div class="funnel-gaps"><span class="metric-chip">招生名額 <strong>'+fmt(m.quota)+'</strong></span><span class="metric-chip '+(admissionGap>0?'risk':'good')+'">錄取不足額 <strong>'+fmt(admissionGap)+'</strong></span><span class="metric-chip '+(registrationGap>0?'risk':'good')+'">註冊不足額 <strong>'+fmt(registrationGap)+'</strong></span></div>';
     const admissionLoss=m.applicants&&Number.isFinite(m.admitted)?1-m.admitted/m.applicants:NaN,registrationLoss=Number.isFinite(m.admitted)&&m.admitted&&Number.isFinite(m.adopted)?1-m.adopted/m.admitted:NaN;$('funnelSummary').textContent='報名至錄取流失 '+pct(admissionLoss)+'；錄取至註冊報到流失 '+pct(registrationLoss)+'。'+(k.missingAdopted?'註冊報到待補，未知值未當成 0。':k.pending?'本年度尚在進行中，註冊報到暫採目前可用數值。':'');
   }
   function renderHealthMatrix(){
-    const campus=allAnnual().filter(r=>r.year===state.year&&statusMatches(r));
-    navTable('nvLevels','overview','各學制年度總計（依學年度與資料狀態）',['學制','名額','報名','錄取','註冊報到'],campus.map(r=>[r.level,r.quota,r.applicants,r.admitted,r.adopted]));
-    const channelRows=allChannelDetails().filter(r=>r.year===state.year&&statusMatches(r)&&(r.level===state.level||state.level===GRADUATE_TOTAL_LEVEL&&['碩士班','博士班','碩士在職專班'].includes(r.level))&&(state.college==='全部'||state.college===r.college)&&departmentMatchesFilter(r.department)&&(state.channel==='全部'||state.channel===r.channel));
-    navTable('nvChannels','overview','招生管道與系所明細',['管道','系所','名額','報名','錄取','註冊報到'],channelRows.map(r=>[r.channel,r.department,r.quota,r.applicants,r.admitted,r.adopted]));
-    navTable('nvColleges','overview','學院與系所招生表現',['學院','系所','名額','報名','錄取','註冊報到'],selectedDetails().map(r=>[r.college,r.department,r.quota,r.applicants,r.admitted,r.adopted]));
-    let rows=aggregateDepartmentRows(selectedDetails()).map(row=>({...row,signal:healthSignal(row)}));const maxApplicants=Math.max(...rows.map(row=>row.applicants),1);
+    const details=selectedDetails(),k=aggregate();
+    const scope=[state.year+' 學年度',state.level,state.channel==='全部'?'全部管道':state.channel,state.college,state.department].filter(x=>x!=='全部').join(' · ');
+    const values=r=>[r.quota,r.applicants,r.admitted,r.adopted];
+    const headers=['名額','報名','錄取','註冊報到'];
+    const levelHeaders=['學制',...headers];
+    navTable('nvLevels','overview',esc(scope),levelHeaders,k.rows.length?[[state.level,...values(k)]]:[]);
+    function reference(id,title,columns,rows){
+      if(!rows.length)return;
+      const box=document.createElement('details'),label=document.createElement('summary');
+      label.textContent=title;
+      box.append(label);
+      const table=document.createElement('table');
+      [columns,...rows].forEach((cells,i)=>{
+        const tr=(i===0?table.createTHead():table.tBodies[0]||table.createTBody()).insertRow();
+        cells.forEach(v=>{const cell=document.createElement(i?'td':'th');cell.textContent=v??'—';tr.append(cell)});
+      });
+      box.append(table);$(id).append(box);
+    }
+    reference('nvLevels','參考｜全校各學制年度總計（僅依學年度與資料狀態）',levelHeaders,allAnnual().filter(r=>r.year===state.year&&statusMatches(r)).map(r=>[r.level,...values(r)]));
+    const allowed=state.level==='學士班'?UNDERGRAD_ALL_CHANNELS:GRADUATE_ALL_LEVELS.has(state.level)||state.level===GRADUATE_TOTAL_LEVEL?GRADUATE_ALL_CHANNELS:null;
+    const graduateAll=state.channel==='全部'&&state.level===GRADUATE_TOTAL_LEVEL;
+    const pool=graduateAll?[...allChannelDetails().filter(r=>r.channel!=='一般考試'),...graduateTotalChannelSourceRows('一般考試')]:allChannelDetails();
+    const channels=state.channel!=='全部'?details:pool.filter(r=>r.year===state.year&&statusMatches(r)&&(r.level===state.level||graduateAll&&GRADUATE_COMPONENT_LEVELS.has(r.level))&&(state.college==='全部'||state.college===r.college)&&departmentMatchesFilter(r.department));
+    const included=r=>state.channel!=='全部'||!allowed||allowed.has(r.channel);
+    const channelHeaders=['管道','系所',...headers],channelCells=r=>[r.channel,r.department,...values(r)];
+    const main=channels.filter(included);
+    navTable('nvChannels','overview','招生管道與系所明細 · '+esc(scope),channelHeaders,main.map(channelCells));
+    reference('nvChannels','另列管道（不併入目前總計）',channelHeaders,channels.filter(r=>!included(r)).map(channelCells));
+    navTable('nvColleges','overview','學院與系所招生表現 · '+esc(scope),['學院','系所',...headers],details.map(r=>[r.college,r.department,...values(r)]));
+    for(const [id,list] of [['nvChannels',main],['nvColleges',details]]){
+      if(!k.rows.length||!list.length)continue;
+      const subtotal=['quota','applicants','admitted','adopted'].map(key=>completeMetricSum(list,key));
+      if(subtotal.some((v,i)=>v!==values(k)[i])){
+        const note=document.createElement('p');
+        note.textContent='明細與總覽口徑有差異。'+headers.map((h,i)=>h+' '+fmt(subtotal[i])+'／'+fmt(values(k)[i])).join(' · ')+'（明細合計／總覽）';
+        $(id).querySelector('h3').after(note);
+      }
+    }
+    let rows=aggregateDepartmentRows(details).map(row=>({...row,signal:healthSignal(row)}));const maxApplicants=Math.max(...rows.map(row=>row.applicants),1);
     if(vizState.healthSort==='order')rows.sort((a,b)=>compareDepartments(a.department,b.department,state.level));
     else if(vizState.healthSort==='competition')rows.sort((a,b)=>b.competition-a.competition||compareDepartments(a.department,b.department,state.level));
     else if(vizState.healthSort==='fill')rows.sort((a,b)=>a.fill-b.fill||compareDepartments(a.department,b.department,state.level));
