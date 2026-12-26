@@ -392,10 +392,42 @@ function openShare(file){
 }
 window.importProgressExcel=openShare
 
+const compressedProgress='tnua:deflate:1:'
+function readProgressText(value){
+ if(!value.startsWith(compressedProgress))return value
+ const bytes=Uint8Array.from(atob(value.slice(compressedProgress.length)),c=>c.charCodeAt(0))
+ return new TextDecoder('utf-8',{fatal:true}).decode(pako.inflate(bytes))
+}
+function packProgress(text){
+ const bytes=pako.deflate(new TextEncoder().encode(text))
+ let binary=''
+ for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384))
+ const packed=compressedProgress+btoa(binary)
+ if(readProgressText(packed)!==text)throw Error('本機壓縮核對失敗，未更新。')
+ return packed
+}
+function writeProgress(text){
+ const packed=packProgress(text)
+ try{localStorage.setItem(cacheName,packed)}
+ catch(e){
+ if(e.name!=='QuotaExceededError')throw e
+ const previous=localStorage.getItem(sharedKey)
+ if(!localStorage.getItem(cacheName)&&previous===cached&&previous&&!previous.startsWith(compressedProgress)){
+ const smaller=packProgress(previous)
+ if(smaller.length<previous.length){
+ localStorage.setItem(sharedKey,smaller)
+ cached=smaller
+ try{localStorage.setItem(cacheName,packed);return}
+ catch(retry){if(retry.name!=='QuotaExceededError')throw retry}
+ }
+ }
+ throw Error('本機空間不足，原資料已保留，未寫入更新。')
+ }
+}
 function loadDevice(){
  const text=localStorage.getItem(cacheName)||localStorage.getItem(sharedKey)||''
  if(text===cached)return
- if(text)initialize(JSON.parse(text))
+ if(text)initialize(JSON.parse(readProgressText(text)))
  else{db=base=null;events=[];revision=0;annualRecords.setIssued([])}
  cached=text
 }
@@ -405,7 +437,7 @@ function storeDevice(payload,history){
  for(const entry of history)applyAdmissionBatch(probe,entry)
  if((localStorage.getItem(cacheName)||localStorage.getItem(sharedKey)||'')!==cached)throw Error('其他分頁已更新，請重新整理。')
  const text=JSON.stringify({...payload,history})
- localStorage.setItem(cacheName,text)
+ writeProgress(text)
 }
 function alignReportNames(batch,previous){
  if(!previous?.length)return
@@ -795,7 +827,7 @@ function owner(){
  save.disabled=true
  try{
  if(item.original!==cached)throw Error('資料已變更，請重新查詢。')
- await syncBackup(item.original||JSON.stringify({...item.source,history:legacyHistory}))
+ await syncBackup(readProgressText(item.original)||JSON.stringify({...item.source,history:legacyHistory}))
  if(item!==pending||item.token!==version||!save.isConnected||item.original!==cached)return
  storeDevice(item.source,item.history);feedback='已儲存在這個瀏覽器。';loadDevice();draw()
  }catch(e){review.textContent=e.message;save.disabled=false}
