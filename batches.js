@@ -8,7 +8,7 @@ function apply(db,b){
  check((source||fresh)&&c!=='test','未知招生項目')
  if(fresh)source={y,c,rows:[]}
  const reg=kind==='arrival'
- check(!reg||y===116,'正備取報到僅支援116學年度')
+ check(!reg||(Number.isInteger(y)&&y>=116&&y<=130),'正備取報到自116學年度開始支援')
  const key=y+'|'+c
  db.rounds??={'116|研究所碩博士班甄試':db.arrival}
  db.timestamps??={}

@@ -305,3 +305,15 @@ body.night #transfers th{background:#14273d;color:#fff}
 #transfers .tr-single svg{min-width:0;width:100%;max-width:820px;display:block;margin:auto;font-size:16px}
 #transfers .ep-chart button:only-child{max-width:220px;margin:auto}
 @media(max-width:650px){#transfers .tr-single svg{font-size:25px}}
+
+#ep-storage .ep-sync{background:#f6faf9;color:#1c4443;border:1px solid #b8d1cb;border-radius:14px;padding:clamp(12px,2vw,26px);min-width:0}
+.ep-sync h3{margin:0;font-size:20px}
+.ep-sync label{display:inline-grid;gap:5px;margin:0 10px 12px 0;max-width:100%}
+.ep-sync select{width:100%;padding:9px;border:1px solid #8badab;border-radius:7px;background:white;color:#183e3d}
+#ep-storage [data-sync=all]{background:#104f4b;color:white}
+#sync-results{overflow:auto;max-height:450px;margin-top:10px}
+#sync-results table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#sync-results td,#sync-results th{white-space:pre-line;text-align:left;min-width:90px;padding:10px;border-bottom:1px solid #cadbd7}
+#sync-results td:nth-child(3){min-width:230px}
+#sync-results th{position:sticky;top:0;background:#164e49;color:white}
+#sync-results .sync-error{color:#98381c}

@@ -313,7 +313,7 @@ async function readShare(file){
  }
  for(const [date,y,c,...row] of arrival){
  const key=keyOf(y,c)
- verify(dateOK(date)&&+y===116&&lookup.has(key))
+ verify(dateOK(date)&&+y>=116&&+y<=130&&lookup.has(key))
  ;(rounds[key]??=[]).push(row.slice(0,8));timestamps['arrival'+key]=date
  }
  for(const r of reports){
@@ -407,20 +407,44 @@ function storeDevice(payload,history){
  const text=JSON.stringify({...payload,history})
  localStorage.setItem(cacheName,text)
 }
-function requestLocal(action){
+function alignReportNames(batch,previous){
+ if(!previous?.length)return
+ const size=batch.kind==='applications'?3:2
+ const key=r=>JSON.stringify(r.slice(0,size).map(v=>v.trim().replace(/\s+/g,' ')))
+ const names=new Map(previous.map(r=>[key(r),r.slice(0,size)]))
+ if(names.size!==previous.length)throw Error('有同名系組，請核對對照表')
+ batch.rows=batch.rows.map(r=>names.has(key(r))?[...names.get(key(r)),...r.slice(size)]:r)
+}
+async function syncBackup(text){
+ if(!text)return
+ await new Promise((resolve,reject)=>{
+ const request=indexedDB.open('tnua-admissions-local-backup',1)
+ request.onupgradeneeded=()=>request.result.createObjectStore('previous')
+ request.onerror=request.onblocked=()=>reject(Error('本機備份無法開啟，未更新。'))
+ request.onsuccess=()=>{
+ const database=request.result
+ const tx=database.transaction('previous','readwrite')
+ tx.objectStore('previous').put({time:new Date().toISOString(),text},cacheName)
+ tx.oncomplete=()=>{database.close();resolve()}
+ tx.onabort=()=>{database.close();reject(Error('本機備份失敗，未更新。'))}
+ }
+ })
+}
+function requestLocal(action,job=null,unified=false){
+ const protocol=unified?'160':'v2'
  const id=crypto.randomUUID()
  return new Promise((resolve,reject)=>{
  const stop=()=>{clearTimeout(timeout);window.removeEventListener('message',receive)}
  const receive=e=>{
- if(e.source!==window||e.origin!==location.origin||e.data?.type!=='tnua-result-v2'||e.data.id!==id)return
+ if(e.source!==window||e.origin!==location.origin||e.data?.type!=='tnua-result-'+protocol||e.data.id!==id)return
  stop()
  const r=e.data.result
  if(!r||r.error)reject(Error(r?.error||'本機工具未回應'))
  else resolve(r)
  }
- const timeout=setTimeout(()=>{stop();reject(Error('請確認已載入 EIP-Bridge 本機擴充功能，並重新整理本頁。'))},action==='applications'?65000:4500)
+ const timeout=setTimeout(()=>{stop();reject(Error(unified?'未連線，請重新載入 1.6.0 外掛。':'請確認已載入 EIP-Bridge 本機擴充功能，並重新整理本頁。'))},job?120000:action==='applications'?65000:4500)
  window.addEventListener('message',receive)
- window.postMessage({type:'tnua-read-v2',id,action,proof},location.origin)
+ window.postMessage({type:'tnua-read-'+protocol,id,action,proof,job},location.origin)
  })
 }
 const exam='研究所碩博士班(含碩士在職專班)'
@@ -615,15 +639,123 @@ function owner(){
  }
  logoutButton(root)
  const box=document.createElement('div')
- box.innerHTML='<p>請在同一個 Edge 設定檔開啟 <a target="_blank" rel="noopener noreferrer" href="https://eip3.tnua.edu.tw/">學校 EIP</a>，選定招生項目，開啟「各系報名人數統計表」或「正備取報到一覽表」。讀取前請確認頁面已載入完成。需要本機 EIP-Bridge。</p>'+
+ box.innerHTML='<p>單表讀取可使用 1.6.0 或舊版 EIP-Bridge。請先在後台開啟對應統計表。</p>'+
  (!db?'<button data-read="baseline">載入本機歷年資料</button> <label>或選取本機 progress.json <input id="ep-import-base" type="file" accept=".json"></label>':'')+
  ' <button data-read="applications">讀取目前報名管道</button> <button data-read="arrival">讀取目前報到一覽表</button><p id="ep-review" role="status"></p><button id="ep-save" disabled>確認儲存在本機</button>'
  root.append(box)
  const review=$('ep-review'),save=$('ep-save')
  let pending=null
+ const sync=document.createElement('section')
+ sync.className='ep-sync'
+ const channels=uniq((db||base)?.reports.filter(r=>r.y>=116&&r.c!=='test').map(r=>r.c)||[])
+ const years=uniq([116,...((db||base)?.reports||[]).filter(r=>r.y>=116).map(r=>r.y)]).sort((a,b)=>b-a)
+ sync.innerHTML='<h3>招生資料同步中心</h3><p id="sync-link" role="status">正在確認外掛連線…</p>'+
+ '<p>在同一個 Edge 登入 <a target="_blank" rel="noopener noreferrer" href="https://eip3.tnua.edu.tw/">學校 EIP</a>，開啟報名管理系統及招生試務（管理員）。請先將報名後台切到指定年度，更新時請勿操作後台。</p>'+
+ '<label>學年度 <select id="sync-year">'+years.map(y=>'<option>'+y+'</option>').join('')+'</select></label> '+
+ '<label>招生管道 <select id="sync-channel"><option value="">全部招生管道</option>'+channels.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label>'+
+ '<div><button data-sync="all">一鍵更新全部資料</button><button data-sync="applications">僅更新報名、繳費及准考證</button><button data-sync="arrival">僅更新正備取報到</button><button id="sync-check">檢查連線</button></div>'+
+ '<p>先核對差異，再確認儲存。未開放或核對失敗的項目會保留原資料。本操作不會結算。</p><div id="sync-results"></div>'
+ box.prepend(sync)
+ const cancel=document.createElement('button')
+ cancel.textContent='取消更新';cancel.disabled=true;save.after(cancel)
+ const results=$('sync-results'),link=$('sync-link'),yearInput=$('sync-year'),channelInput=$('sync-channel')
+ let integrated=false
+ const probe=async()=>{
+ try{
+ const status=await requestLocal('status',null,true)
+ integrated=true
+ link.textContent='本機外掛 '+status.version+'　報名後台 '+(status.applications?'已連線':'請登入並保留一個分頁')+'　報到後台 '+(status.arrival?'已連線':'請登入')
+ return status
+ }catch(e){integrated=false;link.textContent=e.message;return null}
+ }
+ $('sync-check').onclick=probe
+ probe()
+ const inputs=[...box.querySelectorAll('select,input,[data-read],[data-sync],#sync-check')]
+ function resetSync(){
+ pending=null;save.disabled=true;cancel.disabled=true
+ inputs.forEach(el=>el.disabled=false)
+ results.replaceChildren();review.textContent=''
+ }
+ cancel.onclick=()=>{++version;resetSync();review.textContent='已取消，未寫入本機。'}
+ yearInput.onchange=channelInput.onchange=resetSync
+ async function synchronize(mode){
+ const token=++version
+ resetSync()
+ const y=+yearInput.value,channel=channelInput.value
+ const active=()=>token===version&&valid()&&save.isConnected
+ inputs.forEach(el=>el.disabled=true);cancel.disabled=false
+ try{
+ if(shared()&&base?.rounds)throw Error('請先匯入含版本紀錄的完整 Excel。')
+ review.textContent='正在確認兩個後台的連線…'
+ const status=await probe()
+ if(!status)throw Error('請在 Edge 重新載入「北藝大招生資料本機更新」1.6.0，並重新整理網站。')
+ const original=cached
+ const source=base||(await requestLocal('baseline',null,true)).baseline
+ const history=db?[...events]:[...legacyHistory],before=history.length
+ const test=structuredClone(source)
+ history.forEach(e=>applyAdmissionBatch(test,e))
+ const names=channel?[channel]:uniq(test.reports.filter(r=>(r.y===y||r.y===116)&&r.c!=='test').map(r=>r.c))
+ const jobs=(mode==='all'?['applications','arrival']:[mode]).flatMap(kind=>names.map(c=>({kind,c,y})))
+ if(!jobs.length)throw Error('無可核對的管道，請確認歷年資料。')
+ const table=document.createElement('table')
+ table.innerHTML='<thead><tr><th>招生管道</th><th>項目</th><th>更新前 → 更新後（增減）</th><th>結果</th></tr></thead>'
+ const tbody=table.createTBody()
+ results.append(table)
+ let failed=0,same=0,skipped=0,arrivalOptions
+ for(const [i,job] of jobs.entries()){
+ if(!active())return
+ const {kind,c}=job,reg=kind==='arrival'
+ const tr=tbody.insertRow()
+ const cell=t=>{const td=tr.insertCell();td.textContent=t;return td}
+ cell(c);cell(reg?'報到':'報名')
+ const diff=cell('—'),out=cell('查詢中')
+ review.textContent=(i+1)+' / '+jobs.length+'　'+c+' · '+(reg?'正備取報到':'報名、繳費及准考證')
+ if(!status[kind]){out.textContent='後台未連線';failed++;continue}
+ if(reg&&arrivalOptions&&!arrivalOptions.includes(c)){out.textContent='未開放';skipped++;continue}
+ try{
+ const result=await requestLocal(kind,job,true)
+ if(!active())return
+ if(reg&&result.options?.length)arrivalOptions=result.options
+ if(result.skip){out.textContent=result.skip;skipped++;continue}
+ const b=result.batch
+ if(!b||b.kind!==kind||b.c!==c||b.y!==y)throw Error('年度或管道不符')
+ const old=reg?(test.rounds?.[y+'|'+c]??(y===116&&c===grad?test.arrival:null)):test.reports.find(r=>r.y===y&&r.c===c)?.rows
+ alignReportNames(b,old)
+ const labels=reg?['錄取','總報到','缺額','正取報到','備取名單']:['報名','繳費','已產出准考證號']
+ const lines=labels.map((label,j)=>{
+ const v=old?.length?sum(old,j+(reg?2:3)):null,n=b.tot[j]
+ return label+' '+(v??'—')+' → '+n+(v==null?'':'（'+signed(n-v)+'）')
+ })
+ if(old?.length&&JSON.stringify(old)===JSON.stringify(b.rows)){
+ const verify=structuredClone(test)
+ try{applyAdmissionBatch(verify,b)}catch(e){if(!e.message.includes('資料相同'))throw e}
+ out.textContent='無變動';same++
+ }else{
+ applyAdmissionBatch(test,b);history.push(b);out.textContent=b.rows.length+' 筆 · 待確認'
+ }
+ if(reg){
+ const prev=new Map((old||[]).map(r=>[JSON.stringify(r.slice(0,2)),r[7]]))
+ for(const row of b.rows){
+ const was=prev.get(JSON.stringify(row.slice(0,2)))||'—',now=row[7]||'—'
+ if(was!==now)lines.push(row[0]+' '+row[1]+' '+was+' → '+now)
+ }
+ }
+ diff.textContent=lines.join('\n')
+ }catch(e){out.textContent=e.message;out.className='sync-error';failed++}
+ }
+ if(!active())return
+ const count=history.length-before
+ review.textContent='待儲存 '+count+' 項，無變動 '+same+' 項，略過 '+skipped+' 項，失敗 '+failed+' 項。'+(count?'僅儲存核對成功的項目。':'未更動本機資料。')
+ if(original!==cached)throw Error('本機資料已更新，請重新查詢。')
+ if(count)pending={source,history,token,original}
+ save.disabled=!count
+ }catch(e){if(active())review.textContent=e.message}
+ finally{if(active()){inputs.forEach(el=>el.disabled=false);cancel.disabled=!pending}}
+ }
+ for(const b of sync.querySelectorAll('[data-sync]'))b.onclick=()=>synchronize(b.dataset.sync)
  const preview=async(action,file)=>{
  const token=++version
- pending=null;save.disabled=true;review.textContent='正在讀取本機資料…'
+ resetSync();review.textContent='正在讀取本機資料…'
  try{
  if(shared()&&base?.rounds)throw Error('舊版分享檔缺少原始版本，請先備份並改用含版本紀錄的完整 Excel。')
  let source=base,history=db?[...events]:[...legacyHistory]
@@ -633,12 +765,12 @@ function owner(){
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
  if(digest!=='e517780e9f5caf31ba806f29871a40d20ae40575f040dfdb4d905fcedfed1adf')throw Error('請選取原始 EIP-work/progress.json。')
  source=JSON.parse(new TextDecoder().decode(bytes))
- }else source=(await requestLocal('baseline')).baseline
+ }else source=(await requestLocal('baseline',null,integrated)).baseline
  }
  if(!valid()||version!==token||!save.isConnected)return
  let info='歷年 '+source.reports.length+' 組，'+source.reports.flatMap(r=>r.rows).length+' 筆系組，報到 '+source.arrival.length+' 筆。'
  if(action!=='baseline'){
- const {batch}=await requestLocal(action)
+ const {batch}=await requestLocal(action,null,integrated)
  if(!valid()||version!==token||!save.isConnected)return
  const test=structuredClone(source)
  for(const entry of history)applyAdmissionBatch(test,entry)
@@ -646,26 +778,33 @@ function owner(){
  const previous=test.reports.find(r=>r.y===batch.y&&r.c===batch.c)
  if(previous)info+=' 產號 '+previous.tot[2]+' → '+batch.tot[2]+'（'+signed(batch.tot[2]-previous.tot[2])+'）'
  }
+ alignReportNames(batch,action==='applications'?test.reports.find(r=>r.y===batch.y&&r.c===batch.c)?.rows:test.rounds?.[batch.y+'|'+batch.c])
  try{applyAdmissionBatch(test,batch);history.push(batch)}
  catch(e){if(!e.message.includes('資料相同'))throw e;info+='與現有數字相同，不新增版本。'}
  info+=' '+batch.y+' '+batch.c+' · '+batch.date+' · '+batch.rows.length+' 筆　'+(action==='applications'?'報名／繳費／已產出准考證號':'錄取／總報到／缺額／正取報到／備取名單')+' '+batch.tot.join('／')
  }
- pending={source,history};review.textContent=info;save.disabled=false
+ pending={source,history,token,original:cached};review.textContent=info;save.disabled=false;cancel.disabled=false
  }catch(e){if(token===version)review.textContent=e.message}
  }
  for(const b of box.querySelectorAll('[data-read]'))b.onclick=()=>preview(b.dataset.read)
  const input=$('ep-import-base')
  if(input)input.onchange=()=>{if(input.files.length)preview('baseline',input.files[0])}
- save.onclick=()=>{
+ save.onclick=async()=>{
+ const item=pending
+ if(!item||item.token!==version||!valid())return
+ save.disabled=true
  try{
- storeDevice(pending.source,pending.history);feedback='已儲存在這個瀏覽器。';loadDevice();draw()
- }catch(e){review.textContent=e.message}
+ if(item.original!==cached)throw Error('資料已變更，請重新查詢。')
+ await syncBackup(item.original||JSON.stringify({...item.source,history:legacyHistory}))
+ if(item!==pending||item.token!==version||!save.isConnected||item.original!==cached)return
+ storeDevice(item.source,item.history);feedback='已儲存在這個瀏覽器。';loadDevice();draw()
+ }catch(e){review.textContent=e.message;save.disabled=false}
  }
  if(db&&!shared()){
  const clear=document.createElement('button');clear.textContent='清除此瀏覽器的招生進度'
  clear.onclick=()=>{
  if(valid()&&confirm('將清除本瀏覽器的招生進度及歷次更新。若有需要請先匯出備份。原有自行填報資料與外部檔案會保留。')){
- localStorage.removeItem(cacheName);localStorage.removeItem(legacy);loadDevice();lock()
+ indexedDB.deleteDatabase('tnua-admissions-local-backup');localStorage.removeItem(cacheName);localStorage.removeItem(legacy);loadDevice();lock()
  }}
  root.append(clear)
  }
@@ -1370,7 +1509,7 @@ function draw(){
  const chosen=reports.filter(r=>r.y===y)
  const omitted=!reg&&y===116?db.reports.filter(r=>r.y===y&&legacy116.has(r.c)).reduce((n,r)=>n+r.rows.filter(row=>legacy116.get(r.c).has(String(row[0]))).length,0):0
  let controls=select('year','學年度',uniq(reports.map(r=>r.y)).reverse(),false)
- if(reg){if(![grad,'特殊選才','單獨招生'].includes(s.channel))s.channel=grad;controls+=select('channel','報到招生別',[grad,'特殊選才','單獨招生'],false)}
+ if(reg){const available=uniq([grad,exam,'特殊選才','單獨招生',...Object.keys(db.rounds||{}).filter(k=>k.startsWith(y+'|')).map(k=>k.split('|')[1])]);if(!available.includes(s.channel))s.channel=grad;controls+=select('channel','報到招生別',available,false)}
  else controls+=select('channel','招生項目',chosen.map(r=>r.c))
  const sources=chosen.filter(r=>!s.channel||r.c===s.channel)
  const youthNote=!reg&&sources.find(r=>r.youthNote)?.youthNote
