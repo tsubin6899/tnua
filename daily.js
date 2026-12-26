@@ -18,9 +18,101 @@ function validate(rows){
 }
 const load=()=>validate(JSON.parse(localStorage.getItem(key)||'[]'))
 const headers=n=>['學年度','招生別','系所','合計',...Array.from({length:n},(_,i)=>'第'+(i+1)+'天')]
+// 校方各年度簡章網路報名日期，月日含首尾。日序一對應開放日。
+const periods=new Map(),periodKey=key+'-periods',pk=(y,c)=>y+'|'+canon(c)
+function calendar(c,y,list){
+ for(const item of list.split(' ')){
+  if(item!=='-'){
+   const startYear=y+1911-(+item.slice(0,2)>=9?1:0)
+   const date=s=>startYear+'-'+s.slice(0,2)+'-'+s.slice(2)
+   periods.set(pk(y,c),[date(item.slice(0,4)),date(item.slice(4))])
+  }
+  y++
+ }
+}
+calendar('大學申請入學',102,'03120314 03120314 03180320 03090311 03080310 03200322 03200321 03230324 03230324 03240325 03230324 03210322 03200321 03240325')
+calendar('單獨招生',101,'11141121 11121119 11111118 11101117 11091116 11071114 11061113 11051112 11041111 11091118 11151124 11141123 11131122 11111120 11171126 11161125')
+calendar('研究所碩博士班暨碩士在職專班',101,'12231230 12201227 12161223 12151222 12141221 12121219 12111218 12101217 12091216 12071214 12061215 12051214 12041213 12021211 12011210 12071216')
+calendar('研究所碩博士班甄試',101,'10261028 10241026 10211023 10271029 10261028 10241026 10231025 10221024 10211023 10191023 10181022 10171021 10181023 10161021 10151020 10141019')
+calendar('轉學考',101,'05210523 05130516 05190522 05110514 05090512 04240427 05070510 05060509 05040507 05030506 05020505 05010504 05060509 05050508 05040508')
+calendar('舞蹈學系七年一貫制',101,'02060210 04150419 02120219 02240303 02220226 02130217 01220126 02180222 02100214 01110115 02140218 02130217 02190223 02170221 01120119 01110118')
+calendar('學校推薦甄試入學',102,'03040308')
+calendar('特殊選才',108,'11191121 11181120 10271030 10261101 10251031 10241030 10221028 10211027 10201027')
+calendar('學士後學士學位學程',104,'06240708 05300606 05010505 04300514 05130520')
+calendar('新住民(學士班)',110,'04260427 11081109 11071108 11061107 11041105 11031104 11021103')
+calendar('新住民(碩博士班)',111,'11091110 11081109 11071108 11051106 11031104 11021103')
+let overrides={}
+const span=([a,b])=>1+(Date.parse(b)-Date.parse(a))/86400000
+function validDates(y,p){
+ return Array.isArray(p)&&p.length===2&&p.every(s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().startsWith(s)&&[y+1910,y+1911].includes(+s.slice(0,4)))&&span(p)>0&&span(p)<=366
+}
+function period(y,c){
+ const k=pk(y,c),p=overrides[k]||periods.get(k)
+ return p?{dates:p,len:span(p),source:overrides[k]?'本機設定':canon(c)==='大學申請入學'?'全國第一階段報名':'招生簡章／校方公告'}:{dates:[],len:0,source:'日期待核對'}
+}
+const aggregate=r=>canon(r[1])==='大學申請入學'&&r.length===4
+const within=r=>r.slice(0,aggregate(r)?3:3+period(...r).len)
+const when=(p,i)=>new Date(Date.parse(p.dates[0])+86400000*i).toISOString().slice(0,10)
+function summary(y,c,d,audit){
+ const p=period(y,c),rows=records.filter(r=>r[0]===y&&canon(r[1])===c&&(!d||r[2]===d))
+ const days=rows.length?rows[0].length-3:0
+ const changes=[]
+ if(p.len)for(const [,,dept,...a] of rows)a.forEach((v,i)=>{if(i>=p.len&&v)changes.push([y,c,dept,i+1,when(p,i),v])})
+ const [raw,final,gap]=audit.lookup(y,c,d)
+ const onlyTotal=rows.length&&aggregate(rows[0])
+ const post=p.len&&days&&!onlyTotal?sum(changes.map(r=>r[5])):null
+ const status=onlyTotal?'僅單日彙總':!p.len?'日期待核對':days<p.len?'日表未滿全期':post?'截止後有異動':'已核對期間'
+ return {changes,info:[y,c,d||'全部系所',...(!p.len?['—','—']:p.dates),p.len||'—',days,post==null?null:raw-post,post,raw,final,gap,status,p.source]}
+}
+const auditHeader=['學年度','招生別','系所','開始日','截止日','正式天數','原始天數','期內已記錄','截止後異動','原始合計','EIP 最終','EIP − 原始','期間狀態','日期依據']
+const changeHeader=['學年度','招生別','系所','原始日序','推算日期','異動人次']
+function management(y,c,d,audit){
+ const p=period(y,c),{info}=summary(y,c,d,audit)
+ const all=[...new Map(records.map(([v,t])=>[pk(v,t),[v,canon(t)]])).values()].sort((a,b)=>b[0]-a[0]).map(([v,t])=>summary(v,t,'',audit))
+ const changes=all.flatMap(a=>a.changes)
+ get('periods').innerHTML=`<h3>報名期間管理 · ${y} 學年度 · ${esc(c)}</h3>
+ <p>依校方簡章或公告，首尾日均計入。請用上方選單切換年度與管道。調整適用整個管道，僅存本機，不改寫逐日原始資料或年度結算。</p>
+ <form class="dy-tools"><label>開始日 <input required type="date" value="${p.dates[0]||''}"></label><label>截止日 <input required type="date" value="${p.dates[1]||''}"></label><button class="btn">儲存期間</button><button class="btn secondary" type="button">還原校方設定</button></form>
+ <p role="status"></p>${table(auditHeader,[info.map(v=>v??'—')])}
+ <h3>截止後異動 · 全部年度與系所</h3><p>僅列截止後非零紀錄。日期按首日與原始日序推算，無法由日表判斷異動原因。EIP 差額不分攤至任何一天。</p>
+ ${changes.length?table(changeHeader,changes):'未發現已核對期間以外的非零紀錄。'}
+ <h3>全部管道 · 已有日期 ${all.filter(a=>a.info[3]!=='—').length} / ${all.length}</h3>
+ <p>單日彙入資料無法推定整段報名期。日期待核對者保留原始合計，暫不繪圖。日表不足時不補零、不算截止占比。</p>
+ ${table(auditHeader,all.map(a=>a.info.map(v=>v??'—')))}`
+ const form=get('periods').querySelector('form')
+ function save(pair){
+  const next={...overrides},k=pk(y,c)
+  if(pair&&!validDates(y,pair)){form.nextElementSibling.textContent='請確認學年度與起迄順序。';return}
+  if(pair)next[k]=pair
+  else delete next[k]
+  try{localStorage.setItem(periodKey,JSON.stringify(next))}catch{form.nextElementSibling.textContent='本機儲存失敗，原設定未變更。';return}
+  render()
+  get('periods').querySelector('[role=status]').textContent='已更新本機報名期間。'
+ }
+ form.onsubmit=e=>{e.preventDefault();save([...form.querySelectorAll('input')].map(el=>el.value))}
+ form.querySelector('[type=button]').onclick=()=>save(null)
+}
+
+const periodHeaders=['學年度','招生別','開始日','截止日','日期依據']
+function parsePeriods([head,...rows],daily){
+ const allowed=new Set(daily.map(r=>pk(r[0],r[1]))),seen=new Set(),custom={}
+ if(!head||!periodHeaders.every((h,i)=>head[i]===h))throw Error('報名期間欄位不完整')
+ for(const [y,c,a,b,source] of rows){
+  const k=pk(+y,c)
+  if(!allowed.has(k)||seen.has(k)||!validDates(+y,[a,b]))throw Error('請核對報名期間 '+y+' '+c)
+  seen.add(k)
+  custom[k]=source==='本機設定'||String(periods.get(k))!==String([a,b])?[a,b]:null
+ }
+ return custom
+}
 function sheets(){
  const rows=load()
- return rows.length?[{name:'逐日報名',headers:headers(Math.max(...rows.map(r=>r.length-3))),rows:rows.map(([y,c,d,...a])=>[y,c,d,sum(a),...a])}]:[]
+ const audit=compare(),all=[...new Map(rows.map(([y,c])=>[pk(y,c),[y,canon(c)]])).values()].map(([y,c])=>summary(y,c,'',audit))
+ const dates=all.filter(a=>a.info[3]!=='—').map(({info:r})=>[r[0],r[1],r[3],r[4],r[13]])
+ return rows.length?[{name:'逐日報名',headers:headers(Math.max(...rows.map(r=>r.length-3))),rows:rows.map(([y,c,d,...a])=>[y,c,d,sum(a),...a])},
+ ...(dates.length?[{name:'報名期間',headers:periodHeaders,rows:dates}]:[]),
+ {name:'逐日核對',headers:auditHeader,rows:all.map(a=>a.info)},
+ {name:'截止後異動',headers:changeHeader,rows:all.flatMap(a=>a.changes)}]:[]
 }
 function parse([h,...rows]){
  if(!rows.length||h.length<5||JSON.stringify(h)!==JSON.stringify(headers(h.length-4)))throw Error('逐日報名表頭或內容不完整')
@@ -31,6 +123,14 @@ function parse([h,...rows]){
  }))
 }
 function stage(updates,rows,mode){
+ if(rows.periodConfig){
+  const next={...overrides}
+  for(const [k,p] of Object.entries(rows.periodConfig)){
+   if(p)next[k]=p
+   else if(mode!=='merge')delete next[k]
+  }
+  updates.set(periodKey,JSON.stringify(next))
+ }
  let result=rows
  if(mode==='merge'){const map=new Map(load().map(r=>[id(r),r]));for(const r of rows)map.set(id(r),r);result=[...map.values()]}
  updates.set(key,JSON.stringify(validate(result)))
@@ -40,7 +140,7 @@ root.innerHTML=`<div class="panel-head"><div><h2>報名進度分析</h2>
 <label class="btn secondary">載入逐日 JSON<input class="sr-only" id="dr-file" type="file" accept=".json"></label></div>
 <div role="status" id="dr-note"></div>
 <div class="dr-filters">${[['y','學年度'],['c','招生別'],['d','系所或類別'],['n','觀察至'],['k','截止前區間']].map(([i,l])=>'<label>'+l+'<select id="dr-'+i+'"></select></label>').join('')}</div>
-<div id="dr-main"></div>`
+<p id="dr-range"></p><div id="dr-main"></div><section id="dr-periods"></section>`
 function choose(i,list,def){
  const el=get(i),old=el.value
  el.innerHTML=list.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('')
@@ -100,7 +200,7 @@ function reconciliation(audit,y,c,d){
  ${here.length?list(here):''}
  ${all.length?`<details><summary>歷年差異明細 · ${all.length} 項（${[...audit.flagged].sort((a,b)=>a-b).join('、')} 學年度）</summary>${list(all)}</details>`:''}</section>`
 }
-function exportDaily(allRows,scope,byDept,cross){
+function exportDaily(allRows,scope,byDept,cross,channel){
  const {zipStore,columnName:col,inlineCell:cell,formulaCell:formula}=window.TNUAXlsx
  const ns='http://schemas.openxmlformats.org/',rel=ns+'officeDocument/2006/relationships',ss=ns+'spreadsheetml/2006/main',draw=ns+'drawingml/2006/'
  const files=[],types=[]
@@ -115,6 +215,9 @@ function exportDaily(allRows,scope,byDept,cross){
  const size=cross?20:allRows.length
  const batches=Array.from({length:Math.ceil(allRows.length/size)},(_,i)=>allRows.slice(i*size,(i+1)*size))
  const names=batches.flatMap((_,i)=>['每日新增','每日累計'].map(name=>batches.length>1?name+' '+(i+1):name))
+ const audit=compare(),details=allRows.map(r=>summary(r.scopeYear,channel,r.scopeDept,audit))
+ const extra=[['期間與核對',auditHeader,details.map(a=>a.info)],['截止後異動',changeHeader,details.flatMap(a=>a.changes)]]
+ names.push(...extra.map(a=>a[0]))
  links('_rels/.rels',[['officeDocument','xl/workbook.xml']])
  links('xl/_rels/workbook.xml.rels',[...names.map((_,i)=>['worksheet','worksheets/sheet'+(i+1)+'.xml']),['styles','styles.xml']])
  add('xl/workbook.xml',`<workbook xmlns="${ss}" xmlns:r="${rel}"><sheets>${names.map((v,i)=>`<sheet name="${v}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`,'spreadsheetml.sheet.main')
@@ -126,11 +229,17 @@ function exportDaily(allRows,scope,byDept,cross){
  <cellXfs count="8">${styles.map(([font,fill],i)=>`<xf numFmtId="${i>=4?3:0}" fontId="${font}" fillId="${fill}" borderId="0" xfId="0" applyAlignment="1" applyFill="1" applyFont="1" applyNumberFormat="1"><alignment horizontal="${i===1||i===2?'left':'center'}" vertical="center" wrapText="1"/></xf>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,'spreadsheetml.styles')
  const days=Math.max(...allRows.map(r=>r.raw.length))
  names.forEach((name,index)=>{
+  if(index>=names.length-extra.length){
+   const [,header,items]=extra[index-names.length+extra.length]
+   const body=[header,...items].map((row,i)=>'<row r="'+(i+1)+'" ht="25" customHeight="1">'+row.map((v,j)=>cell(col(j)+(i+1),v,i?4+i%2:3)).join('')+'</row>').join('')
+   add('xl/worksheets/sheet'+(index+1)+'.xml','<worksheet xmlns="'+ss+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="3" width="42" customWidth="1"/><col min="4" max="14" width="22" customWidth="1"/></cols><sheetData>'+body+'</sheetData></worksheet>','spreadsheetml.worksheet')
+   return
+  }
   const rows=batches[Math.floor(index/2)],end=Math.max(9,rows.length)
   const id=index+1,first=22,i=index%2
   const data=rows.map(r=>{let v=0;return r.raw.map(x=>i?v+=x:x)})
   const row=(k,h,cells)=>`<row r="${k}" ht="${h}" customHeight="1">${cells}</row>`
-  let body=row(1,36,cell('A1',`   ${name}報名人次   ｜   ${cross?"跨年度系所比較":byDept?"系所比較":"歷年同期"}`,1))+row(2,36,cell('A2','   '+scope,2))+row(3,28,cell('A3','   國立臺北藝術大學   ／   依報名日序對齊，空白表示無紀錄。僅採原始逐日資料，不含 EIP 差額。',2))
+  let body=row(1,36,cell('A1',`   ${name}報名人次   ｜   ${cross?"跨年度系所比較":byDept?"系所比較":"歷年同期"}`,1))+row(2,36,cell('A2','   '+scope,2))+row(3,28,cell('A3','   國立臺北藝術大學   ／   依報名日序對齊，空白表示無紀錄。僅列期內紀錄，另表核對全期及 EIP。',2))
   body+=row(21,byDept?68:28,['報名日',...rows.map(r=>r.label)].map((v,j)=>cell(col(j)+'21',v,3)).join(''))
   for(let j=0;j<days;j++){
    const k=first+j
@@ -166,7 +275,7 @@ function drawComparison(rows,count,metric,c,d,limit,get,schoolYear){
  const host=get('studio')
  const cross=schoolYear==='cross'
  const scope=cross?`跨年度 · ${c} · ${rows.length} 組 · ${limit}`:byDept?`${schoolYear} 學年度 · ${c} · ${rows.length} 個系所 · ${limit}`:`${c} · ${d||'全部系所'} · ${rows.map(r=>r.key).join('、')} 學年度 · ${limit}`
- get('export').onclick=()=>exportDaily(rows,scope,byDept,cross)
+ get('export').onclick=()=>exportDaily(rows,scope,byDept,cross,c)
  host.innerHTML=`<div class="dy-summary"></div><div class="dy-plots"></div>
  <div class="dy-legend">${rows.map(r=>`<button type="button" data-year="${esc(r.key)}" aria-pressed="false">${esc(r.label)}</button>`).join('')}</div>
  <p>點選圖例可切換重點${unit}，移到圖上或輕觸查看當天人次。Excel 依上方勾選的${unit}匯出每日新增與累計。</p>`
@@ -264,7 +373,7 @@ function departmentLines(now,y,c,n){
    comparisonLines(now.map(r=>[r[2],r.slice(3)]),c,'',n,departmentStates.get(id),y)
    return
   }
-  const pairs=records.filter(r=>canon(r[1])===c).sort((a,b)=>b[0]-a[0])
+  const pairs=records.filter(r=>canon(r[1])===c&&!aggregate(r)&&period(...r).len).map(within).sort((a,b)=>b[0]-a[0])
    .map(([year,,dept,...values])=>[year+' 學年度 · '+dept,values,year,dept])
   comparisonLines(pairs,c,'',n,crossStates.get(c),'cross')
  }
@@ -333,17 +442,19 @@ function comparisonLines(history,c,d,n,state,schoolYear){
    get('lines').innerHTML='<p role="status">請勾選至少一個有資料的'+unit+'，即可查看圖表與下載 Excel。</p>'
    return
   }
-  const rows=selected.map(([year,source])=>{
+  const selectedAudit=compare()
+  const rows=selected.map(([year,source,v,dept])=>{
    const raw=source.slice(0,lineOptions.limit==='to'?n:source.length)
    let total=0
    const values=raw.map(v=>{total+=v;return cumulative?total:v})
-   return {key:year,label:label(year),raw,total,values,color:picked.get(year)}
+   const scopeYear=cross?v:byDept?schoolYear:year,scopeDept=cross?dept:byDept?year:d
+   return {scopeYear,scopeDept,info:summary(scopeYear,c,scopeDept,selectedAudit).info,key:year,label:label(year),raw,total,values,color:picked.get(year)}
   })
   const count=Math.max(...rows.map(r=>r.raw.length))
   const out=get('lines')
   out.innerHTML=`<div id="${prefix}-studio"></div>
   <h3>各${byDept?"系所":"學年度"}每日${metric}人次</h3><p>合計、日均及單日高峰均採顯示期間的原始新增數。金色標示單日新增最高的日期，不將 EIP 差額補入任何一天。</p>
-  ${table([cross?'學年度與系所':byDept?'系所':'學年度',...Array.from({length:count},(_,i)=>'第 '+(i+1)+' 天'),'合計','日均','單日高峰'],rows.map(r=>[r.key,...Array.from({length:count},(_,i)=>fmt(r.values[i])),fmt(r.total),(r.total/r.raw.length).toFixed(1),fmt(Math.max(...r.raw))]))}`
+  ${table([cross?'學年度與系所':byDept?'系所':'學年度',...Array.from({length:count},(_,i)=>'第 '+(i+1)+' 天'),'觀察合計','日均','單日高峰','全期截止後異動','EIP 最終'],rows.map(r=>[r.key,...Array.from({length:count},(_,i)=>fmt(r.values[i])),fmt(r.total),(r.total/r.raw.length).toFixed(1),fmt(Math.max(...r.raw)),fmt(r.info[8]),fmt(r.info[10])]))}`
   const trs=[...out.querySelectorAll('tbody tr')]
   rows.forEach((r,j)=>{
    const top=Math.max(...r.raw)
@@ -376,16 +487,26 @@ function comparisonLines(history,c,d,n,state,schoolYear){
 function draw(reset=false){
  const main=get('main')
  root.querySelector('.dr-filters').hidden=!records.length
- if(!records.length){main.innerHTML='<p>請從資料明細匯入含「逐日報名」工作表的完整 Excel，或載入本機逐日 JSON。</p>';return}
+ if(!records.length){get("periods").innerHTML=get("range").textContent="";main.innerHTML='<p>請從資料明細匯入含「逐日報名」工作表的完整 Excel，或載入本機逐日 JSON。</p>';return}
  const audit=compare()
  const years=[...new Set(records.map(r=>r[0]))].sort((a,b)=>b-a)
  const y=+choose('y',years.map(x=>[x,x+' 學年度'+(audit.flagged.has(x)?' ⚠ 有差異':'')]))
  const cs=[...new Set(records.filter(r=>r[0]===y).map(r=>r[1]))]
  const c=choose('c',cs.map(x=>[canon(x),x+(audit.channel(y,x).flag?' ⚠ 有差異':'')]))
- const group=records.filter(r=>canon(r[1])===c),now=group.filter(r=>r[0]===y)
+ const group=records.filter(r=>canon(r[1])===c).map(within),now=group.filter(r=>r[0]===y)
  const missing=audit.issues.filter(i=>i[0]===y&&canon(i[1])===c&&i[6]==='無逐日資料')
  const d=choose('d',[['','全部系所'],...now.map(r=>[r[2],r[2]+(audit.issues.some(i=>i[0]===y&&canon(i[1])===c&&i[2]===r[2])?' ⚠ 待核對':'')]),...missing.map(i=>[i[2],i[2]+' ⚠ 無逐日資料'])])
  const days=now[0].length-3
+ const p=period(y,c),complete=v=>series(v,d)?.length===period(v,c).len
+ management(y,c,d,audit)
+ const {info}=summary(y,c,d,audit)
+ get('range').textContent=[p.dates.join(' 至 '),info[13],info[12],'期內已記錄 '+fmt(info[7]),'截止後異動 '+fmt(info[8]),'EIP 最終 '+fmt(info[10]),'逐日來源僅供參考，詳見報名期間管理'].filter(Boolean).join(' ｜ ')
+ if(!days){
+  get('n').innerHTML=get('k').innerHTML=''
+  get('n').disabled=get('k').disabled=true
+  main.innerHTML=reconciliation(audit,y,c,d)+'<p>缺少正式日期或僅有申請入學單日彙總，無法還原每日人數。請查看原始合計與 EIP。</p>'
+  return
+ }
  if(reset)get('n').innerHTML=''
  const n=+choose('n',Array.from({length:days},(_,i)=>[i+1,'第 '+(i+1)+' 天']),days)
  const k=+choose('k',[1,2,3,5].map(i=>[i,'最後 '+i+' 天']),2)
@@ -398,28 +519,28 @@ function draw(reset=false){
  }
  function series(year,dept){
   const a=group.filter(r=>r[0]===year&&(!dept||r[2]===dept))
-  return a.length?a[0].slice(3).map((_,i)=>sum(a.map(r=>r[i+3]))):null
+  return a.length&&a[0].length>3?a[0].slice(3).map((_,i)=>sum(a.map(r=>r[i+3]))):null
  }
  const history=years.filter(v=>v<=y).map(v=>[v,series(v,d)]).filter(x=>x[1])
  const daily=history[0][1].slice(0,n),cum=daily.map((_,i)=>sum(daily.slice(0,i+1))),total=sum(daily)
  const share=a=>a.length>=k&&sum(a)?sum(a.slice(-k))/sum(a):null
  const at=a=>a?.length>=n?sum(a.slice(0,n)):null,prev=at(series(y-1,d))
- const sample=history.slice(1).filter(([,a])=>a.length===days&&at(a)>0).slice(0,5)
+ const sample=history.slice(1).filter(([v,a])=>complete(v)&&a.length===p.len&&at(a)>0).slice(0,5)
  const rates=sample.map(([,a])=>at(a)/sum(a)).sort((a,b)=>a-b),mid=Math.floor(rates.length/2)
  const median=rates.length%2?rates[mid]:(rates[mid-1]+rates[mid])/2
- const estimate=n===days?total:rates.length>=2&&total>0?Math.round(total/median):null
+ const estimate=n===p.len?total:rates.length>=2&&total>0?Math.round(total/median):null
  const delta=v=>v==null?'—':(v>0?'+':'')+fmt(v)
  const rank=now.map(r=>{let cur=at(r.slice(3)),old=at(series(y-1,r[2]));return [r[2],cur,old,old==null?null:cur-old]}).sort((a,b)=>(b[3]??-Infinity)-(a[3]??-Infinity))
- main.innerHTML=`${reconciliation(audit,y,c,d)}<h3>逐日進度</h3><div class="dr-metrics">${[['第 '+n+' 天累計',fmt(total)],['較上年同期',delta(prev==null?null:total-prev)],['最後 '+k+' 天占比',n===days?pct(share(daily)):'尚未截止'],[n===days?'逐日合計':'逐日期末預估',fmt(estimate)]].map(([l,v])=>'<div>'+l+'<strong>'+v+'</strong></div>').join('')}</div>
- <p>共 ${days} 個報名日。切換觀察日可回看當時預估。依校方最後有紀錄日作為期末，未提供實際截止日期。</p>
+ main.innerHTML=`${reconciliation(audit,y,c,d)}<h3>逐日進度</h3><div class="dr-metrics">${[['第 '+n+' 天累計',fmt(total)],['較上年同期',delta(prev==null?null:total-prev)],['最後 '+k+' 天占比',n===p.len?pct(share(daily)):'尚未截止'],[n===p.len?'逐日合計':'逐日期末預估',fmt(estimate)]].map(([l,v])=>'<div>'+l+'<strong>'+v+'</strong></div>').join('')}</div>
+ <p>正式期間 ${p.len} 天，日表涵蓋 ${days} 天。缺少日期的年度不列入圖表與預估。</p>
  <div class="dr-grid">${plot('每日新增人次',daily,'#268779')}${plot('累計報名人次',cum,'#b47b36')}</div>
  <details><summary>查看每日數字</summary>${table(['報名日','新增','累計'],daily.map((v,i)=>[i+1,v,cum[i]]))}</details>
- <h3>期末預估依據</h3><p>${n===days?'已顯示全期逐日合計。選擇較早的觀察日可試算。':estimate==null?'至少需要兩個同天數且同期已有報名的歷年樣本，以及當年非零累計。':'累計 '+fmt(total)+' ÷ 歷年同期完成比例中位數 '+pct(median)+'，約 '+fmt(estimate)+' 人次。參考 '+sample.map(r=>r[0]).join('、')+' 學年度。'} 只取過去最近五個符合條件的年度，預估不寫入正式統計。</p>
- <div><section id="dr-years"></section><h3>全部歷年同期與截止前集中度摘要</h3></div><p>按第 ${n} 天比較，報名期較短者不補值。逐日合計與 EIP 均列全期人次，集中度只採逐日資料，未滿 ${k} 天不計集中度。</p>
- ${table(['年度','原招生別','天數','同期累計','逐日合計','EIP 最終報名','差異','末 '+k+' 天人次','末段占比'],history.map(([v,a])=>[v,group.find(r=>r[0]===v)[1],a.length,fmt(at(a)),fmt(sum(a)),fmt(audit.lookup(v,c,d)[1]),signed(audit.lookup(v,c,d)[2]),a.length<k||v===y&&n<days?'—':fmt(sum(a.slice(-k))),v===y&&n<days?'—':pct(share(a))]))}
+ <h3>期末預估依據</h3><p>${n===p.len?'已顯示全期逐日合計。選擇較早的觀察日可試算。':estimate==null?'至少需要兩個同天數且同期已有報名的歷年樣本，以及當年非零累計。':'累計 '+fmt(total)+' ÷ 歷年同期完成比例中位數 '+pct(median)+'，約 '+fmt(estimate)+' 人次。參考 '+sample.map(r=>r[0]).join('、')+' 學年度。'} 只取過去最近五個符合條件的年度，預估不寫入正式統計。</p>
+ <div><section id="dr-years"></section><h3>全部歷年同期與截止前集中度摘要</h3></div><p>按第 ${n} 天比較，報名期較短者不補值。差異為 EIP 減期內已記錄人次，集中度只採完整期間，未滿 ${k} 天不計集中度。</p>
+ ${table(['年度','原招生別','天數','同期累計','期內已記錄','EIP 最終報名','EIP − 期內','末 '+k+' 天人次','末段占比'],history.map(([v,a])=>[v,group.find(r=>r[0]===v)[1],a.length,fmt(at(a)),fmt(sum(a)),fmt(audit.lookup(v,c,d)[1]),signed(audit.lookup(v,c,d)[1]==null?null:audit.lookup(v,c,d)[1]-sum(a)),a.length<k||!complete(v)||v===y&&n<p.len?'—':fmt(sum(a.slice(-k))),!complete(v)||v===y&&n<p.len?'—':pct(share(a))]))}
  <section class="dr-close"><h3>最後一天、三天及五天的報名集中度</h3>
  <p>比較各年度最後幾天占全期逐日合計的比例。天數不足、合計為零或觀察日未到期末時不計。</p>
- ${table(['年度','逐日合計','最後一天','最後三天','最後五天'],history.map(([v,a])=>[v,fmt(sum(a)),...[1,3,5].map(i=>a.length<i||!sum(a)||v===y&&n<days?'—':fmt(sum(a.slice(-i)))+' 人次 · '+pct(sum(a.slice(-i))/sum(a)))]))}
+ ${table(['年度','逐日合計','最後一天','最後三天','最後五天'],history.map(([v,a])=>[v,fmt(sum(a)),...[1,3,5].map(i=>a.length<i||!sum(a)||!complete(v)||v===y&&n<p.len?'—':fmt(sum(a.slice(-i)))+' 人次 · '+pct(sum(a.slice(-i))/sum(a)))]))}
  </section>
  <div><section id="dr-departments"></section><h3>各系所同期增減排名</h3></div><p>同管道所有系所，按較 ${y-1} 學年度增減人次排序。僅比較同名系所，缺少同期資料者列於末尾。</p>
  ${table(['排名','系所或類別','本年累計','上年同期','增減人次','成長率'],rank.map(([name,v,o,diff],i)=>[o==null?'—':rank.findIndex(r=>r[3]===diff)+1,name,fmt(v),fmt(o),delta(diff),o?pct(diff/o):'—']))}
@@ -427,7 +548,7 @@ function draw(reset=false){
  comparisonLines(history,c,d,n,yearState)
  departmentLines(now,y,c,n)
 }
-function render(){records=load();draw(true)}
+function render(){overrides=JSON.parse(localStorage.getItem(periodKey)||"{}");records=load();draw(true)}
 root.querySelector('.dr-filters').onchange=e=>draw(['dr-c','dr-y','dr-d'].includes(e.target.id))
 get('file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return
@@ -440,8 +561,8 @@ get('file').onchange=async e=>{
   localStorage.setItem(key,updates.get(key));render();get('note').textContent='本機已儲存 '+records.length+' 筆年度系所紀錄'
  }catch(err){get('note').textContent='無法匯入。'+err.message}finally{e.target.value=''}
 }
-window.dailyReports={key,sheets,parse,stage,render,refreshComparison:()=>draw()}
-window.addEventListener('storage',e=>{if(e.key===key||e.key===null)render()})
+window.dailyReports={key,periodKey,parsePeriods,sheets,parse,stage,render,refreshComparison:()=>draw()}
+window.addEventListener('storage',e=>{if(e.key===periodKey||e.key===key||e.key===null)render()})
 render()
 })()
 

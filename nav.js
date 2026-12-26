@@ -3,7 +3,7 @@
 const $=s=>document.querySelector(s), all=(s,r=document)=>[...r.querySelectorAll(s)]
 const pages={
  applications:'進度總覽 年度比較 名額與競爭倍率 系所排名 歷年趨勢 異常提醒 系組明細',
- daily:'每日進度 歷年同期 截止前分析 報名預估 系所比較 資料核對',
+ daily:'每日進度 歷年同期 截止前分析 報名預估 系所比較 資料核對 報名期間管理',
  arrival:'報到總覽 正備取分析 遞補進度 缺額分析 各輪次比較 風險預警 系組明細',
  transfers:'招生總覽 年級與趨勢 年度比較 系所與倍率 系組明細',
  overview:'全校概況 學制分析 學院與系所 管道分析 健康矩陣',
@@ -128,6 +128,8 @@ function areas(k){
   unit('.ep>h3,.ep>.ep-scroll,.ep>.ep-management',6)
  }else if(k==='daily'){
   pin=$('.dr-filters')
+  unit('#dr-periods',6)
+  unit('#dr-main','0 1 2 3 4 5')
   $('#dr-d').parentElement.toggleAttribute('data-nv-off',tab===4)
   if(!$('#dr-main>.dr-check')){unit('#dr-main>*','0 1 2 3 4 5');return}
   kids('#dr-main',[5,0,0,0,0,0,3,3,1,1,1,2,4,4,4,4])
