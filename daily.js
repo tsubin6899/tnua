@@ -137,7 +137,9 @@ function stage(updates,rows,mode){
 }
 root.innerHTML=`<div class="panel-head"><div><h2>報名進度分析</h2>
 <p>校務研究資料庫 · 依報名日序統計人次，含尚未繳費者。與准考證產號及年度結算分開。</p></div>
+<button type="button" class="btn" id="dr-sync">一鍵更新每日報名人數</button>
 <label class="btn secondary">載入逐日 JSON<input class="sr-only" id="dr-file" type="file" accept=".json"></label></div>
+<p>更新最新學年度全部管道，與畫面篩選無關。請先登入資料明細管理員，並在同一瀏覽器開啟 <a href="https://recruit.tnua.edu.tw/Application/ApplyStatistics.aspx" target="_blank" rel="noopener noreferrer">校方報名人數查詢</a>。僅更新本機逐日紀錄。</p>
 <div role="status" id="dr-note"></div>
 <div class="dr-filters">${[['y','學年度'],['c','招生別'],['d','系所或類別'],['n','觀察至'],['k','截止前區間']].map(([i,l])=>'<label>'+l+'<select id="dr-'+i+'"></select></label>').join('')}</div>
 <p id="dr-range"></p><div id="dr-main"></div><section id="dr-periods"></section>`
@@ -550,6 +552,33 @@ function draw(reset=false){
 }
 function render(){overrides=JSON.parse(localStorage.getItem(periodKey)||"{}");records=load();draw(true)}
 root.querySelector('.dr-filters').onchange=e=>draw(['dr-c','dr-y','dr-d'].includes(e.target.id))
+get('sync').onclick=async()=>{
+ const btn=get('sync'),note=get('note')
+ const before=localStorage.getItem(key)
+ btn.disabled=true
+ note.textContent='正在查詢最新學年度各招生管道及系所，請保留校方查詢分頁。'
+ try{
+  const {y,rows,empty}=await window.progressBackup.readDaily()
+  validate(rows)
+  if(!Number.isInteger(y)||y<116||y>150||!rows.length||rows.some(r=>r[0]!==y||r[2]==='全部')||!Array.isArray(empty))throw Error('查無完整的最新年度系所資料')
+  const old=validate(JSON.parse(before||'[]')),fresh=new Map(rows.map(r=>[id(r),r]))
+  if(old.some(r=>r[0]>y))throw Error('校方年度早於本機最新年度')
+  const channels=new Set(rows.map(r=>canon(r[1])))
+  for(const r of old.filter(r=>r[0]===y&&channels.has(canon(r[1])))){
+   const next=fresh.get(id(r))
+   if(!next||next.length<r.length||r.slice(3).some((v,i)=>next[i+3]<v))throw Error(r[1]+' '+r[2]+' 有缺列、天數縮短或人數減少，請先核對來源')
+   next[1]=r[1]
+  }
+  const updates=new Map()
+  if(localStorage.getItem(key)!==before)throw Error('查詢時資料已變更，請重試')
+  stage(updates,rows,'merge')
+  const updated=updates.get(key)
+  if(updated!==before)localStorage.setItem(key,updated)
+  render()
+  note.textContent=y+' 學年度 · '+channels.size+' 個管道、'+rows.length+' 筆系所'+(updated===before?'，與本機一致。':'，已更新本機。')+(empty.length?' 查無人次，保留原資料：'+empty.join('、'):'')+' EIP 與報名期間設定維持原值。'
+ }catch(e){note.textContent='未完成更新。'+e.message}
+ finally{btn.disabled=false}
+}
 get('file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return
  try{

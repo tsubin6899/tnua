@@ -268,6 +268,13 @@ function backupSheets(){
 }
 const protectedDevice=()=>!web()||valid()||!!localStorage.getItem(cacheName)
 window.progressBackup={
+ async readDaily(){
+  if(!web()||!valid())throw Error('請先至「資料明細」登入管理員，再回來更新。')
+  const token=proof
+  const result=await requestLocal('daily',{},true)
+  if(!valid()||proof!==token)throw Error('管理登入已到期，請重新登入。')
+  return result
+ },
  canClose:()=>web()&&valid()&&revision===events.length, sheets:backupSheets,
  async preview(file){
  const before=localStorage.getItem(sharedKey)
@@ -471,10 +478,11 @@ function requestLocal(action,job=null,unified=false){
  if(e.source!==window||e.origin!==location.origin||e.data?.type!=='tnua-result-'+protocol||e.data.id!==id)return
  stop()
  const r=e.data.result
+ if(action==='daily'&&r?.error==='不支援的項目')return reject(Error('請至擴充功能重新載入 1.6.1 外掛，再重新整理本頁。'))
  if(!r||r.error)reject(Error(r?.error||'本機工具未回應'))
  else resolve(r)
  }
- const timeout=setTimeout(()=>{stop();reject(Error(unified?'未連線，請重新載入 1.6.0 外掛。':'請確認已載入 EIP-Bridge 本機擴充功能，並重新整理本頁。'))},job?120000:action==='applications'?65000:4500)
+ const timeout=setTimeout(()=>{stop();reject(Error(unified?'未連線，請重新載入 1.6.1 外掛。':'請確認已載入 EIP-Bridge 本機擴充功能，並重新整理本頁。'))},action==='daily'?260000:job?120000:action==='applications'?65000:4500)
  window.addEventListener('message',receive)
  window.postMessage({type:'tnua-read-'+protocol,id,action,proof,job},location.origin)
  })
