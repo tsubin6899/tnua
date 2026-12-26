@@ -1298,6 +1298,13 @@ try{
  const v=JSON.parse(localStorage.getItem(arKey))
  if(Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&n>0&&n<=100))arLimits=v
 }catch{}
+function vacancies(q,offers,reported,channel){
+ const admission=q==null?null:Math.max(0,q-offers)
+ const gap=Math.max(0,offers-reported)
+ const unfilled=q==null?null:Math.max(0,q-reported)
+ const target=channel===grad?'研究所一般考試':channel==='特殊選才'?'單獨招生':''
+ return {admission,gap,unfilled,target,route:!target?'—':unfilled==null?'名額待核對':unfilled?target+'（待確認）':'—'}
+}
 function arTotal(rows){
  const [offers,reported,gap,direct,reserve]=[4,5,6,7,8].map(i=>sum(rows,i))
  return {offers,reported,gap,direct,reserve,added:reported-direct,rate:rate(direct,offers),fill:rate(reported,offers)}
@@ -1350,7 +1357,7 @@ function arModel(raw,all,sources,y,s,college,rounds,active,status){
  }
  function unit(part,name){
   const total=arTotal(part),apps=linked(part),{q,z,pending}=apps
-  return {...total,...apps,part,name,college:college(part[0][1]),dept:part[0][1],group:grouped?part[0][2]||'未分組':'',
+  return {...total,...apps,...vacancies(q,total.offers,total.reported,s.channel),part,name,college:college(part[0][1]),dept:part[0][1],group:grouped?part[0][2]||'未分組':'',
    ratio:q&&!pending&&z!=null?z/q:null,reach:rate(total.reported,q),diff:q==null?null:q-total.offers}
  }
  const id=r=>grouped?key(r):r[1]
@@ -1359,6 +1366,8 @@ function arModel(raw,all,sources,y,s,college,rounds,active,status){
   return {...unit(part,label(part[0])),id:k}
  })
  const colleges=uniq(units.map(t=>t.college)).map(c=>unit(units.filter(t=>t.college===c).flatMap(t=>t.part),c))
+ const sharedTotals=grouped?uniq(units.filter(u=>u.q==null).map(u=>u.dept))
+  .map(d=>unit(raw.filter(r=>r[1]===d),d+'（系所小計）')).filter(u=>u.q!=null):[]
  const total=unit(raw,'合計')
  const ranks=units.slice().sort((a,b)=>(b.rate??-1)-(a.rate??-1))
  const series=rounds.map(e=>{
@@ -1392,24 +1401,24 @@ function arModel(raw,all,sources,y,s,college,rounds,active,status){
   const perList=k=>items.length===1?items[0][k]:items.map((v,i)=>(t.part[i][2]||'未分組')+'：'+num(v[k],k==='use'?'%':'')).join(' ／ ')
   return {position:Math.max(...items.map(v=>v.position??-1)),values:[t.name,arrivalStatus(t.part)||'—',t.reserve,t.added,items.length===1?num(perList('use'),'%'):perList('use'),perList('remaining'),status([,,,,t.offers,t.reported,t.gap,t.direct])]}
  }).sort((a,b)=>b.position-a.position).map(v=>v.values)
- return {total,units,colleges,ranks,depth,warnings,series,raw,active,level,timeline}
+ return {total,units,colleges,ranks,depth,warnings,series,raw,active,level,timeline,sharedTotals}
 }
 function arrivalWorkbook(m,scope){
  const {total:t,units,colleges,ranks,depth,warnings,level,timeline}=m
  const tab=(name,headers,body)=>analysisSheet(name,scope,headers.split(' '),body)
- const summary=v=>[v.name,v.q,v.offers,v.direct,v.added,v.reported,v.gap,pct(v.direct,v.offers),pct(v.reported,v.offers),pct(v.reported,v.q)]
- const heads='名稱 原名額 錄取 正取報到 備取報到 總報到 缺額 正取報到率 報到完成率 名額達成率'
+ const summary=v=>[v.name,v.q,v.offers,v.admission,v.direct,v.added,v.reported,v.gap,v.unfilled,pct(v.direct,v.offers),pct(v.reported,v.offers),pct(v.reported,v.q)]
+ const heads='名稱 原名額 錄取 錄取缺額 正取報到 備取報到 總報到 報到缺額 總缺額 正取報到率 報到完成率 名額達成率'
  const sheets=[
   tab('01 報到分析總覽','指標 數值 說明',[
-   ['原招生名額',t.q,'部分組別無獨立名額時留空'],['錄取人數',t.offers,'報到表錄取名額'],['正取報到',t.direct,pct(t.direct,t.offers)],['備取遞補報到',t.added,'總報到減正取報到'],['總報到',t.reported,'不等同註冊人數'],['尚有缺額',t.gap,'錄取減總報到'],['報到完成率',pct(t.reported,t.offers),'總報到 ÷ 錄取'],['原名額達成率',pct(t.reported,t.q),'總報到 ÷ 原名額'],['原名額與報到差額',delta(t.q,t.reported),'含名額差異，非全數報到流失'],['提醒項目',warnings.length,'詳見第 10 表']]),
-  tab('02 正備取報到明細','系所 組別 錄取 總報到 缺額 正取報到 備取名單 原表狀態 備取報到',units.map(v=>[v.dept,v.group,v.offers,v.reported,v.gap,v.direct,v.reserve,arrivalStatus(v.part),v.added])),
+   ['原招生名額',t.q,'部分組別無獨立名額時留空'],['錄取人數',t.offers,'報到表錄取名額'],['正取報到',t.direct,pct(t.direct,t.offers)],['備取遞補報到',t.added,'總報到減正取報到'],['總報到',t.reported,'不等同註冊人數'],['錄取缺額',t.admission,'原名額減錄取，最低為零'],['報到缺額',t.gap,'錄取減總報到，最低為零'],['總缺額',t.unfilled,'原名額減總報到，最低為零'],['流用方向',t.route,'快照供評估，未調整名額'],...m.sharedTotals.map(v=>[v.name,v.unfilled,'總缺額已含於合計。錄取缺額 '+v.admission+'，報到缺額 '+v.gap]),['報到完成率',pct(t.reported,t.offers),'總報到 ÷ 錄取'],['原名額達成率',pct(t.reported,t.q),'總報到 ÷ 原名額'],['原名額與報到差額',delta(t.q,t.reported),'含名額差異，非全數報到流失'],['提醒項目',warnings.length,'詳見第 10 表']]),
+  tab('02 正備取報到明細','系所 組別 原名額 錄取 錄取缺額 總報到 報到缺額 總缺額 正取報到 備取名單 原表狀態 備取報到',units.map(v=>[v.dept,v.group,v.q,v.offers,v.admission,v.reported,v.gap,v.unfilled,v.direct,v.reserve,arrivalStatus(v.part),v.added])),
   tab('03 學院統計',heads,colleges.map(summary)),
   tab('04 '+level+'統計',heads,units.map(summary)),
   tab('05 正取報到率排行','名次 '+level+' 錄取 正取報到 正取報到率',ranks.map((v,i)=>[v.rate==null?'—':i+1,v.name,v.offers,v.direct,pct(v.direct,v.offers)])),
   tab('06 備取遞補分析',level+' 原表順位 備取名單 備取報到 順位使用率 名單餘額估計 狀態',depth),
-  tab('07 各輪報到變化','快照 系所 組別 錄取 正取報到 備取報到 總報到 缺額 報到淨增減 原表狀態',timeline),
+  tab('07 各輪報到變化','快照 系所 組別 錄取 正取報到 備取報到 總報到 報到缺額 報到淨增減 原表狀態',timeline),
   tab('08 招生轉換分析',level+' 報名 繳費 產號 競爭倍率 錄取 正取報到 備取報到 總報到 正取報到率',units.map(v=>[v.name,v.a,v.b,v.z,num(v.ratio,' 倍'),v.offers,v.direct,v.added,v.reported,pct(v.direct,v.offers)])),
-  tab('09 名額差異',level+' 原名額 錄取 原名額減錄取 總報到 錄取後缺額 原名額減報到 名額達成率',units.map(v=>[v.name,v.q,v.offers,v.diff,v.reported,v.gap,delta(v.q,v.reported),pct(v.reported,v.q)])),
+  tab('09 名額差異',level+' 原名額 錄取 原名額減錄取 錄取缺額 總報到 報到缺額 原名額減報到 總缺額 名額達成率 流用方向',[...units,t].map(v=>[v.name,v.q,v.offers,v.diff,v.admission,v.reported,v.gap,delta(v.q,v.reported),v.unfilled,pct(v.reported,v.q),v.route])),
   tab('10 異常預警',level+' 提醒 觀察值',warnings.length?warnings:[['—','無符合目前門檻的項目','—']])
  ]
  const a=document.createElement('a')
@@ -1421,7 +1430,7 @@ function roundPlot(series){
  const max=Math.max(1,...series.map(t=>t.offers||0))
  const x=i=>series.length===1?350:50+605*i/(series.length-1),y=v=>166-143*v/max
  const colors=['#156e65','#b2721c','#274d81','#bc493d']
- const labels=['正取報到','備取報到','總報到','缺額']
+ const labels=['正取報到','備取報到','總報到','報到缺額']
  let svg='<svg viewBox="0 0 700 198" role="img" aria-label="各次快照報到變化">'
  for(const n of [0,0.5,1]){
   const value=Math.round(n*max)
@@ -1448,7 +1457,7 @@ function showArrival(root,m,scope){
  const composition=items=>items.map(v=>'<div class="ar-row"><span>'+esc(v.name)+'</span><span class="ar-stack">'+[v.direct,v.added,v.gap].map((n,i)=>'<i style="width:'+(100*n/Math.max(v.offers,1))+'%;background:'+['#156e65','#c08830','#bc493d'][i]+'"></i>').join('')+'</span><b>'+[v.direct,v.added,v.gap].join(' ／ ')+'</b></div>').join('')
  const steps=[['報名',t.a],['繳費',t.b],['已產出准考證號',t.z],['錄取',t.offers],['正取報到',t.direct]]
  const funnel=steps.map(([title,v],i)=>'<div class="ia-line"><span>'+title+'</span><b>'+num(v)+'</b>'+bar(v,Math.max(t.a,t.offers),i<3?'#285d89':'#08796f')+'<small>'+pct(v,t.a)+'</small></div>').join('')
- const trend=points=>roundPlot(points)+grid('快照 正取 備取 總報到 缺額 淨增減',points.map((r,i)=>[r.label,r.direct,r.added,r.reported,r.gap,num(delta(r.reported,points[i-1]?.reported),'',true)]))
+ const trend=points=>roundPlot(points)+grid('快照 正取 備取 總報到 報到缺額 淨增減',points.map((r,i)=>[r.label,r.direct,r.added,r.reported,r.gap,num(delta(r.reported,points[i-1]?.reported),'',true)]))
  const dots=units.filter(u=>u.ratio!=null&&u.rate!=null)
  const mean=dots.length?dots.reduce((a,b)=>a+b.ratio,0)/dots.length:0
  const max=Math.max(1,...dots.map(u=>Math.abs(u.ratio-mean)))
@@ -1459,18 +1468,25 @@ function showArrival(root,m,scope){
  }).join('')
  const flags=warnings.length?grid('系所或組別 觀察項目 說明',warnings):'<p>目前沒有符合門檻的項目。</p>'
  const ranking=ranks.map(u=>'<div class="ar-row"><span>'+esc(u.name)+'</span>'+bar(u.rate,100,u.rate<arLimits[0]?'#b45845':'#17776a')+'<b>'+pct(u.direct,u.offers)+'</b></div>').join('')
- const breakdown=grid(level+' 原名額 報名 繳費 產號 錄取 正取報到 備取報到 總報到 缺額',units.map(v=>[v.name,v.q,v.a,v.b,v.z,v.offers,v.direct,v.added,v.reported,v.gap]))
+ const flow=t.target?'流用方向為'+t.target+'，實際名額待確認。':''
+ const breakdown=grid(level+' 原名額 報名 繳費 產號 錄取 錄取缺額 正取報到 備取報到 總報到 報到缺額 總缺額',units.map(v=>[v.name,v.q,v.a,v.b,v.z,v.offers,v.admission,v.direct,v.added,v.reported,v.gap,v.unfilled]))
  host.innerHTML='<header><h3>報到與遞補分析 · '+level+'彙整</h3><button type="button" id="ar-export">下載完整正備取分析 Excel（10 張）</button></header>'+
- '<p>'+esc(scope)+'</p><p>正取報到與備取報到合計為總報到。原名額與錄取差額 '+num(t.diff)+' 名，請另核對流用或不足額錄取。未取得完整系所名額時不推算達成率。</p>'+
- '<div class="ia-duo"><article><h4>報到組成</h4><p>正取 ／ 備取 ／ 缺額</p>'+composition([t,...colleges])+'</article><article><h4>招生轉換漏斗</h4>'+funnel+'<p>正取 '+t.direct+' ＋ 備取 '+t.added+' ＝ 總報到 '+t.reported+'。百分比以報名人數為基準。</p></article></div>'+
- '<section class="ia-breakdown"><h4>'+level+'報到組成 · '+units.length+' 項</h4><p>正取 ／ 備取 ／ 缺額。共用名額未完整選取或無法確實對應時以「—」表示。</p>'+composition(units)+breakdown+'</section>'+
- section('各輪報到變化','<label>趨勢範圍<select id="ar-trend-unit"><option value="">全部選取項目</option>'+units.map((u,i)=>'<option value="'+i+'">'+esc(u.name)+'</option>').join('')+'</select></label><div id="ar-plot">'+trend(series)+'</div>'+'<p>'+(series.length===1?'僅有一次快照，後續匯入後可比較。':'')+'依匯入順序編號，同一批系組逐次比較。淨變化無法區分新增報到與放棄人數。</p>'+grid('快照 系所 組別 錄取 正取報到 備取報到 總報到 缺額 淨增減 原表狀態',m.timeline.filter(r=>r[1]!=='合計')))+
+ '<p>'+esc(scope)+'</p><p>正取報到與備取報到合計為總報到。錄取缺額 '+num(t.admission)+' 名，報到缺額 '+num(t.gap)+' 名。'+flow+'</p>'+
+ '<div class="ia-duo"><article><h4>報到組成</h4><p>正取 ／ 備取 ／ 報到缺額</p>'+composition([t,...colleges])+'</article><article><h4>招生轉換漏斗</h4>'+funnel+'<p>正取 '+t.direct+' ＋ 備取 '+t.added+' ＝ 總報到 '+t.reported+'。百分比以報名人數為基準。</p></article></div>'+
+ '<section class="ia-breakdown"><h4>'+level+'報到組成 · '+units.length+' 項</h4><p>正取 ／ 備取 ／ 報到缺額。共用名額未完整選取或無法確實對應時以「—」表示。</p>'+composition(units)+breakdown+'</section>'+
+ section('各輪報到變化','<label>趨勢範圍<select id="ar-trend-unit"><option value="">全部選取項目</option>'+units.map((u,i)=>'<option value="'+i+'">'+esc(u.name)+'</option>').join('')+'</select></label><div id="ar-plot">'+trend(series)+'</div>'+'<p>'+(series.length===1?'僅有一次快照，後續匯入後可比較。':'')+'依匯入順序編號，同一批系組逐次比較。淨變化無法區分新增報到與放棄人數。</p>'+grid('快照 系所 組別 錄取 正取報到 備取報到 總報到 報到缺額 淨增減 原表狀態',m.timeline.filter(r=>r[1]!=='合計')))+
  section('預警與待核對事項 · '+warnings.length+' 項',flags+'<form id="ar-settings">'+['正取報到率下限 %','備取順位使用率上限 %','正取率提醒最低錄取人數'].map((name,i)=>'<label>'+name+' <input required type="number" min="1" max="100" value="'+arLimits[i]+'"></label>').join('')+'<button>套用本機門檻</button></form>')+
  section(level+'正取報到率排行',ranking+'<p>正取報到人數 ÷ 錄取名額。無錄取名額者不計比率。</p>'+composition(units))+
  section('備取遞補深度排行','<p>原表順位和實際遞補報到人數分列。多組時依最深順位排序，各組順位與剩餘名單分開呈現。名單餘額以名單人數減最後順位估算，未扣除其他放棄或失去資格者。</p>'+grid(level+' 原表順位 備取名單 備取報到 順位使用率 名單餘額估計 狀態',depth))+
  section('招生報到健康度四象限',dots.length?'<p>橫軸為產號人數 ÷ 原名額，中央為'+level+'平均 '+num(mean,' 倍')+'。縱軸為正取報到率，分界 '+arLimits[0]+'%。圓點大小代表原名額。</p><div class="ia-map" style="--split:'+(100-arLimits[0])+'%"><small>低競爭 · 高報到</small><small>高競爭 · 高報到</small><small>低競爭 · 低報到</small><small>高競爭 · 低報到</small>'+scatter+'</div><p id="ar-point" aria-live="polite">點選圓點查看'+level+'。共用名額未完整選取的項目不計倍率。</p>'+grid(level+' 原名額 競爭倍率 正取報到率 名額達成率',dots.map(u=>[u.name,u.q,num(u.ratio,' 倍'),pct(u.direct,u.offers),pct(u.reported,u.q)])):'<p>尚無可核對完整名額、產號及錄取的項目。</p>')
- const gaps=units.filter(u=>u.gap>0).sort((a,b)=>b.gap-a.gap)
- host.insertAdjacentHTML('beforeend',section('缺額分析',gaps.length?grid(level+' 錄取 報到 缺額 缺額率',gaps.map(u=>[u.name,u.offers,u.reported,u.gap,pct(u.gap,u.offers)])):'<p>目前篩選範圍沒有列出正缺額。</p>'))
+ const gaps=units.slice().sort((a,b)=>(b.unfilled??b.gap)-(a.unfilled??a.gap))
+ const missing=units.some(v=>v.q==null)
+ const sharedNote=m.sharedTotals.length?'<h4>共用名額 · 系所小計</h4><p>以下已含在合計中，請勿再加總。</p>'+grid('系所 原名額 錄取 錄取缺額 總報到 報到缺額 總缺額',m.sharedTotals.map(v=>[v.name,v.q,v.offers,v.admission,v.reported,v.gap,v.unfilled])):''
+ host.insertAdjacentHTML('beforeend',section('缺額分析',
+  '<h4>錄取缺額 '+num(t.admission)+' 名　／　報到缺額 '+num(t.gap)+' 名　／　總缺額 '+num(t.unfilled)+' 名</h4>'+
+  '<p>'+flow+'本表依所選報到快照試算，遞補期間仍會變動，未調整任何管道名額。</p>'+
+  sharedNote+grid(level+' 原名額 錄取 錄取缺額 總報到 報到缺額 報到缺額率 總缺額 流用方向',[t,...gaps].map(u=>[u.name,u.q,u.offers,u.admission,u.reported,u.gap,pct(u.gap,u.offers),u.unfilled,u.route]))+
+  '<p>錄取缺額＝原名額－錄取。報到缺額＝錄取－總報到。總缺額＝原名額－總報到。各欄最低為零，合計依所選範圍重新計算。'+(missing?'「—」表示沒有獨立名額或尚待核對，請切換系所查看共用名額。':'')+'</p>'))
  host.querySelectorAll('[data-point]').forEach(b=>b.onclick=()=>{host.querySelector('#ar-point').textContent=b.title})
  host.querySelector('#ar-trend-unit').onchange=e=>{
   const index=e.target.value
@@ -1589,12 +1605,13 @@ function draw(){
  const linkedSources=active&&active!==snapshots.at(-1)
   ?statisticalReports(snapshot(base,active.version).reports.filter(r=>r.y===y&&r.c===s.channel)):sources
  const ar=reg&&raw.length?arModel(raw,allArrival,linkedSources,y,s,college,snapshots,active,status):null
- const metrics=reg?[['原招生名額',ar?.total.q??'—'],['錄取',a],['正取報到',d],['備取報到',b-d],['總報到',b],['缺額',c],['正取報到率',pct(d,a)],['報到完成率',pct(b,a)],['原名額達成率',pct(b,ar?.total.q)]]:[['報名',a],['已繳費',b],['已產出准考證號',c],['繳費率',pct(b,a)],['產號率（占繳費）',waits?'待產號':pct(c,b)]]
- const heads=['招生項目','系所','組別／主修','代碼'].slice(0,n).concat(reg?['錄取','正取報到','備取報到¹','總報到','缺額','正取率','含遞補','備取名單人數','名額情形','狀態']:['報名','已繳費','已產出准考證號','報名−繳費','繳費−已產出准考證號','繳費率','註記'])
+ const metrics=reg?[['原招生名額',ar?.total.q??'—'],['錄取',a],['錄取缺額',ar?.total.admission??'—'],['正取報到',d],['備取報到',b-d],['總報到',b],['報到缺額',ar?.total.gap??'—'],['總缺額',ar?.total.unfilled??'—'],['正取報到率',pct(d,a)],['報到完成率',pct(b,a)],['原名額達成率',pct(b,ar?.total.q)]]:[['報名',a],['已繳費',b],['已產出准考證號',c],['繳費率',pct(b,a)],['產號率（占繳費）',waits?'待產號':pct(c,b)]]
+ const heads=['招生項目','系所','組別／主修','代碼'].slice(0,n).concat(reg?['原名額','錄取','錄取缺額','正取報到','備取報到¹','總報到','報到缺額','總缺額','流用方向','正取率','含遞補','備取名單人數','名額情形','狀態']:['報名','已繳費','已產出准考證號','報名−繳費','繳費−已產出准考證號','繳費率','註記'])
  const departmentStatus=r=>arrivalStatus(raw.filter(v=>v[1]===r[1]))
  const table=rows.map(r=>{
  const [a,b,c,d,k,z]=r.slice(4)
- return r.slice(0,n).concat(reg?[a,d,b-d,b,c,pct(d,a),pct(b,a),k,status(r),n===4?z:departmentStatus(r)]:[a,b,c,a-b,b-c,pct(b,a),waitingChannels.has(r[0])?'待產號':note(y,r[0],sources.find(v=>v.c===r[0]).tot)||(c>b||b>a?'數值待查':'')])
+ const u=ar?.units.find(v=>v.dept===r[1]&&(n!==4||v.part[0][2]===r[2]))
+ return r.slice(0,n).concat(reg?[u?.q??'—',a,u?.admission??'—',d,b-d,b,u?.gap??'—',u?.unfilled??'—',u?.route??'—',pct(d,a),pct(b,a),k,status(r),n===4?z:departmentStatus(r)]:[a,b,c,a-b,b-c,pct(b,a),waitingChannels.has(r[0])?'待產號':note(y,r[0],sources.find(v=>v.c===r[0]).tot)||(c>b||b>a?'數值待查':'')])
  })
  if(sort>=0)table.sort((a,b)=>dir*(typeof a[sort]==='number'?a[sort]-b[sort]:String(a[sort]).localeCompare(String(b[sort]),'zh-TW',{numeric:true})))
  const stamp=active?.date||db.timestamps?.[page+y+'|'+s.channel]||(!s.channel&&revision?'各管道分批更新':db.date)
@@ -1608,7 +1625,7 @@ function draw(){
  }
  const max=Math.max(1,...history.flatMap(r=>r.slice(1)))
  chart='<details open><summary>歷年趨勢　<span>同名管道 · 不含測試及全零管道 · 各年度作業進度可能不同</span></summary><div class="ep-chart">'+history.map(([yr,...v])=>'<button data-year="'+yr+'" title="'+yr+' 年 報名／繳費／已產出准考證號 '+v.join('／')+'"><div>'+v.map((x,i)=>'<i style="height:'+100*x/max+'%"></i>').join('')+'</div>'+yr+'</button>').join('')+'</div><p>深綠 報名　金色 已繳費　藍色 已產出准考證號　｜　選年度查看明細</p><details><summary>查看趨勢數字</summary>'+history.map(r=>r.join('　／　')).join('<br>')+'</details></details>'
- }else if(raw.length)chart='<div class="ep-stack">'+[d,b-d,c].map((v,i)=>'<i style="flex:'+v+'"></i>').join('')+'</div><p>正取 '+d+'　備取 '+(b-d)+'　缺額 '+c+'　｜　¹ 總報到減正取報到。備取順位與報到人數分列。該次報到不等同正式註冊。</p>'
+ }else if(raw.length)chart='<div class="ep-stack">'+[d,b-d,c].map((v,i)=>'<i style="flex:'+v+'"></i>').join('')+'</div><p>正取 '+d+'　備取 '+(b-d)+'　報到缺額 '+c+'　｜　¹ 總報到減正取報到。備取順位與報到人數分列。該次報到不等同正式註冊。</p>'
  if(!reg&&raw.length){
  const prior=history.find(r=>r[0]===y-1)
  if(prior&&prior[1]&&a)chart='<p>與 '+(y-1)+' 學年度相比　'+['報名','已繳費','已產出准考證號'].map((k,i)=>{
