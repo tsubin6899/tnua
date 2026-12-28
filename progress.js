@@ -268,10 +268,11 @@ function backupSheets(){
 }
 const protectedDevice=()=>!web()||valid()||!!localStorage.getItem(cacheName)
 window.progressBackup={
- async readDaily(){
+ async readDaily(action='daily'){
+  if(!['daily','centerOpen','centerResult'].includes(action))throw Error('未知的更新操作')
   if(!web()||!valid())throw Error('請先至「資料明細」登入管理員，再回來更新。')
   const token=proof
-  const result=await requestLocal('daily',{},true)
+  const result=await requestLocal(action,{},true)
   if(!valid()||proof!==token)throw Error('管理登入已到期，請重新登入。')
   return result
  },
@@ -689,7 +690,7 @@ function owner(){
  sync.className='ep-sync'
  const channels=uniq((db||base)?.reports.filter(r=>r.y>=116&&r.c!=='test').map(r=>r.c)||[])
  const years=uniq([116,...((db||base)?.reports||[]).filter(r=>r.y>=116).map(r=>r.y)]).sort((a,b)=>b-a)
- sync.innerHTML='<h3>招生資料同步中心</h3><p id="sync-link" role="status">正在確認外掛連線…</p>'+
+ sync.innerHTML='<h3>本機招生資料更新中心</h3><p>每日報名人數 · Edge 1.7.0 以上。請先在更新中心完成查詢，再匯入本機。中斷時可回中心續傳。</p><div><button id="center-open">開啟本機更新中心</button><button id="center-import">匯入已核對批次</button><button id="center-backup">下載匯入前備份</button></div><p id="center-note" role="status"></p><h3>招生資料同步中心</h3><p id="sync-link" role="status">正在確認外掛連線…</p>'+
  '<p>在同一個 Edge 登入 <a target="_blank" rel="noopener noreferrer" href="https://eip3.tnua.edu.tw/">學校 EIP</a>，開啟報名管理系統及招生試務（管理員）。請先將報名後台切到指定年度，更新時請勿操作後台。</p>'+
  '<label>學年度 <select id="sync-year">'+years.map(y=>'<option>'+y+'</option>').join('')+'</select></label> '+
  '<label>招生管道 <select id="sync-channel"><option value="">全部招生管道</option>'+channels.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label>'+
@@ -709,6 +710,7 @@ function owner(){
  }catch(e){integrated=false;link.textContent=e.message;return null}
  }
  $('sync-check').onclick=probe
+ for(const action of ['open','import','backup'])$('center-'+action).onclick=()=>window.dailyReports.center(action,$('center-note'))
  probe()
  const inputs=[...box.querySelectorAll('select,input,[data-read],[data-sync],#sync-check')]
  function resetSync(){

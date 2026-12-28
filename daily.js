@@ -137,9 +137,11 @@ function stage(updates,rows,mode){
 }
 root.innerHTML=`<div class="panel-head"><div><h2>報名進度分析</h2>
 <p>校務研究資料庫 · 依報名日序統計人次，含尚未繳費者。與准考證產號及年度結算分開。</p></div>
-<button type="button" class="btn" id="dr-sync">一鍵更新每日報名人數</button>
+<button type="button" class="btn" id="dr-center">開啟本機更新中心</button>
+<button type="button" class="btn" id="dr-import">匯入已核對批次</button>
+<button type="button" class="btn" id="dr-sync" title="舊版直接查詢，大量系所請使用本機更新中心">一鍵更新每日報名人數</button>
 <label class="btn secondary">載入逐日 JSON<input class="sr-only" id="dr-file" type="file" accept=".json"></label></div>
-<p>更新最新學年度全部管道，與畫面篩選無關。請先登入資料明細管理員，並在同一瀏覽器開啟 <a href="https://recruit.tnua.edu.tw/Application/ApplyStatistics.aspx" target="_blank" rel="noopener noreferrer">校方報名人數查詢</a>。僅更新本機逐日紀錄。</p>
+<p>建議使用本機更新中心，完成後按「匯入已核對批次」。舊版一鍵更新會直接查詢最新學年度全部管道。請先登入資料明細管理員，並在同一瀏覽器開啟 <a href="https://recruit.tnua.edu.tw/Application/ApplyStatistics.aspx" target="_blank" rel="noopener noreferrer">校方報名人數查詢</a>。僅更新本機逐日紀錄。</p>
 <div role="status" id="dr-note"></div>
 <div class="dr-filters">${[['y','學年度'],['c','招生別'],['d','系所或類別'],['n','觀察至'],['k','截止前區間']].map(([i,l])=>'<label>'+l+'<select id="dr-'+i+'"></select></label>').join('')}</div>
 <p id="dr-range"></p><div id="dr-main"></div><section id="dr-periods"></section>`
@@ -552,13 +554,45 @@ function draw(reset=false){
 }
 function render(){overrides=JSON.parse(localStorage.getItem(periodKey)||"{}");records=load();draw(true)}
 root.querySelector('.dr-filters').onchange=e=>draw(['dr-c','dr-y','dr-d'].includes(e.target.id))
-get('sync').onclick=async()=>{
- const btn=get('sync'),note=get('note')
+function snapshot(value){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('tnua-daily-backup',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('daily')
+  req.onerror=()=>reject(req.error)
+  req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction('daily',value===undefined?'readonly':'readwrite')
+   const store=tx.objectStore('daily')
+   const op=value===undefined?store.get('previous'):store.put(value,'previous')
+   tx.oncomplete=()=>{db.close();resolve(op.result)}
+   tx.onabort=()=>{db.close();reject(Error('無法保存備份，已停止匯入'))}
+  }
+ })
+}
+
+get('sync').onclick=()=>center('daily',get('note'))
+get('center').onclick=()=>center('open',get('note'))
+get('import').onclick=()=>center('import',get('note'))
+async function center(action,output){
+ const btn=get('sync'),note=output
+ if(btn.disabled)return
  const before=localStorage.getItem(key)
  btn.disabled=true
  note.textContent='正在查詢最新學年度各招生管道及系所，請保留校方查詢分頁。'
  try{
-  const {y,rows,empty}=await window.progressBackup.readDaily()
+  if(action==='backup'){
+   const raw=await snapshot()
+   if(!raw)throw Error('尚無匯入前備份')
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
+   a.download='每日報名-匯入前備份.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+   note.textContent='已下載備份，可用「載入逐日 JSON」合併還原既有列。';return
+  }
+  if(action==='open'){
+   await window.progressBackup.readDaily('centerOpen')
+   note.textContent='已開啟更新中心，完成後請匯入已核對批次。';return
+  }
+  let review=''
+  const {y,rows,empty,at}=await window.progressBackup.readDaily(action==='import'?'centerResult':'daily')
   validate(rows)
   if(!Number.isInteger(y)||y<116||y>150||!rows.length||rows.some(r=>r[0]!==y||r[2]==='全部')||!Array.isArray(empty))throw Error('查無完整的最新年度系所資料')
   const old=validate(JSON.parse(before||'[]')),fresh=new Map(rows.map(r=>[id(r),r]))
@@ -573,9 +607,20 @@ get('sync').onclick=async()=>{
   if(localStorage.getItem(key)!==before)throw Error('查詢時資料已變更，請重試')
   stage(updates,rows,'merge')
   const updated=updates.get(key)
+  if(action==='import'){
+   if(old.some(r=>r[0]===y&&!fresh.has(id(r))))throw Error('批次未涵蓋本機所有管道及系所，請全面更新')
+   const audit=compare()
+   const diff=rows.filter(r=>audit.lookup(y,r[1],r[2])[1]!==sum(r.slice(3)))
+   review='　批次時間 '+at+'。'+(diff.length?'與 EIP 不符或缺少對應 '+diff.length+' 筆，請見資料核對。':'逐系所合計均與 EIP 相符。')
+   const original=new Map(old.map(r=>[id(r),r]))
+   const changed=rows.filter(r=>JSON.stringify(original.get(id(r)))!==JSON.stringify(r))
+   if(changed.length&&!confirm(at+' · '+y+' 學年度，共 '+rows.length+' 筆，以下 '+changed.length+' 筆有異動。備份後合併？\n'+changed.map(r=>r[1]+' '+r[2]+'　'+sum(original.get(id(r))?.slice(3)||[])+' → '+sum(r.slice(3))).join('\n'))){note.textContent='已取消，未變更資料。';return}
+   if(updated!==before)await snapshot(before||'[]')
+  }
+  if(localStorage.getItem(key)!==before)throw Error('本機資料已變動，請重新比對')
   if(updated!==before)localStorage.setItem(key,updated)
   render()
-  note.textContent=y+' 學年度 · '+channels.size+' 個管道、'+rows.length+' 筆系所'+(updated===before?'，與本機一致。':'，已更新本機。')+(empty.length?' 查無人次，保留原資料：'+empty.join('、'):'')+' EIP 與報名期間設定維持原值。'
+  note.textContent=y+' 學年度 · '+channels.size+' 個管道、'+rows.length+' 筆系所'+(updated===before?'，與本機一致。':'，已更新本機。')+(empty.length?' 查無人次，保留原資料：'+empty.join('、'):'')+' EIP 與報名期間設定維持原值。'+review
  }catch(e){note.textContent='未完成更新。'+e.message}
  finally{btn.disabled=false}
 }
@@ -590,7 +635,7 @@ get('file').onchange=async e=>{
   localStorage.setItem(key,updates.get(key));render();get('note').textContent='本機已儲存 '+records.length+' 筆年度系所紀錄'
  }catch(err){get('note').textContent='無法匯入。'+err.message}finally{e.target.value=''}
 }
-window.dailyReports={key,periodKey,parsePeriods,sheets,parse,stage,render,refreshComparison:()=>draw()}
+window.dailyReports={center,key,periodKey,parsePeriods,sheets,parse,stage,render,refreshComparison:()=>draw()}
 window.addEventListener('storage',e=>{if(e.key===periodKey||e.key===key||e.key===null)render()})
 render()
 })()
