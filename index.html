@@ -1058,7 +1058,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
       <p class="report-note" id="quotaAllocationStatus" role="status"></p>
     </article>
     <article class="panel wide dashboard-page" id="data-detail" data-page="data-detail">
-      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；完整 Excel 與 CSV 含所有年度、學制、管道、個人偏好及本機快照。完整 Excel 另含本機已有的報名與繳費、報名進度分析、正備取報到、轉學考，限校內授權人員使用。每次產生完整備份時自動建立快照，最多保留 8 份，優先汰換最舊的自動快照。分享前請留意歷史資料。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailXlsx" type="button">匯入全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
+      <div class="panel-head"><div><h2 class="title-with-icon"><span class="title-icon" aria-hidden="true">▦</span><span>精確資料明細</span></h2><p>欄位會依招生管道自動切換，只顯示該管道適用的招生流程；完整 Excel 與 CSV 含所有年度、學制、管道、個人偏好及本機快照。完整 Excel 另含本機已有的報名與繳費、報名進度分析、正備取報到、轉學考，限校內授權人員使用。每次產生完整備份時自動建立快照，最多保留 16 份，優先汰換最舊的自動快照。分享前請留意歷史資料。</p><details><summary>欄位說明與計算公式</summary><div class="edit-note">單獨招生／一般考試顯示流用入、實際可用名額與最終可用名額；特殊選才顯示流用出；甄試入學／繁星推薦顯示流用出，繁星推薦不顯示備取人數；申請入學顯示第一階段通過與放棄報到；四技二專顯示分發與放棄報到；外加與特殊學制隱藏流用欄。<span class="flow-help"><strong>自動公式：</strong>總流用出＝放榜前流用出＋放榜後流用出；學士班單獨招生的放榜前／後流用入，分別由同系所特殊選才與繁星推薦的放榜前／後流用出加總帶入；碩士班、博士班一般考試則由同系所甄試入學帶入。承接管道若沒有對應來源管道，兩個流用入欄鎖定為「—」，計算時視為 0。實際可用名額＝招生名額＋放榜前流用入；最終可用名額＝實際可用名額＋放榜後流用入。</span><span class="flow-help"><strong>全部招生管道：</strong>學士班的報名、名額、錄取、備取與註冊報到，只加總單獨招生、特殊選才、繁星推薦、申請入學及四技二專甄選入學；碩士班、博士班則加總甄試入學與一般考試。這些彙總列均為系統衍生欄位，不開放填寫。</span><span class="flow-help"><strong>填寫原則：</strong>空白代表未知，確認數值為零才填 0；編輯內容僅儲存在目前瀏覽器。</span></div></details></div><div class="panel-actions"><div class="view-toggle" aria-label="明細呈現方式"><button id="detailTableMode" type="button">表格</button><button id="detailCardMode" type="button">卡片</button></div><button class="btn small secondary" id="exportCsv" type="button">匯出全部 CSV</button><button class="btn small secondary" id="exportDetailXlsx" type="button">匯出全部 Excel</button><button class="btn small gold" id="importDetailXlsx" type="button">匯入全部 Excel</button><button class="btn small gold" id="importDetailCsv" type="button">匯入全部 CSV</button><input class="sr-only" id="detailCsvFile" type="file" accept=".csv,text/csv"></div></div>
       <details id="islandEntry"><summary style="cursor:pointer">登錄申請入學離島外加</summary>
         <p>僅在當年度有人申請時登錄，名額未確認可留白。已登錄的系所請直接編輯明細。</p>
         <form class="tools" id="islandForm">
@@ -1099,6 +1099,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
               </div>
               <div class="form-actions">
                 <button class="btn" id="mergeImport" type="button">合併更新</button>
+                <button class="btn secondary" type="button" id="onlyVersions" hidden>只合併歷史快照</button>
                 <button class="btn danger" id="replaceImport" type="button">取代既有自填</button>
                 <button class="btn secondary" id="cancelImport" type="button">取消</button>
               </div>
@@ -2257,6 +2258,7 @@ THE SOFTWARE.
   const FILTER_KEY = 'tnuaAdmissionsFilters.v1';
   const VISUAL_STATE_KEY = 'tnuaAdmissionsVisualState.v1';
   const INLINE_EDIT_KEY = 'tnuaAdmissionsInlineEdits.v1';
+  const VERSION_LIMIT = 16;
   const VERSION_KEY = 'tnuaAdmissionsVersions.v1';
   const TOOL_STATE_KEY = 'tnuaAdmissionsToolkit.v1';
   const VIEW_MODE_KEY = 'tnuaAdmissionsViewModes.v1';
@@ -3692,7 +3694,7 @@ if(advanced){
       ||!['all','completed','ongoing'].includes(p.filters.status)||!fields(p.views,viewState)
       ||!Object.values(p.views).every(v=>['cards','table'].includes(v))||!fields(p.tools,toolState)
       ||!fields(p.charts,vizState)||!Object.entries(p.charts).every(([k,v])=>[...$(k==='heatMetric'?'trendMetric':k).options].some(o=>o.value===v))
-      ||!quality(p.qualityActions)||!Array.isArray(p.versions)||p.versions.length>8||!p.versions.every(snapshot)
+      ||!quality(p.qualityActions)||!Array.isArray(p.versions)||p.versions.length>VERSION_LIMIT||!p.versions.every(snapshot)
       ||new Set(p.versions.map(v=>v.id)).size!==p.versions.length)return null;
     return p;
   }
@@ -3719,17 +3721,42 @@ if(advanced){
     if(!Array.isArray(versions))throw Error('快照清單格式不正確。');
     return versions;
   }
-  function readLocalVersions(){
-    return unpackVersions(JSON.parse(localStorage.getItem(VERSION_KEY)||'[]'));
+  // Share identical rows across snapshots on this device. Excel retains deflate-v1.
+  function packLocalVersions(list){
+    if(list.length<2)return packVersions(list);
+    const pool=[],seen=new Map();
+    function intern(item){
+      const key=JSON.stringify(item);
+      if(!seen.has(key)){seen.set(key,pool.length);pool.push(item)}
+      return seen.get(key);
+    }
+    const compact=list.map(v=>({...v,payload:{...v.payload,customRows:v.payload.customRows.map(intern),systemData:intern(v.payload.systemData)}}));
+    const bytes=new TextEncoder().encode(JSON.stringify(list)).length;
+    if(bytes>48*1024*1024)throw Error('歷史快照超過可還原的容量上限。');
+    return {format:'local-rows-v1',expanded:bytes,data:packVersions([pool,compact])};
   }
+  function readLocalVersions(){
+    const raw=JSON.parse(localStorage.getItem(VERSION_KEY)||'[]');
+    if(raw?.format!=='local-rows-v1')return unpackVersions(raw);
+    const [pool,compact]=unpackVersions(raw.data);
+    if(!Array.isArray(pool)||!Array.isArray(compact)||compact.length>VERSION_LIMIT)throw Error('快照格式不正確。');
+    let budget=48*1024*1024;
+    const sizes=pool.map(item=>new TextEncoder().encode(JSON.stringify(item)).length);
+    function expand(id){
+      if(!Number.isInteger(id)||id<0||id>=pool.length||(budget-=sizes[id])<0)throw Error('快照資料不完整。');
+      return structuredClone(pool[id]);
+    }
+    return compact.map(v=>({...v,payload:{...v.payload,customRows:v.payload.customRows.map(expand),systemData:expand(v.payload.systemData)}}));
+  }
+
   function nextSnapshot(label,automatic=false){
     const history=readLocalVersions();
     const now=new Date();
     let id=now.getTime();
     while(history.some(v=>v.id==='V-'+id))id++;
-    if(history.length>=8){
+    if(history.length>=VERSION_LIMIT){
       const oldest=history.findLastIndex(v=>v.automatic===true);
-      if(oldest<0&&!confirm('已有 8 份手動快照。要以新快照取代最舊的「'+history.at(-1).label+'」嗎？取消將停止此次操作。'))return null;
+      if(oldest<0&&!confirm('已有 16 份手動快照。要以新快照取代最舊的「'+history.at(-1).label+'」嗎？取消將停止此次操作。'))return null;
       history.splice(oldest,1);
     }
     const snapshot={id:'V-'+id,createdAt:now.toISOString(),label:label||'手動快照',automatic,
@@ -3756,7 +3783,7 @@ if(advanced){
       if((excel?content.byteLength:new Blob([content]).size)>(excel?32:24)*1024*1024)throw Error('檔案超過可匯入的容量上限。');
       const previous=localStorage.getItem(VERSION_KEY);
       let stored=false;
-      try{localStorage.setItem(VERSION_KEY,JSON.stringify(personal.versions));stored=true}
+      try{localStorage.setItem(VERSION_KEY,JSON.stringify(packLocalVersions(versions)));stored=true}
       catch{
         if(!confirm('本機空間不足，無法新增快照。原有快照不會變更。要繼續將新快照存入備份檔嗎？')){
           status.textContent='已取消匯出，原有快照未變更。';return;
@@ -3784,7 +3811,7 @@ if(advanced){
       if(byId.has(v.id)&&JSON.stringify(v)!==JSON.stringify(byId.get(v.id)))throw Error('本機與備份有相同編號但內容不同的快照。');
       byId.set(v.id,v);
     }
-    if(byId.size>8)throw Error('合併後會超過 8 份快照上限。');
+    if(byId.size>VERSION_LIMIT)throw Error('合併後會超過 16 份快照上限。');
     return [...byId.values()].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
   }
   function personalUpdates(p,thresholds){
@@ -3792,7 +3819,7 @@ if(advanced){
     if(p){
       values.set('tnua.display.theme',p.theme);
       for(const [key,data] of [[FILTER_KEY,p.filters],[VISUAL_STATE_KEY,p.charts],[VIEW_MODE_KEY,p.views],
-        [TOOL_STATE_KEY,p.tools],[VERSION_KEY,packVersions(p.versions)]])values.set(key,JSON.stringify(data));
+        [TOOL_STATE_KEY,p.tools],[VERSION_KEY,packLocalVersions(p.versions)]])values.set(key,JSON.stringify(data));
     }
     if(thresholds)values.set(alertKey,JSON.stringify(thresholds));
     return values;
@@ -3874,10 +3901,11 @@ if(advanced){
     }
     const personal=validation.systemData?.personal;
     $('personalOptions').hidden=!personal;
+    $('onlyVersions').hidden=blocked||centralState.available||!personal?.versions.length;
     $('restorePersonal').checked=!!personal;
     $('restoreVersions').checked=!!personal?.versions.length;
     $('restoreVersions').disabled=!personal?.versions.length;
-    $('versionHint').textContent='合併本機歷史快照（備份 '+(personal?.versions.length||0)+' 份，本機 '+versionHistory.length+' 份，最多 8 份）';
+    $('versionHint').textContent='合併本機歷史快照（備份 '+(personal?.versions.length||0)+' 份，本機 '+versionHistory.length+' 份，最多 16 份）';
     if(!personal)$('importNote').textContent+=' 此檔未含個人偏好與快照，將保留本機設定。';
     if(validation.systemData)$('importNote').textContent+=validation.systemData.alertThresholds
       ?' 合併或取代時，將一併還原 9 項招生預警門檻與情境設定。'
@@ -3887,6 +3915,22 @@ if(advanced){
   }
   function resetImportInputs(){$('importFile').value='';$('detailCsvFile').value=''}
   function cancelImport(){pendingImport=null;$('importReview').hidden=true;resetImportInputs();$('excelStatus').textContent='已取消匯入，現有自填資料未變更。'}
+  $('onlyVersions').addEventListener('click',()=>{
+    const incoming=pendingImport?.systemData?.personal?.versions;
+    if(centralState.available||pendingImport?.invalidRows||!incoming?.length)return;
+    try{
+      versionHistory=readLocalVersions();
+      const merged=combineVersions(incoming),added=merged.length-versionHistory.length;
+      if(added){
+        const packed=JSON.stringify(packLocalVersions(merged));
+        localStorage.setItem(VERSION_KEY,packed);
+      }
+      versionHistory=merged;
+      cancelImport();
+      renderVersionHistory();
+      $('excelStatus').textContent='歷史快照合併完成，新增 '+added+' 份，共 '+merged.length+' 份。招生資料、逐日報名及設定均未變更。';
+    }catch(e){$('excelStatus').textContent='快照合併失敗，請保留原備份。'+e.message}
+  });
   function commitImport(mode){
     if(!pendingImport||pendingImport.invalidRows||(!pendingImport.rows.length&&!pendingImport.systemData))return;
     const maintenance=pendingImport.systemData?.maintenance;
@@ -5258,7 +5302,7 @@ if(advanced){
     $('importFeatures').disabled=centralState.available&&!centralCanEdit();
     $('saveFeatures').disabled=centralState.available&&!centralCanEdit();
     document.querySelectorAll('#featureRows textarea').forEach(input=>{input.readOnly=centralState.available&&!centralCanEdit()});
-    const editIds=['chooseImport','importDetailCsv','mergeImport','replaceImport','clearCustom','resetInlineEdits'];for(const id of editIds){const element=$(id);if(element)element.disabled=readonly}
+    const editIds=['chooseImport','importDetailCsv','mergeImport','onlyVersions','replaceImport','clearCustom','resetInlineEdits'];for(const id of editIds){const element=$(id);if(element)element.disabled=readonly}
     document.querySelectorAll('#customForm input,#customForm select,#customForm textarea,#customForm button[type="submit"],.inline-number,.inline-note').forEach(element=>{element.disabled=readonly});
   }
   function updateCentralUi(message=''){
@@ -5292,7 +5336,7 @@ if(advanced){
     try{
       const next=nextSnapshot(label);
       if(!next)return;
-      localStorage.setItem(VERSION_KEY,JSON.stringify(packVersions(next)));
+      localStorage.setItem(VERSION_KEY,JSON.stringify(packLocalVersions(next)));
       versionHistory=next;
       renderVersionHistory();
     }catch(error){alert('快照無法儲存，請先匯出完整 Excel 備份：'+error.message)}
