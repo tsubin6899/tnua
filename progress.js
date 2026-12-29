@@ -697,6 +697,7 @@ function owner(){
  '<div><button data-sync="all">一鍵更新全部資料</button><button data-sync="applications">僅更新報名、繳費及准考證</button><button data-sync="arrival">僅更新正備取報到</button><button id="sync-check">檢查連線</button></div>'+
  '<p>先核對差異，再確認儲存。未開放或核對失敗的項目會保留原資料。本操作不會結算。</p><div id="sync-results"></div>'
  box.prepend(sync)
+ window.admissionBackup.mount(sync)
  const cancel=document.createElement('button')
  cancel.textContent='取消更新';cancel.disabled=true;save.after(cancel)
  const results=$('sync-results'),link=$('sync-link'),yearInput=$('sync-year'),channelInput=$('sync-channel')
@@ -861,6 +862,7 @@ function owner(){
  await syncBackup(readProgressText(item.original)||JSON.stringify({...item.source,history:legacyHistory}))
  if(item!==pending||item.token!==version||!save.isConnected||item.original!==cached)return
  storeDevice(item.source,item.history);feedback='已儲存在這個瀏覽器。';loadDevice();draw()
+ await window.admissionBackup.run('EIP 更新')
  }catch(e){review.textContent=e.message;save.disabled=false}
  }
  if(db&&!shared()){

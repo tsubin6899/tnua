@@ -1086,6 +1086,7 @@ body[data-active-page="warnings"] #strategy .st-card:last-child{grid-column:1/-1
                 <input class="sr-only" id="importFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
               </div>
             </div>
+            <div id="autoBackupHost"></div>
             <p class="excel-status" id="excelStatus" role="status" aria-live="polite">私人空白模式：網站未內嵌資料；請匯入新版完整 Excel／CSV，以載入招生統計、名額調整與名額明細。</p>
             <div class="import-review" id="importReview" hidden>
               <h4 class="title-with-icon"><span class="mini-title-icon" aria-hidden="true">↥</span><span id="importReviewTitle">匯入預覽</span></h4>
@@ -3763,6 +3764,19 @@ if(advanced){
       payload:structuredClone(currentVersionPayload())};
     return [snapshot,...history];
   }
+  window.buildAutoExcel=()=>{
+    if(featureBody.dataset.dirty==='true')throw Error('請先儲存招生特色，再按立即備份。');
+    const personal=checkedPersonal({...personalBackup(),versions:readLocalVersions()});
+    if(!personal)throw Error('設定或快照格式異常，請檢查後重試。');
+    personal.versions=packVersions(personal.versions);
+    const sheets=[...window.progressBackup.sheets(),...window.dailyReports.sheets()];
+    const rows=allExchangeRows();
+    if(!rows.length)throw Error('未載入招生明細，請先檢查本機資料。');
+    const system=systemRowsForExport({...currentSystemPayload(),alertThresholds:lastThresholds,personal});
+    const content=XLSX.createDetailWorkbook(rows,system,sheets);
+    if(content.byteLength>32*1024*1024)throw Error('檔案超過可匯入的容量上限。');
+    return content;
+  };
   function exportFullBackup(rows,format){
     const status=$('excelStatus'),excel=format==='Excel';
     try{
@@ -3950,7 +3964,7 @@ if(advanced){
     if(pendingImport.daily?.periodConfig)backup.periodBefore=localStorage.getItem(window.dailyReports.periodKey);
     if(pendingImport.daily)backup.dailyBefore=localStorage.getItem(window.dailyReports.key);
     if(progress&&!progress.protected)backup.progressBefore=progress.before;
-    try{sessionStorage.setItem(BACKUP_KEY,JSON.stringify(backup));localStorage.removeItem(BACKUP_KEY)}catch(error){$('excelStatus').textContent='建立匯入前備份失敗，為避免資料遺失，本次沒有匯入：'+error.message;return}
+    try{sessionStorage.setItem(BACKUP_KEY,JSON.stringify({compressedBackup:packVersions([backup])}));localStorage.removeItem(BACKUP_KEY)}catch(error){$('excelStatus').textContent='建立匯入前備份失敗，為避免資料遺失，本次沒有匯入：'+error.message;return}
     try{
       const rows=pendingImport.rows.length?(mode==='replace'?pendingImport.rows.map(importedRowForStorage):mergeImportedRows(customRows,pendingImport.rows)):customRows;
       const incomingIds=new Set(pendingImport.rows.map(row=>row.record_id));
@@ -5851,7 +5865,11 @@ if(advanced){
   $('cancelImport').addEventListener('click',cancelImport);
   $('restoreBackup').addEventListener('click',()=>{
     let raw=null;try{raw=sessionStorage.getItem(BACKUP_KEY)||localStorage.getItem(BACKUP_KEY)}catch{}if(!raw){$('excelStatus').textContent='目前沒有可還原的匯入前備份。';return}
-    const backup=safeParse(raw,null),legacy=Array.isArray(backup);if(!legacy&&(!backup||!Array.isArray(backup.customRows))){$('excelStatus').textContent='匯入前備份無法讀取。';return}
+    let backup=safeParse(raw,null);
+    if(backup?.compressedBackup){
+      try{backup=unpackVersions(backup.compressedBackup)[0]}catch{backup=null}
+    }
+    const legacy=Array.isArray(backup);if(!legacy&&(!backup||!Array.isArray(backup.customRows))){$('excelStatus').textContent='匯入前備份無法讀取。';return}
     if(backup.personal){
       try{
         backup.personal.versions=unpackVersions(backup.personal.versions);
@@ -5982,5 +6000,5 @@ if(advanced){
   }
 })();
 </script>
-<script src="batches.js"></script><script src="progress.js"></script><script src="daily.js"></script><script src="nav.js"></script></body>
+<script src="auto-backup.js"></script><script src="batches.js"></script><script src="progress.js"></script><script src="daily.js"></script><script src="nav.js"></script></body>
 </html>

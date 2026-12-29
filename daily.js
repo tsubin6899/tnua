@@ -621,6 +621,7 @@ async function center(action,output){
   if(updated!==before)localStorage.setItem(key,updated)
   render()
   note.textContent=y+' 學年度 · '+channels.size+' 個管道、'+rows.length+' 筆系所'+(updated===before?'，與本機一致。':'，已更新本機。')+(empty.length?' 查無人次，保留原資料：'+empty.join('、'):'')+' EIP 與報名期間設定維持原值。'+review
+  if(updated!==before)note.textContent+=' '+await window.admissionBackup.run('每日報名更新')
  }catch(e){note.textContent='未完成更新。'+e.message}
  finally{btn.disabled=false}
 }
@@ -632,7 +633,9 @@ get('file').onchange=async e=>{
   if(!rows.length)throw Error('沒有逐日資料')
   stage(updates,rows,'merge')
   if(!confirm('合併 '+rows.length+' 筆逐日系所紀錄？僅更新相同年度、管道、系所的進度，不影響正式報名人數。'))return
+  const changed=updates.get(key)!==localStorage.getItem(key)
   localStorage.setItem(key,updates.get(key));render();get('note').textContent='本機已儲存 '+records.length+' 筆年度系所紀錄'
+  if(changed)get('note').textContent+=' '+await window.admissionBackup.run('逐日檔案更新')
  }catch(err){get('note').textContent='無法匯入。'+err.message}finally{e.target.value=''}
 }
 window.dailyReports={center,key,periodKey,parsePeriods,sheets,parse,stage,render,refreshComparison:()=>draw()}
