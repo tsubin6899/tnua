@@ -67,23 +67,56 @@
    queue=queue.then(()=>write(source,ask),()=>write(source,ask));
    return queue;
  }
+ async function resolveTarget(picked){
+   const name=picked.name.normalize('NFC').trim();
+   if(name===target)return picked;
+   const project='招生統計資料(極詳細)';
+   try{
+     const parent=name==='招生統計資料'?await picked.getDirectoryHandle(project):picked;
+     return await parent.getDirectoryHandle(target);
+   }catch(e){
+     if(e.name!=='NotFoundError'&&e.name!=='TypeMismatchError')throw e;
+   }
+   // A display alias is safe only if both known backup files are present.
+   try{
+     for(const file of ['北藝大招生完整資料庫_20261224.xlsx','北藝大招生完整資料庫_20261229_125552.xlsx'])
+       await picked.getFileHandle(file);
+     return picked;
+   }catch{
+     throw Error('Edge 回傳「'+(picked.name||'未提供名稱')+'」，找不到既有的「資料庫備份」。未更改設定，也沒有建立資料夾。');
+   }
+ }
  function mount(host){
    const section=document.createElement('section');
    section.className='autoBackup';
    section.innerHTML='<h3>完整 Excel 自動備份</h3><p>每日報名或 EIP 更新寫入本機後，另存日期與時間命名的完整 Excel，保留既有檔案及快照。請選取 D 槽招生統計資料下的「資料庫備份」資料夾。</p><button type="button" class="btn secondary">設定備份資料夾</button> <button type="button" class="btn">立即備份</button><p role="status" aria-live="polite"></p>';
    host.append(section);
    const status=section.querySelector('[role=status]'),[pick,now]=section.querySelectorAll('button');
+   status.style.cssText='font-weight:600;white-space:pre-line;overflow-wrap:anywhere';
    panels.add(status);
+   const label=async()=>{
+     try{
+       const dir=await folder();
+       if(dir&&await dir.queryPermission(opts)==='granted')pick.textContent='已設定 · 變更備份資料夾';
+       else if(dir)pick.textContent='重新授權備份資料夾';
+     }catch(e){show('無法讀取資料夾設定：'+e.message)}
+   };
+   label();
    status.textContent=message||localStorage.getItem(key)||'尚未設定資料夾。';
    pick.onclick=async()=>{
      try{
        if(!window.showDirectoryPicker)throw Error('請使用桌面版 Edge 開啟正式站。');
-       const dir=await window.showDirectoryPicker({id:'tnua-backups',...opts});
-       if(dir.name!==target)throw Error('未變更設定，請選取名稱為「資料庫備份」的資料夾。');
+       show('等待 Edge 回傳資料夾，請在選擇視窗確認。');
+       const picked=await window.showDirectoryPicker({id:'tnua-backups',...opts});
+       show('Edge 已選取「'+picked.name+'」，正在核對資料夾。');
+       const dir=await resolveTarget(picked);
        if(await dir.requestPermission(opts)!=='granted')throw Error('未取得寫入權限。');
        await folder(dir);
-       remember('已設定「資料庫備份」，下次更新成功後自動備份。');
-     }catch(e){if(e.name!=='AbortError')show(e.message)}
+       const saved=await folder();
+       if(!saved||!await saved.isSameEntry(dir)||await saved.queryPermission(opts)!=='granted')throw Error('無法驗證已儲存的資料夾權限。');
+       await label();
+       remember('已設定「'+saved.name+'」，已驗證寫入授權。下次更新成功後自動備份。');
+     }catch(e){show(e.name==='AbortError'?'Edge 取消了選取，未變更設定。':'設定未完成：'+e.message)}
    };
    now.onclick=async()=>{now.disabled=true;try{await run('手動備份',true)}finally{now.disabled=false}};
  }
