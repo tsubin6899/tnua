@@ -470,6 +470,19 @@ async function syncBackup(text){
  }
  })
 }
+const receiptKey=kind=>'tnua-check-182-'+kind
+function validateReceipt(b){
+ if(!b?.runId||typeof b.runId!=='string'||!Number.isSafeInteger(b.queriedAt)||!Number.isSafeInteger(b.verifiedAt)||b.verifiedAt<b.queriedAt)
+  throw Error('無法驗證批次。請重新載入 1.8.2 外掛、重新開啟更新中心並全面更新。未匯入舊資料。')
+}
+window.recordAdmissionCheck=(kind,y,b)=>{
+ const now=Date.now(),fmt=t=>new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})
+ const label=kind+' '+y+' 學年度 ｜ '+(b?({full:'全面更新',smart:'智慧更新',single:'指定管道'}[b.mode]||'中心')+' '+b.runId.slice(0,8)+' ｜ 最後查詢 '+fmt(b.queriedAt)+' ｜ 中心核對 '+fmt(b.verifiedAt):'直接查詢')+' ｜ 網站核對 '+fmt(now)
+ const item=document.getElementById('check-'+kind)
+ if(item)item.textContent=label
+ try{localStorage.setItem(receiptKey(kind),label)}catch{return label+'（時間未能保存）'}
+ return label
+}
 function requestLocal(action,job=null,unified=false){
  const protocol=unified?'160':'v2'
  const id=crypto.randomUUID()
@@ -481,7 +494,9 @@ function requestLocal(action,job=null,unified=false){
  const r=e.data.result
  if(action==='daily'&&r?.error==='不支援的項目')return reject(Error('請至擴充功能重新載入 1.6.1 外掛，再重新整理本頁。'))
  if(!r||r.error)reject(Error(r?.error||'本機工具未回應'))
- else resolve(r)
+ else {
+ try{if(['centerResult','eipResult'].includes(action))validateReceipt(r);resolve(r)}catch(err){reject(err)}
+ }
  }
  const timeout=setTimeout(()=>{stop();reject(Error(unified?'本機外掛未回應，請檢查連線。EIP 批次需使用 1.8.0 以上。':'請確認已載入 EIP-Bridge 本機擴充功能，並重新整理本頁。'))},action==='daily'?260000:job?120000:action==='applications'?65000:4500)
  window.addEventListener('message',receive)
@@ -690,13 +705,18 @@ function owner(){
  sync.className='ep-sync'
  const channels=uniq((db||base)?.reports.filter(r=>r.y>=116&&r.c!=='test').map(r=>r.c)||[])
  const years=uniq([116,...((db||base)?.reports||[]).filter(r=>r.y>=116).map(r=>r.y)]).sort((a,b)=>b-a)
- sync.innerHTML='<h3>本機招生資料更新中心</h3><p>每日報名使用 1.7.0 以上，EIP 使用 1.8.0 以上。請先在中心完成查詢，中斷時可回中心續傳。</p><div><button id="center-open">開啟本機更新中心</button><button id="center-import">匯入每日報名已核對批次</button><button id="center-backup">下載每日報名匯入前備份</button></div><p id="center-note" role="status"></p><h3>EIP 批次核對</h3><p>使用本機中心 1.8.0 的 EIP 頁面完成查詢後，選擇相同學年度再預覽。預覽會列出整個批次，確認儲存前不變更網站資料。</p><button id="eip-import" data-sync="verified">預覽 EIP 已核對批次</button><h3>招生資料同步中心</h3><p id="sync-link" role="status">正在確認外掛連線…</p>'+
+ sync.innerHTML='<h3>本機招生資料更新中心</h3><p>請使用 1.8.2 以上的更新中心。核對時間採臺灣時間，僅在資料異動並儲存後自動備份完整 Excel。</p><div><button id="center-open">開啟本機更新中心</button><button id="center-import">匯入每日報名已核對批次</button><button id="center-backup">下載每日報名匯入前備份</button></div><p id="center-note" role="status"></p><h3>EIP 批次核對</h3><p>使用本機中心 1.8.2 的 EIP 頁面完成查詢後，選擇相同學年度再預覽。預覽會列出整個批次，確認儲存前不變更網站資料。</p><button id="eip-import" data-sync="verified">預覽 EIP 已核對批次</button><h3>招生資料同步中心</h3><p id="sync-link" role="status">正在確認外掛連線…</p>'+
  '<p>在同一個 Edge 登入 <a target="_blank" rel="noopener noreferrer" href="https://eip3.tnua.edu.tw/">學校 EIP</a>，開啟報名管理系統及招生試務（管理員）。請先將報名後台切到指定年度，更新時請勿操作後台。</p>'+
  '<label>學年度 <select id="sync-year">'+years.map(y=>'<option>'+y+'</option>').join('')+'</select></label> '+
  '<label>招生管道 <select id="sync-channel"><option value="">全部招生管道</option>'+channels.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label>'+
  '<div><button data-sync="all">一鍵更新全部資料</button><button data-sync="applications">僅更新報名、繳費及准考證</button><button data-sync="arrival">僅更新正備取報到</button><button id="sync-check">檢查連線</button></div>'+
  '<p>先核對差異，再確認儲存。未開放或核對失敗的項目會保留原資料。本操作不會結算。</p><div id="sync-results"></div>'
  box.prepend(sync)
+ for(const kind of ['每日報名','EIP']){
+ const item=document.createElement('p');item.id='check-'+kind
+ item.textContent=localStorage.getItem(receiptKey(kind))||''
+ $(kind==='EIP'?'eip-import':'center-note').after(item)
+ }
  window.admissionBackup.mount(sync)
  const cancel=document.createElement('button')
  cancel.textContent='取消更新';cancel.disabled=true;save.after(cancel)
@@ -809,8 +829,9 @@ function owner(){
  if(!active())return
  const count=history.length-before
  if(fromCenter&&failed){review.textContent='批次有 '+failed+' 項異常，已停止整批儲存，請先核對。';return}
- review.textContent=(fromCenter?'EIP 批次 '+batch.at+'　':'')+'待儲存 '+count+' 項，無變動 '+same+' 項，略過 '+skipped+' 項，失敗 '+failed+' 項。'+(count?'僅儲存核對成功的項目。':'未更動本機資料。')
  if(original!==cached)throw Error('本機資料已更新，請重新查詢。')
+ if(!failed&&count+same)window.recordAdmissionCheck('EIP',y,batch)
+ review.textContent=(fromCenter?'EIP 批次 '+batch.at+'　':'')+'待儲存 '+count+' 項，無變動 '+same+' 項，略過 '+skipped+' 項，失敗 '+failed+' 項。'+(count?'僅儲存核對成功的項目。':'未更動本機資料。')
  if(count)pending={source,history,token,original}
  save.disabled=!count
  }catch(e){if(active())review.textContent=e.message}
@@ -847,6 +868,7 @@ function owner(){
  catch(e){if(!e.message.includes('資料相同'))throw e;info+='與現有數字相同，不新增版本。'}
  info+=' '+batch.y+' '+batch.c+' · '+batch.date+' · '+batch.rows.length+' 筆　'+(action==='applications'?'報名／繳費／已產出准考證號':'錄取／總報到／缺額／正取報到／備取名單')+' '+batch.tot.join('／')
  }
+ if(db&&history.length===events.length){pending=null;review.textContent=info;save.disabled=true;return}
  pending={source,history,token,original:cached};review.textContent=info;save.disabled=false;cancel.disabled=false
  }catch(e){if(token===version)review.textContent=e.message}
  }
