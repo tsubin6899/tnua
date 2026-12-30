@@ -346,3 +346,49 @@ body.night #transfers th{background:#14273d;color:#fff}
   #arrival .ar-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
   #arrival .ar-row>span:nth-child(2){grid-column:1/-1;grid-row:2}
 }
+
+/* Transfer reports: align headers, values and interactive cells. */
+#transfers :is(.tr-grid,.ep-scroll) table :is(th,td){
+  text-align:left;
+  font-variant-numeric:tabular-nums;
+}
+#transfers :is(.tr-grid,.ep-scroll,.tr-lines,.tr-heat,.ep-chart){
+  max-width:100%;
+  min-width:0;
+  overflow-x:auto;
+}
+#transfers th button[data-tr-sort]{
+  margin:0;
+  padding-inline:0;
+  text-align:left;
+  min-width:0;
+}
+#transfers .tr-grid td:has(>button[data-seat]){padding-inline-start:2px}
+#transfers .tr-grid button[data-seat]{text-align:left;padding-inline:7px;min-width:44px}
+#transfers .ep-chart button[data-tr-year]{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-end;
+  text-align:center;
+  padding:6px 4px;
+  min-width:46px;
+  white-space:nowrap;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+#transfers .ep-chart button div{width:100%;flex:none}
+#transfers .tr-heat>div{align-items:stretch}
+#transfers .tr-heat b{display:flex;align-items:center}
+#transfers .tr-heat button[data-tr-year]{
+  width:76px;
+  padding:6px 3px;
+  min-height:54px;
+  text-align:center;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+#transfers .tr-lines svg{font-variant-numeric:tabular-nums}
+@media(max-width:650px){
+  #transfers .tr-single svg{min-width:420px;font-size:19px}
+}
