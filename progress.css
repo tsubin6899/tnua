@@ -318,3 +318,31 @@ body.night #transfers th{background:#14273d;color:#fff}
 #sync-results td:nth-child(3){min-width:230px}
 #sync-results th{position:sticky;top:0;background:#164e49;color:white}
 #sync-results .sync-error{color:#98381c}
+
+/* Arrival comparison and detail tables share the same text origin. */
+#arrival :is(.ia-grid,.ep-scroll) table :is(th,td){
+  text-align:left;
+  font-variant-numeric:tabular-nums;
+}
+#arrival .ep-scroll th button[data-sort]{
+  display:inline-flex;
+  justify-content:flex-start;
+  text-align:left;
+  margin:0;
+  padding-inline:0;
+  min-width:0;
+}
+#arrival :is(.ia-grid,.ep-scroll){max-width:100%;overflow-x:auto}
+#arrival :is(.ar-row,.ia-line){font-variant-numeric:tabular-nums}
+#arrival .ar-row{
+  grid-template-columns:minmax(0,34%) minmax(0,1fr) 10em;
+}
+
+#arrival :is(.ar-row,.ia-line)>span:first-child{overflow-wrap:anywhere}
+#arrival .ar-row b{white-space:nowrap}
+#arrival .ia-line{grid-template-columns:minmax(0,1fr) 6em}
+#arrival .ia-line .ia-track i{margin:0;clip-path:none}
+@media(max-width:640px){
+  #arrival .ar-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+  #arrival .ar-row>span:nth-child(2){grid-column:1/-1;grid-row:2}
+}
